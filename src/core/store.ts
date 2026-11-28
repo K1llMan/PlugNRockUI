@@ -12,8 +12,9 @@ export interface UiState {
   invert: boolean; lefty: boolean; showChord: boolean; showDiagram: boolean; showHit: boolean; fx: boolean;
   autoScale: boolean; rscale: number; offMs: number; offMsg: string; tabView: boolean; tabRev: number; cfgOpen: boolean;
   msg: string; msgKind: 'busy' | 'plain' | 'hide'; hint: boolean; locked: boolean; dropActive: boolean;
-  server: boolean; serverPack: boolean; lyricError: string; secIdx: number; secName: string;
-  tone: { label: string; raw: string; flash: boolean; first: boolean } | null;
+  server: boolean; lyricError: string; secIdx: number; secName: string;
+  tone: { label: string; raw: string; flash: boolean; first: boolean } | null; 
+  guitarHostConnected: boolean; driver: string; notes: number[]
 }
 const initial: UiState = {
   title: 'Play Song', artist: 'no song open', album: '', cover: '', hasArt: false, hasSong: false, tuning: null,
@@ -24,7 +25,8 @@ const initial: UiState = {
   invert: false, lefty: false, showChord: true, showDiagram: true, showHit: true, fx: true, autoScale: false, rscale: 1,
   offMs: 0, offMsg: 'Positive offset = chart later than the audio.', tabView: false, tabRev: 0, cfgOpen: false,
   msg: 'Starting…', msgKind: 'busy', hint: false,
-  locked: false, dropActive: false, server: false, serverPack: false, lyricError: '', secIdx: -1, secName: '', tone: null,
+  locked: false, dropActive: false, server: false, lyricError: '', secIdx: -1, secName: '', tone: null, 
+  guitarHostConnected: false, driver: '', notes: []
 };
 let state = initial;
 const subs = new Set<() => void>();

@@ -8,6 +8,7 @@ import { KeybindingsView } from '../components/KeybindingsView';
 
 import { useUi } from '../core/store';
 import { STATE } from '../core/state';
+import { GUITAR_HOST } from '../core/session';
 import { setPref, type PrefKey } from '../core/prefs';
 import { applyOffset } from '../core/chart';
 import { clamp } from '../core/util';
@@ -33,6 +34,33 @@ function RenderScaleSelect({ selected }: { selected: number }) {
     options={opt}
     selectedOption={selected}
     onChange={(value) => { setPref('rscale', +value) }}
+  />;
+}
+
+function RenderDriverSelect({ selected }: { selected: string }) {
+  let opt = GUITAR_HOST.drivers.map((d: string) => ({ value: d, name: d }));
+
+  return <Select
+    options={opt}
+    selectedOption={selected}
+    onChange={(value) => {
+      setPref('driver', value);
+      GUITAR_HOST.stop();
+      GUITAR_HOST.init(value);
+      GUITAR_HOST.start();
+    }}
+  />;
+}
+
+function RenderEffectSelect({ selected }: { selected: string }) {
+  let opt = GUITAR_HOST.namEffects.map((d: string) => ({ value: d, name: d }));
+
+  return <Select
+    options={opt}
+    selectedOption={selected}
+    onChange={(value) => {
+      GUITAR_HOST.setNAMEffect(value);
+    }}
   />;
 }
 
@@ -89,7 +117,8 @@ function PerformanceContent() {
   const near = scales.reduce((b, v) => (Math.abs(v - rscale) < Math.abs(b - rscale) ? v : b), scales[0]);
 
   return <div className='col'>
-    <div className="row"><label>{renderScaleTitle}</label>
+    <div className="row">
+      <label>{renderScaleTitle}</label>
       <RenderScaleSelect selected={near} />
     </div>
     <Toggle label={visualEffectsTitle} k="fx" />
@@ -126,11 +155,27 @@ function ControlsContent() {
   return <KeybindingsView />;
 }
 
+function GuitarHostContent() {
+  const { driverTitle } = useIntlayer("options");
+  let driver = useUi((s) => s.driver);
+
+  return <div className='col'>
+    <div className="row">
+      <label>{driverTitle}</label>
+      <RenderDriverSelect selected={driver} />
+    </div>
+    <div className="row">
+      <label>Эффект</label>
+      <RenderEffectSelect selected={''} />
+    </div>
+  </div>;
+}
+
 export default function Options() {
   const open = useUi((s) => s.cfgOpen);
 
   const {
-    highwayHeader, performanceHeader, syncHeader, controlsHeader
+    highwayHeader, performanceHeader, syncHeader, controlsHeader, guitarHeader
   } = useIntlayer("options");
 
   const tabsData: TabItem[] = [
@@ -153,6 +198,11 @@ export default function Options() {
       id: 'controls',
       label: controlsHeader,
       content: <ControlsContent />,
+    },
+    {
+      id: 'guitarHost',
+      label: guitarHeader,
+      content: <GuitarHostContent />,
     }
   ];
 

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
-import { 
-  IconClick, IconGear, IconHeadstock, IconLoop, IconMute, IconNext, IconOpen, IconPause, IconPlay, IconPrev, IconRestart, IconSpeed, IconStem, IconSynth, IconTab 
+import {
+  IconClick, IconGear, IconHeadstock, IconLoop, IconMute, IconNext, IconOpen, IconPause, IconPlay, IconPrev, IconRestart, IconSpeed, IconStem, IconSynth, IconTab
 } from './Icons';
 import { Slider } from '../components/Slider';
 import { useShortcuts } from '../components/ShortcutsContext';
@@ -19,7 +19,6 @@ import { setPref } from '../core/prefs';
 import { changeStem } from '../core/session';
 import { pickFiles } from '../core/files';
 import { inputLocked } from '../core/store';
-
 
 function SeekBar() {
   const { noSection } = useIntlayer("bar");
@@ -145,9 +144,29 @@ function StemSelect({ stems, selected }: { stems: { id: string }[], selected: st
   </div>
 }
 
+function getNoteName(midiNote: number): string {
+  const noteNames: string[] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const noteIndex = (midiNote % 12 + 12) % 12;
+  const octave = Math.trunc((midiNote / 12)) - 1;
+
+  return `${noteNames[noteIndex]}${octave}`;
+}
+
+function CurrentNotes({ notes }: { notes: number[] }) {
+  return null;
+
+  return <div>
+    {notes
+      .map(n => getNoteName(n))
+      .join(', ')
+    }
+  </div>
+}
+
 export default function Bar() {
   const {
-    tuningHint, tabTitle, songSpeedHint, openSongHint, openTitle
+    tuningHint, tabTitle, songSpeedHint, openSongHint, openTitle,
+    hostConnected, hostDisconnected
   } = useIntlayer("bar");
 
   const shortcuts = useShortcuts();
@@ -167,6 +186,7 @@ export default function Bar() {
         </div>
       </div>
       <div id="btns">
+        <CurrentNotes notes={s.notes} />
         <div className="stack">
           <ArrangementSelect arrangements={s.arrs} selected={s.arrIdx} />
           <StemSelect stems={s.stems} selected={s.stemId} />
@@ -211,8 +231,12 @@ export default function Bar() {
           </div>
         </div>
         <div id="stats">
-          <div id="bpm">{s.bpm ? s.bpm.toFixed(1) : '—'}</div>
-          <div id="fps">{s.fps} FPS{s.autoScale && s.dynScale < 0.999 ? ' · ' + Math.round(s.dynScale * 100) + '%' : ''}</div>
+          <div className="status" id="bpm">{s.bpm ? s.bpm.toFixed(1) : '—'}</div>
+          <div className="status" id="fps">{s.fps} FPS{s.autoScale && s.dynScale < 0.999 ? ' · ' + Math.round(s.dynScale * 100) + '%' : ''}</div>
+          <div
+            className={`status hostStatus ${s.guitarHostConnected ? 'connected' : 'disconnected'}`}
+            title={s.guitarHostConnected ? hostConnected : hostDisconnected}>
+          </div>
         </div>
         <button className="ib" id="bOpen" title={openSongHint} onClick={pickFiles}><IconOpen /><span>{openTitle}</span></button>
         <button className={'ib' + (s.cfgOpen ? ' on' : '')} id="bCfg" title={shortcuts.tooltip('options')} onClick={() => ui.set({ cfgOpen: !s.cfgOpen })}><IconGear /></button>

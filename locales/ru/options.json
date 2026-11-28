@@ -24,5 +24,8 @@
     "syncHeader": "Синхронизация",
     "noteOffsetTitle": "Смещение нот",
 
-    "controlsHeader": "Управление"
+    "controlsHeader": "Управление",
+
+    "guitarHeader": "Гитарный хост",
+    "driverTitle": "Драйвер"
 }

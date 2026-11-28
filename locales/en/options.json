@@ -25,4 +25,7 @@
     "noteOffsetTitle": "Note offset",
 
     "controlsHeader": "Controls",
+
+    "guitarHeader": "Guitar host",
+    "driverTitle": "Driver"
 }

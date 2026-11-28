@@ -33,6 +33,10 @@
     --inverse-surface: #E2E2E9;
     --inverse-on-surface: #2E3036;
     --inverse-primary: #005AC1;
+
+    --status-ok: green;
+    --status-error: var(--error-container);
+    --status-warning: orange;
 }
 
 * {
@@ -1040,7 +1044,27 @@ body.locked {
 }
 
 #fps {
-    color: #3fb950;
+    color: var(--status-ok);
+}
+
+.status {
+    height: 16px;
+}
+
+.hostStatus {
+    width: 16px;
+    margin-left: auto;
+    
+    border-radius: 50%;
+    background-color: var(--on-surface);
+}
+
+.hostStatus.connected { 
+    background-color: var(--status-ok);
+}
+
+.hostStatus.disconnected { 
+    background-color: var(--status-error);
 }
 
 #bCfg {

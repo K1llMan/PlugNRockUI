@@ -35,6 +35,13 @@ export default defineConfig({
     })    
   ],
   base: './',
-  server: { port: 5173, proxy: { '/api': { target, changeOrigin: true }, '/audio': { target, changeOrigin: true } } },
+  server: { 
+    port: 5173, 
+    proxy: { 
+      // Подключение к тестовому гитарному хосту
+      '/ws': { target: "ws://localhost:5000", ws: true, rewriteWsOrigin: true }, 
+      '/audio': { target, changeOrigin: true } 
+    } 
+  },
   build: { target: 'es2021', chunkSizeWarningLimit: 1500 },
 });

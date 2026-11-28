@@ -1,6 +1,7 @@
 import { getIntlayer } from 'intlayer';
 
 import type { Arrangement, SongPayload } from '../types';
+import { GuitarHostWsClient } from './websocket/guitarHostWsClient';
 import { STATE } from './state';
 import { ui, busy, idle, notice, showHint, lockInput } from './store';
 import { AUDIO, loadAudio, pause, play, seek, setWaiting } from './audio';
@@ -14,8 +15,21 @@ import { loadPrefs } from './prefs';
 import { startWorker } from './files';
 import { loadStatics } from './files';
 
-export const LOCAL: { payload: SongPayload | null; cover: string; audio: Blob | null; stems: Map<string, Blob> | null; serverPack: boolean } =
-  { payload: null, cover: '', audio: null, stems: null, serverPack: false };
+export const LOCAL: {
+  payload: SongPayload | null;
+  cover: string;
+  audio: Blob | null;
+  stems: Map<string, Blob> | null;
+} =
+{
+  payload: null,
+  cover: '',
+  audio: null,
+  stems: null
+};
+
+export const GUITAR_HOST: GuitarHostWsClient = new GuitarHostWsClient();
+
 let firstSong = true;
 
 const noticeMessages = getIntlayer('notice');
@@ -43,7 +57,6 @@ export function restChart() {
 
 export async function showSong(noPlay?: boolean) {
   showHint(false);
-  ui.set({ serverPack: false });
   busy(noticeMessages.readingChart);
   const d: SongPayload = LOCAL.payload!;
   if ((d as unknown as { error?: string }).error) throw new Error((d as unknown as { error: string }).error);
@@ -51,7 +64,7 @@ export async function showSong(noPlay?: boolean) {
   AUDIO.buf = null; AUDIO.offset = 0; AUDIO.playing = false;
   STATE.time = 0; STATE.playing = false; STATE.offMs = 0; STATE.bpm = 0; STATE.loopB = 0; STATE.loop = false; STATE.loopSel = false;
   SYNTH.kill();
-  resetLyricTold(); 
+  resetLyricTold();
   resetHud();
   ui.set({ playing: false, loop: false, loopSel: false, offMs: 0, lyricError: '' });
   loadSongData(d);
@@ -79,13 +92,13 @@ export async function showSong(noPlay?: boolean) {
   if (q.has('off')) applyOffset(Math.max(-60000, Math.min(60000, Math.round(parseFloat(q.get('off')!) || 0))));
   const cum = +(STATE.meta.note_offset_ms || 0);
   ui.set({ offMsg: cum ? `this pack has already been shifted ${cum > 0 ? '+' : ''}${cum} ms in total` : 'Positive offset = chart later than the audio.' });
-  resize(); 
+  resize();
   startFrames();
   busy(noticeMessages.decodingAudio);
-  try { 
-    await loadAudio(''); 
-    buildPhrases(); 
-    ui.set({ duration: STATE.duration, tabRev: ui.get().tabRev + 1 }); 
+  try {
+    await loadAudio('');
+    buildPhrases();
+    ui.set({ duration: STATE.duration, tabRev: ui.get().tabRev + 1 });
   }
   catch (err) {
     console.warn('audio unavailable:', err);
@@ -94,13 +107,13 @@ export async function showSong(noPlay?: boolean) {
   }
   idle();
   SYNTH.setAll(d.arrangements.map((v: Arrangement) => ({ a: v })));
-  SYNTH.solo(null); 
+  SYNTH.solo(null);
 
-  if (AUDIO.silent) { 
-    notice(noticeMessages.noAudio); 
-    setTimeout(idle, 7000); 
+  if (AUDIO.silent) {
+    notice(noticeMessages.noAudio);
+    setTimeout(idle, 7000);
   }
-  if (noPlay || q.has('paused')) 
+  if (noPlay || q.has('paused'))
     return;
   play();
   if (AUDIO.ctx && AUDIO.ctx.state === 'suspended') {
@@ -110,7 +123,7 @@ export async function showSong(noPlay?: boolean) {
 }
 export async function changeStem(id: string) {
   const keep = STATE.time, was = STATE.playing;
-  pause(); 
+  pause();
   busy(noticeMessages.decodingAudio);
   try { await loadAudio(id); } finally { idle(); }
   seek(Math.min(keep, STATE.duration - 0.05));
@@ -119,9 +132,43 @@ export async function changeStem(id: string) {
 }
 export async function saveOffset() {
   const ms = STATE.offMs;
-  if (!ms) { 
-    ui.set({ offMsg: 'offset is 0 - nothing to save.' }); 
+  if (!ms) {
+    ui.set({ offMsg: 'offset is 0 - nothing to save.' });
   }
+}
+
+function initGuitarHostHandlers() {
+  // Соединение с гитарным хостом
+  GUITAR_HOST.connect();
+  GUITAR_HOST.on('open', () => {
+    ui.set({ guitarHostConnected: true });
+    console.log('Guitar host connected.');
+    const driver = ui.get().driver;
+
+    if (driver) {
+      GUITAR_HOST.init(driver)
+      GUITAR_HOST.start();
+
+      GUITAR_HOST.initNAM({
+        "Dist": { "ModelPath": "c:/2/nam/BOG UU II Gain BAL CAB.nam" },
+        "Clean": { "ModelPath": "c:/2/nam/TL LUSH CLEAN.nam", "OutputGain": 1.5 },
+      })
+
+      GUITAR_HOST.setNAMEffect('Dist');
+    }
+  });
+
+  GUITAR_HOST.on('message', (data) => {
+  });
+
+  GUITAR_HOST.onMessage('notes', (notes: number[]) => {
+    ui.set({ notes: notes });
+  })
+
+  GUITAR_HOST.on('close', () => {
+    ui.set({ guitarHostConnected: false });
+    console.log('Guitar host disconnected.');
+  });
 }
 
 export async function boot() {
@@ -129,21 +176,23 @@ export async function boot() {
   try {
     busy(noticeMessages.starting);
     await loadPrefs();
-    restChart(); 
-    resize(); 
+    initGuitarHostHandlers();
+
+    restChart();
+    resize();
     startFrames();
 
-    startWorker().then((w) => { 
-      if (!w) return loadStatics(); 
+    startWorker().then((w) => {
+      if (!w) return loadStatics();
     }).catch(() => { /* откроем в странице */ });
-    idle(); 
-    ui.set({ title: 'Play Song', artist: 'no song open' }); 
-    showHint(true); 
+    idle();
+    ui.set({ title: 'Play Song', artist: 'no song open' });
+    showHint(true);
   } catch (err) {
     ui.set({ msg: 'Could not start: ' + (err as Error).message, msgKind: 'plain' });
     console.error(err);
-  } 
-  finally { 
-    lockInput(false); 
+  }
+  finally {
+    lockInput(false);
   }
 }

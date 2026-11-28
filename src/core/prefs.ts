@@ -6,10 +6,34 @@ import { SYNTH } from './synth';
 import { syncBeats } from './audio';
 import { resize } from '../render/surface';
 
-export const PREFS: Record<string, [number, number] | 0> = {
-  speed: [0.6, 2], zoom: [0.55, 3], camRate: [0.3, 2.5], master: [0, 1], clickLevel: [0, 1], synthLevel: [0, 1],
-  rscale: [0.2, 1], autoScale: 0, showCells: 0, showNums: 0, showLabels: 0, showLyrics: 0, autoPan: 0,
-  showFingers: 0, invert: 0, lefty: 0, tabView: 0, showChord: 0, showDiagram: 0, showHit: 0, clickOn: 0, synthOn: 0, muted: 0, fx: 0,
+const storageItemName = 'plugNRock.prefs';
+
+export const PREFS: Record<string, [number, number] | 0 | string> = {
+  speed: [0.6, 2], 
+  zoom: [0.55, 3], 
+  camRate: [0.3, 2.5], 
+  master: [0, 1], 
+  clickLevel: [0, 1], 
+  synthLevel: [0, 1],
+  rscale: [0.2, 1], 
+  autoScale: 0, 
+  showCells: 0, 
+  showNums: 0, 
+  showLabels: 0, 
+  showLyrics: 0, 
+  autoPan: 0,
+  showFingers: 0, 
+  invert: 0, 
+  lefty: 0, 
+  tabView: 0, 
+  showChord: 0, 
+  showDiagram: 0, 
+  showHit: 0, 
+  clickOn: 0, 
+  synthOn: 0, 
+  muted: 0, 
+  fx: 0,
+  driver: ''
 };
 export type PrefKey = keyof typeof PREFS;
 
@@ -18,8 +42,11 @@ export function savePrefs() {
   clearTimeout(timer);
   timer = window.setTimeout(() => {
     const o: Record<string, unknown> = {};
-    for (const k in PREFS) o[k] = STATE[k];
-    try { localStorage.setItem('playsong.prefs', JSON.stringify(o)); } catch { /* приватный режим */ }
+    for (const k in PREFS) 
+      o[k] = STATE[k];
+    try { 
+      localStorage.setItem(storageItemName, JSON.stringify(o)); 
+    } catch { /* приватный режим */ }
   }, 350);
 }
 export async function loadPrefs() {
@@ -27,10 +54,11 @@ export async function loadPrefs() {
     let p: Record<string, unknown> | null = null;
 
     if (!p) 
-      p = JSON.parse(localStorage.getItem('playsong.prefs') || '{}') || {};
+      p = JSON.parse(localStorage.getItem(storageItemName) || '{}') || {};
     for (const k in PREFS) {
       const v = p![k], cur = STATE[k];
-      if (typeof v !== typeof cur) continue;
+      if (typeof v !== typeof cur) 
+        continue;
       const r = PREFS[k];
       STATE[k] = r ? clamp(v as number, r[0], r[1]) : v;
     }
@@ -39,14 +67,34 @@ export async function loadPrefs() {
 }
 export function pushPrefs() {
   ui.set({
-    noteSpeed: Math.round(STATE.speed * 100), camRate: Math.round(STATE.camRate * 100), zoom: STATE.zoom,
-    master: Math.round(STATE.master * 100), clickLevel: Math.round(STATE.clickLevel * 100), synthLevel: Math.round(STATE.synthLevel * 100),
-    muted: STATE.muted, clickOn: STATE.clickOn, synthOn: STATE.synthOn, showCells: STATE.showCells, showNums: STATE.showNums,
-    showLabels: STATE.showLabels, showLyrics: STATE.showLyrics, autoPan: STATE.autoPan, showFingers: STATE.showFingers,
-    invert: STATE.invert, lefty: STATE.lefty, showChord: STATE.showChord, showDiagram: STATE.showDiagram, showHit: STATE.showHit,
-    fx: STATE.fx, autoScale: STATE.autoScale, rscale: STATE.rscale, tabView: STATE.tabView,
+    noteSpeed: Math.round(STATE.speed * 100), 
+    camRate: Math.round(STATE.camRate * 100), 
+    zoom: STATE.zoom,
+    master: Math.round(STATE.master * 100), 
+    clickLevel: Math.round(STATE.clickLevel * 100), 
+    synthLevel: Math.round(STATE.synthLevel * 100),
+    muted: STATE.muted, 
+    clickOn: STATE.clickOn, 
+    synthOn: STATE.synthOn, 
+    showCells: STATE.showCells, 
+    showNums: STATE.showNums,
+    showLabels: STATE.showLabels, 
+    showLyrics: STATE.showLyrics, 
+    autoPan: STATE.autoPan, 
+    showFingers: STATE.showFingers,
+    invert: STATE.invert, 
+    lefty: STATE.lefty, 
+    showChord: STATE.showChord, 
+    showDiagram: STATE.showDiagram, 
+    showHit: STATE.showHit,
+    fx: STATE.fx, 
+    autoScale: STATE.autoScale, 
+    rscale: STATE.rscale, 
+    tabView: STATE.tabView,
+    driver: STATE.driver
   });
-  updGeom(); resize();
+  updGeom(); 
+  resize();
 }
 export function setPref(key: PrefKey, value: number | boolean) {
   STATE[key] = value;

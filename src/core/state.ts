@@ -3,17 +3,68 @@ import { SCROLL_BASE, ZFAR } from './const';
 import { ui } from './store';
 
 export interface EngineState {
-  meta: Partial<SongMeta>; arrs: Arrangement[]; arrIdx: number; beats: Beat[]; sections: Section[]; stems: { id: string; file: string }[];
-  all: RNote[]; chords: ChordEv[]; anchors: RAnchor[]; hands: RHand[]; phrases: PhraseBar[]; phReal: boolean;
-  capo: number; nStr: number; maxSus: number; fMin: number; fMax: number; duration: number; time: number;
-  playing: boolean; loop: boolean; muted: boolean; offMs: number; master: number; clickLevel: number; clickOn: boolean; rate: number;
-  vis: number; visTo: number; visDur: number; resting: boolean; synthOn: boolean; synthLevel: number; syn: SynEvent[];
-  speed: number; zoom: number; showCells: boolean; showNums: boolean; showLabels: boolean; autoPan: boolean; showFingers: boolean;
-  invert: boolean; lefty: boolean; tabView: boolean; showChord: boolean; showDiagram: boolean; showHit: boolean; camRate: number;
-  holds: Hold[]; hits: number[]; lyrics: LyricLine[]; lyrPairs: LyricBlock[]; showLyrics: boolean;
+  meta: Partial<SongMeta>; 
+  arrs: Arrangement[]; 
+  arrIdx: number; 
+  beats: Beat[]; 
+  sections: Section[]; 
+  stems: { id: string; file: string }[];
+  all: RNote[]; 
+  chords: ChordEv[]; 
+  anchors: RAnchor[]; 
+  hands: RHand[]; 
+  phrases: PhraseBar[]; 
+  phReal: boolean;
+  capo: number; 
+  nStr: number; 
+  maxSus: number; 
+  fMin: number; 
+  fMax: number; 
+  duration: number; 
+  time: number;
+  playing: boolean; 
+  loop: boolean; 
+  muted: boolean; 
+  offMs: number; 
+  master: number; 
+  clickLevel: number; clickOn: boolean; 
+  rate: number;
+  vis: number; visTo: number; visDur: number; 
+  resting: boolean; 
+  synthOn: boolean; synthLevel: number; syn: SynEvent[];
+  speed: number; 
+  zoom: number; 
+  showCells: boolean; 
+  showNums: boolean; 
+  showLabels: boolean; 
+  autoPan: boolean;
+  showFingers: boolean;
+  invert: boolean; 
+  lefty: boolean; 
+  tabView: boolean; 
+  showChord: boolean; 
+  showDiagram: boolean; 
+  showHit: boolean; 
+  camRate: number;
+  holds: Hold[]; 
+  hits: number[]; 
+  lyrics: LyricLine[]; 
+  lyrPairs: LyricBlock[]; 
+  showLyrics: boolean;
   camC: number | null; camS: number; camCv: number; camSv: number; keepCam: boolean; fx: boolean; rscale: number;
-  autoScale: boolean; dynScale: number; tones: { base: string; changes: { t: number; name: string }[]; names: Record<string, { raw: string; real: string }> };
-  fps: number; bpm: number; loopA: number; loopB: number; loopSel: boolean; tuneNames: string[];
+  autoScale: boolean; dynScale: number; 
+  tones: { 
+    base: string; 
+    changes: { t: number; name: string }[];
+    names: Record<string, { raw: string; real: string }> 
+  };
+  fps: number; 
+  bpm: number; 
+  loopA: number; 
+  loopB: number; 
+  loopSel: boolean; 
+  tuneNames: string[];
+  driver: string;
   [k: string]: unknown;
 }
 
@@ -27,7 +78,9 @@ export const STATE: EngineState = {
   holds: [], hits: [], lyrics: [], lyrPairs: [], showLyrics: true,
   camC: null, camS: 4, camCv: 0, camSv: 0, keepCam: false, fx: true, rscale: 1, autoScale: false, dynScale: 1,
   tones: { base: '', changes: [], names: {} }, fps: 0, bpm: 0, loopA: 0, loopB: 0, loopSel: false, tuneNames: [],
+  driver: ''
 };
+
 export const G = { sc: SCROLL_BASE, hor: ZFAR / SCROLL_BASE };
 export function updGeom() { G.sc = SCROLL_BASE * STATE.speed; G.hor = ZFAR / G.sc; ui.set({ noteSpeed: Math.round(STATE.speed * 100) }); }
 export const chartTime = () => STATE.time - STATE.offMs / 1000;

@@ -230,12 +230,12 @@ export async function openDropped(input: DroppedFile | DroppedFile[]) {
     if (song) {
       await cleared;
       const old = LOCAL.cover;
-      LOCAL.payload = song.payload; LOCAL.cover = song.cover; LOCAL.audio = song.audio; LOCAL.stems = song.stems; LOCAL.serverPack = false;
+      LOCAL.payload = song.payload; LOCAL.cover = song.cover; LOCAL.audio = song.audio; LOCAL.stems = song.stems;
       if (old.startsWith('blob:') && old !== LOCAL.cover) setTimeout(() => URL.revokeObjectURL(old), 2000);
       await showSong();
       return;
     }
-    LOCAL.payload = null; LOCAL.audio = null; LOCAL.stems = null; LOCAL.serverPack = false;
+    LOCAL.payload = null; LOCAL.audio = null; LOCAL.stems = null;
     await cleared; await showSong();
   } catch (err) {
     let back = false;
