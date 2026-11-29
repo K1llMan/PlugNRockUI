@@ -1,6 +1,10 @@
 export interface Beat { time: number; measure: number }
 export interface Section { name: string; number: number; time: number }
-export interface WireNote { t: number; s: number; f: number; sus: number; sl?: number; slu?: number; bn?: number; ho?: boolean; po?: boolean; hm?: boolean; hp?: boolean; pm?: boolean; mt?: boolean; fhm?: boolean; vb?: boolean; tr?: boolean; ac?: boolean; tp?: boolean; ln?: boolean }
+export interface WireNote { 
+  t: number; s: number; f: number; sus: number; sl?: number; slu?: number; bn?: number; ho?: boolean; 
+  po?: boolean; hm?: boolean; hp?: boolean; pm?: boolean; mt?: boolean; fhm?: 
+  boolean; vb?: boolean; tr?: boolean; ac?: boolean; tp?: boolean; ln?: boolean 
+}
 export interface WireChord { t: number; id: number; hd?: boolean; notes: WireNote[] }
 export interface ChordTemplate { name: string; displayName?: string; display_name?: string; arp?: boolean; fingers: number[]; frets: number[] }
 export interface Arrangement {
@@ -15,8 +19,12 @@ export type Syllable = [number, number, string];
 export interface LyricLine { t: number; end: number; text: string; syl: Syllable[] }
 export interface SongMeta { title: string; artist: string; album: string; year: number; duration: number; pack: string; cover: boolean; note_offset_ms: number }
 export interface SongPayload {
-  meta: SongMeta; arrangements: Arrangement[]; beats: Beat[]; sections: Section[];
-  lyrics: { lines: LyricLine[]; source?: string; error?: string }; stems: { id: string; file: string }[];
+  meta: SongMeta; 
+  arrangements: Arrangement[]; 
+  beats: Beat[]; 
+  sections: Section[];
+  lyrics: { lines: LyricLine[]; source?: string; error?: string }; 
+  stems: { id: string; file: string }[];
 }
 export interface RNote {
   t: number; t0: number; ch: number | undefined; s: number; f: number; sus: number;

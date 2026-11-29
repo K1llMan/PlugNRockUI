@@ -14,7 +14,7 @@ export interface UiState {
   msg: string; msgKind: 'busy' | 'plain' | 'hide'; hint: boolean; locked: boolean; dropActive: boolean;
   server: boolean; lyricError: string; secIdx: number; secName: string;
   tone: { label: string; raw: string; flash: boolean; first: boolean } | null; 
-  guitarHostConnected: boolean; driver: string; notes: number[]
+  guitarHostConnected: boolean; driver: string;
 }
 const initial: UiState = {
   title: 'Play Song', artist: 'no song open', album: '', cover: '', hasArt: false, hasSong: false, tuning: null,
@@ -26,7 +26,7 @@ const initial: UiState = {
   offMs: 0, offMsg: 'Positive offset = chart later than the audio.', tabView: false, tabRev: 0, cfgOpen: false,
   msg: 'Starting…', msgKind: 'busy', hint: false,
   locked: false, dropActive: false, server: false, lyricError: '', secIdx: -1, secName: '', tone: null, 
-  guitarHostConnected: false, driver: '', notes: []
+  guitarHostConnected: false, driver: ''
 };
 let state = initial;
 const subs = new Set<() => void>();

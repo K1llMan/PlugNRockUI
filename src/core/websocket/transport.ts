@@ -112,12 +112,12 @@ export class OutgoingCommand {
 /* Типы входящи команд*/
 export class IncomingCommand {
   static getIncomingParameters(message: TransportMessage): any {
-      let value: unknown = message.parameters;
+    let value: unknown = message.parameters;
     if (typeof value === "string") {
       try {
         value = JSON.parse(value);
       } catch {
-        throw new Error(`Bad JSON in 'parameters' field of message "${type}"`);
+        throw new Error(`Bad JSON in 'parameters' field of message "${message.type}"`);
       }
     }
 

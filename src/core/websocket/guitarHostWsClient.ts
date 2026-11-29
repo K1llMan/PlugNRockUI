@@ -108,12 +108,17 @@ export class WsClient {
 export class GuitarHostWsClient extends WsClient {
   private driversList: string[] = [];
   private curNAMConfig: NamConfig | null = null;
+  private curNotes: number[] = [];
 
   constructor(url?: string) {
     super(url);
 
     this.onMessage('drivers', (value: string[]) => {
       this.driversList = value;
+    });
+
+    this.onMessage('notes', (notes: number[]) => {
+        this.curNotes = notes;
     });
 
     // Запрос списка драйверов
@@ -128,6 +133,15 @@ export class GuitarHostWsClient extends WsClient {
 
   get namEffects(): string[] {
     return Object.keys(this.curNAMConfig || {});
+  }
+
+  get notes(): number[] {
+    return this.curNotes;
+  }
+
+  isNotesPlaying(notes: number[]) {
+    const notesSet = new Set(this.curNotes);
+    return notes.every((n) => notesSet.has(n));
   }
 
   init(driver: string) {

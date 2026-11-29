@@ -161,10 +161,6 @@ function initGuitarHostHandlers() {
   GUITAR_HOST.on('message', (data) => {
   });
 
-  GUITAR_HOST.onMessage('notes', (notes: number[]) => {
-    ui.set({ notes: notes });
-  })
-
   GUITAR_HOST.on('close', () => {
     ui.set({ guitarHostConnected: false });
     console.log('Guitar host disconnected.');

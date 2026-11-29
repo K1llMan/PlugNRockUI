@@ -9,6 +9,14 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Keyboard shortcuts in 'VS Code'-style.
 * More to go...
 
+## Ideas
+* Automatic pitch shifting from standard tuning.
+* Guitar tuner.
+* Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals)
+* Song caching and searching.
+* NAM tones collection editing and applying to standart tones set or individual for song.
+* Automatic tone switch for standart tones set.
+
 ## Third-party code
 * ww2ogg-ts, a TypeScript port of ww2ogg by Adam Gashlin, under the BSD-3-Clause licence.
 * js-yaml 4.1.0, under the MIT licence.
