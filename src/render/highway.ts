@@ -9,6 +9,9 @@ import { drawHead, headFrame, label, setSkew } from './sprites';
 import { bendY, chordName, drawChordBox, drawChordDiagram, drawHitLight, drawPhraseBars, drawPill, drawTail, fingerPills, nameY, noteX, numFadeIn, vibY } from './parts';
 import { anchorIdx } from '../core/chart';
 import type { ChordEv, RAnchor, RNote } from '../types';
+import type { GuitarHostWsClient } from '../core/websocket/guitarHostWsClient';
+import { NotesDetector } from '../core/noteDetector';
+import { GUITAR_HOST } from '../core/session';
 
 /** Статическая конфигурация рендера: палитра и константы грифа. */
 export interface HighwayConfig {
@@ -79,15 +82,17 @@ export class Highway {
   readonly ctx: CanvasRenderingContext2D;
   readonly cfg: HighwayConfig;
   readonly state: EngineState;
+  readonly notesDetector: NotesDetector;
 
   private W = 1; private H = 1; private cw = -1;
   private inlayImage: HTMLImageElement;
 
-  constructor(canvas: HTMLCanvasElement, cfg: HighwayConfig, state: EngineState) {
+  constructor(canvas: HTMLCanvasElement, cfg: HighwayConfig, state: EngineState, guitarHost: GuitarHostWsClient) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
     this.cfg = cfg;
     this.state = state;
+    this.notesDetector = new NotesDetector(state, guitarHost);
 
     // Загрузка всех ладов из одного файла
     this.inlayImage = new Image();
@@ -98,6 +103,10 @@ export class Highway {
   /** Кадр целиком: подготовить состояние кадра, затем проходы слева направо по глубине. */
   draw(dt: number) {
     const v = this.prep(dt);
+    let notes = this.notesDetector.notes();
+    if (notes.length > 0)
+      console.log(notes);
+
     if (!v) return;
     this.drawBackdrop(v);
     this.drawFretGuides(v);
@@ -110,8 +119,10 @@ export class Highway {
     this.drawStrings(v);
     this.drawNut(v);
     for (const it of v.items) {
-      if (it.ev) this.drawChordEv(v, it.ev);
-      else this.drawNote(v, it.n as RNote);
+      if (it.ev) 
+        this.drawChordEv(v, it.ev);
+      else 
+        this.drawNote(v, it.n as RNote);
     }
     this.drawHeads(v);
     this.drawFingers(v);
@@ -698,8 +709,9 @@ export class Highway {
 let hw: Highway | null = null;
 
 /** Создаёт рендер для данного canvas (config/state по умолчанию — общие). */
-export function attachHighway(canvas: HTMLCanvasElement, config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, state: EngineState = STATE): Highway {
-  hw = new Highway(canvas, config, state);
+export function attachHighway(canvas: HTMLCanvasElement, config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, 
+  state: EngineState = STATE, guitarHost: GuitarHostWsClient = GUITAR_HOST): Highway {
+  hw = new Highway(canvas, config, state, guitarHost);
   return hw;
 }
 

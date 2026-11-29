@@ -4,6 +4,7 @@ import {
   IncomingCommand,
   type NamConfig
 } from "./transport";
+import type { RNote } from "../../types";
 
 type Handler = (parameters: any) => void;
 type Listener<T = unknown> = (data: T) => void;
@@ -139,9 +140,10 @@ export class GuitarHostWsClient extends WsClient {
     return this.curNotes;
   }
 
-  isNotesPlaying(notes: number[]) {
-    const notesSet = new Set(this.curNotes);
-    return notes.every((n) => notesSet.has(n));
+  isNotesPlaying(chartNotes: { note: RNote, midi: number }[]) : RNote[] {
+    return chartNotes
+      .filter((n) => this.curNotes.includes(n.midi))
+      .map((n) => n.note);
   }
 
   init(driver: string) {
