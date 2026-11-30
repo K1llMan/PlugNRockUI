@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useIntlayer,  } from 'react-intlayer';
+import { useIntlayer, } from 'react-intlayer';
 import { useHTMLRenderer } from "react-intlayer/html";
 
 import { useUi } from '../core/store';
@@ -12,8 +12,11 @@ import { SEL, barDragEnd, barDragMove, barDragStart, clearLoopBars } from '../co
 import { inputLocked } from '../core/store';
 import { clamp } from '../core/util';
 import { pickFiles } from '../core/files';
-import { IconDrop } from './Icons';
 import type { LyricBlock } from '../types';
+
+import { IconDrop } from './Icons';
+import TabView from './TabView';
+import { TopMenu } from './TopMenu';
 
 function HighwayCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -178,8 +181,8 @@ function Hud() {
 
 export default function Stage({ children }: { children?: React.ReactNode }) {
   const { appName } = useIntlayer("common");
-  const { 
-    lyricError, dropSong, dropMsg1, dropMsg2, chooseFile, legalHint 
+  const {
+    lyricError, dropSong, dropMsg1, dropMsg2, chooseFile, legalHint
   } = useIntlayer("stage");
   const renderHTML = useHTMLRenderer();
 
@@ -192,8 +195,11 @@ export default function Stage({ children }: { children?: React.ReactNode }) {
   const err = useUi((s) => s.lyricError);
 
   return <div id="stage" className={tab ? 'tabmode' : ''}>
-    <HighwayCanvas />
-    {children}
+    <TopMenu />
+    <div className='chart'>
+      <HighwayCanvas />
+      <TabView />
+    </div>
     <Lyrics />
     <div id="lyrErr" className={err ? 'show' : ''}><b>[{lyricError}]</b><span id="lyrErrWhy">{err}</span></div>
     <Hud />

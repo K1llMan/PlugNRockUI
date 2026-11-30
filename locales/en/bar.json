@@ -1,10 +1,6 @@
 {
     "noSection": "no sections in this chart",
-    "tuningHint": "Tuning of the arrangement, lowest string first",
-    "tabTitle": "Tab",
     "songSpeedHint": "Song speed 100%",
     "openSongHint": "Open a song",
     "openTitle": "Open",
-    "hostConnected": "Guitar host connected",
-    "hostDisconnected": "Guitar host disconnected",
 }

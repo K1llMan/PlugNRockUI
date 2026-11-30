@@ -7,6 +7,7 @@ import { seek, togglePlay } from "./audio";
 import { applyOffset, sectionAt, selectArrangement } from "./chart";
 import { STATE } from "./state";
 import { setPref } from "./prefs";
+import { toggleSectionLoop } from "./loop";
 
 const commandTitles = getIntlayer('commands');
 
@@ -53,9 +54,11 @@ const commands: CommandItem[] = [
         defaultKey: KeyboardKey.BracketRight,
         when: undefined,
         action: () => {
-            const s = sectionAt(STATE.time + 0.05);
-            if (s && s.idx + 1 < STATE.sections.length)
-                seek(STATE.sections[s.idx + 1].time);
+            const x = sectionAt(STATE.time + 0.05);
+            if (x && x.idx + 1 < STATE.sections.length)
+                seek(STATE.sections[x.idx + 1].time);
+            else
+                seek(STATE.duration - 0.05);            
         }
     },
     {
@@ -64,9 +67,7 @@ const commands: CommandItem[] = [
         title: commandTitles.loopSection,
         defaultKey: KeyboardKey.KeyL,
         when: undefined,
-        action: () => {
-            document.getElementById('bLoop')?.click();
-        }
+        action: toggleSectionLoop
     },
     {
         id: 'tabView',

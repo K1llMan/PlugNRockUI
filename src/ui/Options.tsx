@@ -5,8 +5,11 @@ import { Slider } from '../components/Slider';
 import { Select } from '../components/Select';
 import { Tabs, type TabItem } from '../components/Tabs';
 import { KeybindingsView } from '../components/KeybindingsView';
+import { FlyoutContainer } from '../components/FlyoutContainer';
+import { IconButton } from '../components/IconButton';
+import { IconGear } from './Icons';
 
-import { useUi } from '../core/store';
+import { ui, useUi } from '../core/store';
 import { STATE } from '../core/state';
 import { GUITAR_HOST } from '../core/session';
 import { setPref, type PrefKey } from '../core/prefs';
@@ -14,6 +17,8 @@ import { applyOffset } from '../core/chart';
 import { clamp } from '../core/util';
 import { resetAutoResolution } from '../core/frame';
 import { resize } from '../render/surface';
+import { useShortcuts } from '../components/ShortcutsContext';
+
 
 function Toggle({ label, k }: { label: string; k: PrefKey }) {
   const v = useUi((s) => (s as unknown as Record<string, boolean>)[k]);
@@ -155,27 +160,22 @@ function ControlsContent() {
   return <KeybindingsView />;
 }
 
-function GuitarHostContent() {
-  const { driverTitle } = useIntlayer("options");
-  let driver = useUi((s) => s.driver);
+function OptionsControls() {
+  const shortcuts = useShortcuts();
+  const s = useUi((x) => x);
 
-  return <div className='col'>
-    <div className="row">
-      <label>{driverTitle}</label>
-      <RenderDriverSelect selected={driver} />
-    </div>
-    <div className="row">
-      <label>Эффект</label>
-      <RenderEffectSelect selected={''} />
-    </div>
-  </div>;
+  return <IconButton
+    on={s.cfgOpen}
+    title={shortcuts.tooltip('options')}
+    onClick={() => ui.set({ cfgOpen: !s.cfgOpen })}
+  >
+    <IconGear />
+  </IconButton>;
 }
 
-export default function Options() {
-  const open = useUi((s) => s.cfgOpen);
-
+function OptionsFlyout() {
   const {
-    highwayHeader, performanceHeader, syncHeader, controlsHeader, guitarHeader
+    highwayHeader, performanceHeader, syncHeader, controlsHeader
   } = useIntlayer("options");
 
   const tabsData: TabItem[] = [
@@ -198,15 +198,22 @@ export default function Options() {
       id: 'controls',
       label: controlsHeader,
       content: <ControlsContent />,
-    },
-    {
-      id: 'guitarHost',
-      label: guitarHeader,
-      content: <GuitarHostContent />,
     }
   ];
 
-  return <div id="cfg" className={open ? 'show' : ''}>
-    <Tabs items={tabsData} />
-  </div>;
+  return <div className='flyoutContainer' style={{ width: '600px', display: 'flex' }}>
+    <Tabs
+      items={tabsData}
+    />
+  </div>
+}
+
+export default function Options() {
+  const open = useUi((s) => s.cfgOpen);
+
+  return <FlyoutContainer
+    show={open}
+    component={<OptionsControls />}
+    flyout={<OptionsFlyout />}
+  />
 }

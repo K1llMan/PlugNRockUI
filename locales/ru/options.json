@@ -26,6 +26,7 @@
 
     "controlsHeader": "Управление",
 
-    "guitarHeader": "Гитарный хост",
-    "driverTitle": "Драйвер"
+    "guitarMainHeader": "Основные",
+    "driverTitle": "Драйвер",
+    "tuningTitle": "Строй",
 }

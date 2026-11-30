@@ -1,4 +1,4 @@
-import { getIntlayer } from 'intlayer';
+import { getIntlayer,  } from 'intlayer';
 
 import type { Arrangement, SongPayload } from '../types';
 import { GuitarHostWsClient } from './websocket/guitarHostWsClient';
@@ -170,8 +170,9 @@ function initGuitarHostHandlers() {
 export async function boot() {
   lockInput(true);
   try {
-    busy(noticeMessages.starting);
     await loadPrefs();
+    busy(noticeMessages.starting);
+    
     initGuitarHostHandlers();
 
     restChart();

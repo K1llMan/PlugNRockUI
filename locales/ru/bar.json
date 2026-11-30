@@ -1,10 +1,6 @@
 {
     "noSection": "секции отсутствуют",
-    "tuningHint": "Строй аранжировки, от нижней струны",
-    "tabTitle": "Табы",
     "songSpeedHint": "Скорость песни 100%",
     "openSongHint": "Открыть песню",
     "openTitle": "Открыть",
-    "hostConnected": "Гитарный хост подключён",
-    "hostDisconnected": "Гитарный хост отключён",
 }

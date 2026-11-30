@@ -33,9 +33,12 @@ export const PREFS: Record<string, [number, number] | 0 | string> = {
   synthOn: 0, 
   muted: 0, 
   fx: 0,
+  locale: 'en',
   driver: ''
 };
 export type PrefKey = keyof typeof PREFS;
+
+export const getStorageItem = (): Record<string, unknown> => JSON.parse(localStorage.getItem(storageItemName) || '{}') || {};
 
 let timer = 0;
 export function savePrefs() {
@@ -54,13 +57,19 @@ export async function loadPrefs() {
     let p: Record<string, unknown> | null = null;
 
     if (!p) 
-      p = JSON.parse(localStorage.getItem(storageItemName) || '{}') || {};
+      p = getStorageItem();
     for (const k in PREFS) {
       const v = p![k], cur = STATE[k];
       if (typeof v !== typeof cur) 
         continue;
       const r = PREFS[k];
-      STATE[k] = r ? clamp(v as number, r[0], r[1]) : v;
+      STATE[k] = r ? 
+        (
+          typeof r === 'string' 
+          ? v || r
+          : clamp(v as number, r[0], r[1])
+        ) 
+        : v;
     }
   } catch { /* значения по умолчанию */ }
   pushPrefs();
@@ -91,6 +100,7 @@ export function pushPrefs() {
     autoScale: STATE.autoScale, 
     rscale: STATE.rscale, 
     tabView: STATE.tabView,
+    locale: STATE.locale,
     driver: STATE.driver
   });
   updGeom(); 

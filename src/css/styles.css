@@ -88,10 +88,18 @@ body {
 }
 
 #stage {
-    position: relative;
+    display: flex;
+    flex-flow: column;
     min-height: 0;
-    overflow: hidden;
+
     background: #000
+}
+
+.chart {
+    display: flex;
+
+    position: relative;
+    overflow: hidden;
 }
 
 #hw {
@@ -109,26 +117,6 @@ body {
     background: #fff;
     display: none;
     color: #222;
-    scrollbar-width: thin;
-    scrollbar-color: #b9c6bd #eef2ee
-}
-
-#tabview::-webkit-scrollbar {
-    width: 10px
-}
-
-#tabview::-webkit-scrollbar-track {
-    background: #eef2ee
-}
-
-#tabview::-webkit-scrollbar-thumb {
-    background: #b9c6bd;
-    border-radius: 5px;
-    border: 2px solid #eef2ee
-}
-
-#tabview::-webkit-scrollbar-thumb:hover {
-    background: #2fae4e
 }
 
 #stage.tabmode #tabview {
@@ -862,20 +850,6 @@ body.locked {
     color: var(--on-surface);
 }
 
-#tuning {
-    font-size: 11.5px;
-    color: #8fa6ba;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    margin-top: 2px
-}
-
-#tuning b {
-    color: #c8d2dc;
-    font-weight: 600
-}
-
 .stack {
     flex: none;
     display: flex;
@@ -914,6 +888,15 @@ body.locked {
     align-items: center;
     gap: 4px;
     flex: none
+}
+
+.playControls {
+    display: flex;
+}
+
+.playControls svg {
+    width: 24px;
+    height: 24px;
 }
 
 .ib {
@@ -966,11 +949,6 @@ body.locked {
 #bPlay:hover {
     background: #fff;
     border-color: transparent
-}
-
-#bPlay svg {
-    width: 20px;
-    height: 20px
 }
 
 #bPlay.on {
@@ -1053,7 +1031,6 @@ body.locked {
 
 .hostStatus {
     width: 16px;
-    margin-left: auto;
     
     border-radius: 50%;
     background-color: var(--on-surface);
@@ -1082,7 +1059,7 @@ body.locked {
     right: 12px;
     bottom: 140px;
     width: 1000px;
-    height: calc(100vh - 156px);
+    height: calc(100vh - 206px);
     overflow-y: auto;
     color: var(--on-surface);
     background: var(--surface-container);
@@ -1094,9 +1071,22 @@ body.locked {
     z-index: 100;
 }
 
-#cfg .col {
+.col {
     width: 350px;
     padding: 0 8px;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 0
+}
+
+.row label {
+    color: var(--on-surface);
+    font-size: 12.5px
 }
 
 #cfg.show {
@@ -1114,19 +1104,6 @@ body.locked {
 
 #cfg h4:not(:first-child) {
     margin-top: 13px
-}
-
-#cfg .row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 4px 0
-}
-
-#cfg .row label {
-    color: var(--on-surface);
-    font-size: 12.5px
 }
 
 #cfg input[type=range] {

@@ -11,6 +11,7 @@ export interface TabItem {
 }
 
 interface TabsProps {
+    style?: React.CSSProperties,
     items: TabItem[];
     variant?: 'primary' | 'secondary';
     defaultActiveId?: string;
@@ -18,6 +19,7 @@ interface TabsProps {
 }
 
 export const Tabs: React.FC<TabsProps> = ({
+    style,
     items,
     variant = 'primary',
     defaultActiveId,
@@ -68,7 +70,7 @@ export const Tabs: React.FC<TabsProps> = ({
     const activeItem = items.find((item) => item.id === activeId);
 
     return (
-        <div className="Tabs">
+        <div className="Tabs" style={{ ...style }}>
             <div
                 role="tablist"
                 aria-orientation="horizontal"

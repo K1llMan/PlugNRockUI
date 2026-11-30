@@ -1,0 +1,31 @@
+.IconButton {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 0;
+    color: var(--on-surface-variant);
+}
+
+.IconButton.on {
+    background-color: var(--surface-container-high);
+    border-color: var(--outline-variant);
+}
+
+.IconButton:hover,
+.IconButton.on:hover {
+    background-color: var(--surface-container-high);
+    color: var(--on-surface);
+}
+
+.IconButton:active
+.IconButton.on:active {
+    background-color: var(--primary);
+    color: var(--on-primary);
+}

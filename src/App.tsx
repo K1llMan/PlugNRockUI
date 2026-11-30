@@ -2,9 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
 import Stage from './ui/Stage';
-import TabView from './ui/TabView';
 import Bar from './ui/Bar';
-import Options from './ui/Options';
 import { useUi } from './core/store';
 import { useGlobalInput } from './ui/hooks';
 import { boot } from './core/session';
@@ -28,14 +26,16 @@ export default function App() {
   useEffect(() => { registerFileInput(pick.current); return () => registerFileInput(null); }, []);
   useEffect(() => { document.body.classList.toggle('locked', locked); }, [locked]);
   useEffect(() => { document.title = (has && title ? title + ' - ' : '') + appName; }, [title, has]);
-  useEffect(() => { if (booted) return; booted = true; void boot(); }, []);
+  useEffect(() => { 
+    if (booted) 
+      return; 
+    booted = true; 
+    void boot(); 
+  }, []);
 
   return <>
-    <Stage>
-      <TabView />
-    </Stage>
+    <Stage />
     <Bar />
-    <Options />
     <div id="drop" className={drop ? 'show' : ''}>
       <div>{dropSong}
         <small>{dropMessage}</small>

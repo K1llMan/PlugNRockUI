@@ -26,6 +26,7 @@
 
     "controlsHeader": "Controls",
 
-    "guitarHeader": "Guitar host",
-    "driverTitle": "Driver"
+    "guitarMainHeader": "Main",
+    "driverTitle": "Driver",
+    "tuningTitle": "Tuning",
 }

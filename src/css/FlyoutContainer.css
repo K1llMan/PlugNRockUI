@@ -1,0 +1,45 @@
+.FlyoutContainer {
+    display: flex;
+    height: 100%;
+}
+
+.FlyoutContainer .child {
+    display: flex;
+    flex-grow: 1;
+
+    padding: 4px;
+}
+
+.FlyoutContainer .child > * {
+    border: 1px solid transparent;
+}
+.FlyoutContainer .child.active > * {
+    background-color: var(--surface-container-high);
+    color: var(--on-surface);
+    border-radius: 6px;
+
+    border-color: var(--outline-variant);
+}
+
+.FlyoutContainer .child:hover > * {
+    background-color: var(--surface-container-high);
+    color: var(--on-surface);
+    border-radius: 6px;
+
+    cursor: pointer;
+}
+
+.FlyoutContainer .flyout {
+    display: flex;
+    position: fixed;
+
+    height: 700px;
+    overflow: hidden;
+    color: var(--on-surface);
+    background: var(--surface-container);
+    border: 1px solid var(--outline-variant);
+    border-radius: 6px;
+    box-shadow: 0 12px 32px #000a;
+    padding: 12px;
+    z-index: 200;
+}

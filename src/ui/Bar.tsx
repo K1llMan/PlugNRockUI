@@ -1,24 +1,26 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
 import {
-  IconClick, IconGear, IconHeadstock, IconLoop, IconMute, IconNext, IconOpen, IconPause, IconPlay, IconPrev, IconRestart, IconSpeed, IconStem, IconSynth, IconTab
+  IconClick, IconHeadstock, IconLoop, IconMute, IconNext, IconOpen, IconPause, IconPlay, IconPrev, IconRestart, IconSpeed, IconStem, IconSynth, IconTab
 } from './Icons';
 import { Slider } from '../components/Slider';
 import { useShortcuts } from '../components/ShortcutsContext';
 import { Select } from '../components/Select';
+import { IconButton } from '../components/IconButton';
+import { Tuning } from '../components/Tuning';
 
-import { useUi, onFrame, ui } from '../core/store';
+import { useUi, onFrame } from '../core/store';
 import { STATE } from '../core/state';
 import { clamp, fmt, secColor, secLabel } from '../core/util';
-import { seek, setSongSpeed, togglePlay } from '../core/audio';
+import { seek, setSongSpeed } from '../core/audio';
 import { sectionAt, toneKeyAt, toneLabel } from '../core/chart';
-import { toggleSectionLoop } from '../core/loop';
 import { selectArrangement } from '../core/chart';
 import { setPref } from '../core/prefs';
 import { changeStem } from '../core/session';
 import { pickFiles } from '../core/files';
 import { inputLocked } from '../core/store';
+import { LANE } from '../core/const';
 
 function SeekBar() {
   const { noSection } = useIntlayer("bar");
@@ -144,34 +146,39 @@ function StemSelect({ stems, selected }: { stems: { id: string }[], selected: st
   </div>
 }
 
-function getNoteName(midiNote: number): string {
-  const noteNames: string[] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-  const noteIndex = (midiNote % 12 + 12) % 12;
-  const octave = Math.trunc((midiNote / 12)) - 1;
+interface IconButtonInfo { 
+  id?: string, cmdId: string, on?: boolean, icon: ReactNode
+};
 
-  return `${noteNames[noteIndex]}${octave}`;
-}
+function PlayControls() {
+  const s = useUi((x) => x);
+  const shortcuts = useShortcuts();
 
-function CurrentNotes({ notes }: { notes: number[] }) {
-  return null;
+  const buttonInfo: IconButtonInfo[] = [
+    { cmdId: 'playControls', icon: <IconRestart /> },
+    { cmdId: 'prevSection', icon: <IconPrev /> },
+    { id: 'bPlay', cmdId: 'playPause', icon: s.playing ? <IconPause /> : <IconPlay /> },
+    { cmdId: 'nextSection', icon: <IconNext /> },
+    { cmdId: 'loopSection', on: s.loop, icon: <IconLoop /> },
+    { cmdId: 'tabView', on: s.tabView, icon: <IconTab /> },
+  ];
 
-  return <div>
-    {notes
-      .map(n => getNoteName(n))
-      .join(', ')
-    }
-  </div>
+  return <div className='playControls'>
+    { buttonInfo.map((info, i) => 
+      <IconButton key={i} id={info.id} on={info.on} title={shortcuts.tooltip(info.cmdId)} onClick={shortcuts.action(info.cmdId)}>
+        {info.icon}
+      </IconButton>
+    )}
+  </div>;
 }
 
 export default function Bar() {
-  const {
-    tuningHint, tabTitle, songSpeedHint, openSongHint, openTitle,
-    hostConnected, hostDisconnected
-  } = useIntlayer("bar");
+  const { songSpeedHint, openSongHint, openTitle } = useIntlayer("bar");
 
+  const arrangement = STATE.arrs[STATE.arrIdx];
   const shortcuts = useShortcuts();
-
   const s = useUi((x) => x);
+
   return <div id="bar">
     <SeekBar />
     <div id="ctl">
@@ -180,29 +187,15 @@ export default function Bar() {
         <div id="meta">
           <div id="title">{s.title}</div>
           <div id="sub"><span id="artist">{s.artist}</span><span id="album">{s.album}</span></div>
-          <div id="tuning" title={tuningHint}>
-            {s.tuning ? <><b>{s.tuning.name}</b>{' · ' + s.tuning.notes + (s.tuning.capo ? ' · ' + s.tuning.capo : '')}</> : ''}
-          </div>
+          <Tuning tuning={arrangement?.tuning.slice(0, STATE.nStr)} capo={arrangement?.capo} colors={LANE} />
         </div>
       </div>
       <div id="btns">
-        <CurrentNotes notes={s.notes} />
         <div className="stack">
           <ArrangementSelect arrangements={s.arrs} selected={s.arrIdx} />
           <StemSelect stems={s.stems} selected={s.stemId} />
         </div>
-        <button className="ib" id="bRestart" title={shortcuts.tooltip('restart')} onClick={() => seek(0)}><IconRestart /></button>
-        <button className="ib" id="bPrev" title={shortcuts.tooltip('prevSection')} onClick={() => { const x = sectionAt(STATE.time - 0.25); seek(x ? x.start : 0); }}><IconPrev /></button>
-        <button className={'ib' + (s.playing ? ' on' : '')} id="bPlay" title={shortcuts.tooltip('playPause')} onClick={togglePlay}>{s.playing ? <IconPause /> : <IconPlay />}</button>
-        <button className="ib" id="bNext" title={shortcuts.tooltip('nextSection')} onClick={() => {
-          const x = sectionAt(STATE.time + 0.05);
-          if (x && x.idx + 1 < STATE.sections.length)
-            seek(STATE.sections[x.idx + 1].time);
-          else
-            seek(STATE.duration - 0.05);
-        }}><IconNext /></button>
-        <button className={'ib' + (s.loop ? ' on' : '')} id="bLoop" title={shortcuts.tooltip('loopSection')} onClick={toggleSectionLoop}><IconLoop /></button>
-        <button className={'ib' + (s.tabView ? ' on' : '')} id="bTab" title={shortcuts.tooltip('tabView')} onClick={() => setPref('tabView', !STATE.tabView)}><IconTab /><span>{tabTitle}</span></button>
+        <PlayControls />
       </div>
 
       <div id="tools">
@@ -233,13 +226,8 @@ export default function Bar() {
         <div id="stats">
           <div className="status" id="bpm">{s.bpm ? s.bpm.toFixed(1) : '—'}</div>
           <div className="status" id="fps">{s.fps} FPS{s.autoScale && s.dynScale < 0.999 ? ' · ' + Math.round(s.dynScale * 100) + '%' : ''}</div>
-          <div
-            className={`status hostStatus ${s.guitarHostConnected ? 'connected' : 'disconnected'}`}
-            title={s.guitarHostConnected ? hostConnected : hostDisconnected}>
-          </div>
         </div>
         <button className="ib" id="bOpen" title={openSongHint} onClick={pickFiles}><IconOpen /><span>{openTitle}</span></button>
-        <button className={'ib' + (s.cfgOpen ? ' on' : '')} id="bCfg" title={shortcuts.tooltip('options')} onClick={() => ui.set({ cfgOpen: !s.cfgOpen })}><IconGear /></button>
       </div>
     </div>
   </div>;

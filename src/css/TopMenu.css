@@ -1,0 +1,57 @@
+.TopMenu {
+    display: flex;
+
+    height: 50px;
+    padding: 0 8px;
+
+    align-items: center;
+    
+    background: var(--surface-container);
+    border-bottom: 1px solid var(--outline-variant);
+}
+
+.TopMenu .flyoutContainer {
+    display: 'flex';
+    
+    height: 600px;
+}
+
+.TopMenu .guitarControls {
+    display: flex;
+    flex-flow: column;
+
+    padding: 0 4px;
+}
+
+.TopMenu .guitarControls .child > * {
+    padding: 0 8px;
+}
+
+
+.TopMenu .guitarControls .tuning {
+    display: flex;
+}
+
+.TopMenu .guitarControls .tuning .Tuning {
+    margin-left: 4px;
+}
+
+.TopMenu .guitarControls .flyout {
+    width: 500px;
+}
+
+.TopMenu .rightControls {
+    display: flex;
+    height: 100%;
+    
+    margin-left: auto;
+    padding: 4px;
+}
+
+.TopMenu .rightControls > * {
+    margin: 0 4px;
+}
+
+.TopMenu .locale {
+    text-transform: capitalize;
+}

@@ -8,6 +8,7 @@ interface ShortcutsContextValue {
     updateKeybinding: (id: string, newKey: string) => void;
     resetKeybinding: (id: string) => void;
     tooltip: (id: string) => string;
+    action: (id: string) => (() => void) | undefined;
 }
 
 const ShortcutsContext = createContext<ShortcutsContextValue | null>(null);
@@ -22,11 +23,13 @@ export const ShortcutsProvider: React.FC<{
         return saved ? JSON.parse(saved) : {};
     });
 
+    const findCommand = (id: string) => initialCommands.find((c) => c.id === id);
+
     const getEffectiveKey = useCallback(
         (id: string) => {
             if (customBindings[id] !== undefined) 
                 return customBindings[id];
-            return initialCommands.find((c) => c.id === id)?.defaultKey || '';
+            return findCommand(id)?.defaultKey || '';
         },
         [customBindings, initialCommands]
     );
@@ -49,7 +52,7 @@ export const ShortcutsProvider: React.FC<{
     };
 
     const tooltip = (id: string) => {
-        const command = initialCommands.find((c) => c.id === id);
+        const command = findCommand(id);
         if (!command)
             return ''
 
@@ -57,6 +60,8 @@ export const ShortcutsProvider: React.FC<{
 
         return `${command.title} (${rawKey})`
     }
+
+    const action = (id: string) => findCommand(id)?.action;
 
     // Глобальный обработчик выполнения команд
     useEffect(() => {
@@ -88,7 +93,7 @@ export const ShortcutsProvider: React.FC<{
 
     return (
         <ShortcutsContext.Provider
-            value={{ commands: initialCommands, customBindings, getEffectiveKey, updateKeybinding, resetKeybinding, tooltip }}
+            value={{ commands: initialCommands, customBindings, getEffectiveKey, updateKeybinding, resetKeybinding, tooltip, action }}
         >
             {children}
         </ShortcutsContext.Provider>
