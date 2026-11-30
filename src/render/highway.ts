@@ -68,6 +68,7 @@ interface View {
   /** Пикселей на лад у нижней струны возле камеры. */
   ppf: number;
   items: DrawItem[]; act: number[];
+  hot: Set<RNote>
 }
 
 /**
@@ -103,10 +104,6 @@ export class Highway {
   /** Кадр целиком: подготовить состояние кадра, затем проходы слева направо по глубине. */
   draw(dt: number) {
     const v = this.prep(dt);
-    let notes = this.notesDetector.notes();
-    if (notes.length > 0)
-      console.log(notes);
-
     if (!v) return;
     this.drawBackdrop(v);
     this.drawFretGuides(v);
@@ -164,7 +161,9 @@ export class Highway {
       fog: (tau) => clamp((tEnd - tau) / (G.hor * 0.3), 0, 1) * st.vis,
       outside: (tt) => tt < lpA || tt >= lpB,
       zf0, zf1, ppf,
-      items: [], act: new Array(nStr).fill(0),
+      items: [], 
+      act: new Array(nStr).fill(0),
+      hot: new Set(this.notesDetector.notes())
     };
     this.collect(v);
     return v;
@@ -192,7 +191,7 @@ export class Highway {
 
   /** Собирает видимые ноты/аккорды (от дальних к ближним) и подсветку струн. */
   private collect(v: View) {
-    const st = this.state;
+      const st = this.state;
     for (let i = lowerBound(st.all, 't', v.t - st.maxSus - 0.3); i < st.all.length; i++) {
       const n = st.all[i];
       if (n.t > v.tEnd) break;
@@ -202,7 +201,8 @@ export class Highway {
       v.items.push({ d, n, ev: null });
       const s = clamp(n.s, 0, v.nStr - 1);
       const lit = d >= 0 ? clamp(1 - d / 1.6, 0, 1) : n.t + n.sus > v.t ? 1 : clamp(1 + d / 0.25, 0, 1);
-      if (lit * st.vis > v.act[s]) v.act[s] = lit * st.vis;
+      if (lit * st.vis > v.act[s]) 
+        v.act[s] = lit * st.vis;
     }
     for (let i = lowerBound(st.chords, 't', v.t - 0.16); i < st.chords.length; i++) {
       const ev = st.chords[i];
@@ -571,7 +571,8 @@ export class Highway {
   private drawNote(v: View, n: RNote) {
     const st = this.state, c = this.ctx, A = v.A, t = v.t, cfg = this.cfg;
     const d = n.t - t, s = clamp(n.s, 0, v.nStr - 1), grey = v.outside(n.t);
-    const col = grey ? cfg.greyColor : this.lane(s), y = v.yOf(s);
+    const col = grey ? cfg.greyColor : this.lane(s);
+    const y = v.yOf(s);
     const an = A[anchorIdx(n.t + 0.002)], ax0 = fretX(an.fret - 1), ax1 = fretX(Math.min(cfg.maxFret, an.fret + an.width - 1));
     const zoneMid = (ax0 + ax1) / 2, open = n.f <= 0;
     if (sustained(n)) drawTail(v.cam, n, t, y, col, zoneMid, open ? (ax1 - ax0) * 0.5 : FW * 0.13, v.fog);
