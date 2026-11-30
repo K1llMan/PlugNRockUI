@@ -33,15 +33,21 @@ export interface HighwayConfig {
 }
 
 export const DEFAULT_HIGHWAY_CONFIG: HighwayConfig = {
-  laneColors: LANE, 
-  fallbackLane: '#9aa7b2', 
+  laneColors: LANE,
+  fallbackLane: '#9aa7b2',
   greyColor: GREY_NOTE,
-  inlays: INLAY, 
-  maxFret: 24, 
-  lookAhead: LOOK, 
+  inlays: INLAY,
+  maxFret: 24,
+  lookAhead: LOOK,
   lookBack: LOOK_BACK,
   inlayImage: new URL(`/src/assets/inlays/numbers.svg`, import.meta.url).href
 };
+
+// --- настройка подсветки взятых нот -----------------------------------------
+const HOT_ATT = 0.03;    // сек — нарастание свечения после атаки
+const HOT_FADE = 0.30;   // сек — затухание после того, как нота перестала звучать
+const HOT_BURST = 0.18;  // сек — время жизни кольца-вспышки
+const HOT_ZERO = { k: 0, b: 0 }; // общий «холодный» результат (только чтение)
 
 /** Один элемент упорядоченного «слоя» нот/аккордов, летящих к камере. */
 interface DrawItem { d: number; n: RNote | null; ev: ChordEv | null }
@@ -88,6 +94,17 @@ export class Highway {
   private W = 1; private H = 1; private cw = -1;
   private inlayImage: HTMLImageElement;
 
+  /** Память подсветки: когда нота зазвучала и когда отзвучала. */
+  private hotMem = new WeakMap<RNote, { on: number; off: number }>();
+
+  /** Кэш осветлённых цветов: glow()/rgba() понимают только #rrggbb. */
+  private liteCache = new Map<string, string>();
+
+  /** Подсветка ладов от звучащих нот: интенсивность, вспышка атаки, цвет струны. */
+  private fretK = new Float32Array(0);
+  private fretB = new Float32Array(0);
+  private fretCol: string[] = [];
+
   constructor(canvas: HTMLCanvasElement, cfg: HighwayConfig, state: EngineState, guitarHost: GuitarHostWsClient) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
@@ -116,15 +133,87 @@ export class Highway {
     this.drawStrings(v);
     this.drawNut(v);
     for (const it of v.items) {
-      if (it.ev) 
+      if (it.ev)
         this.drawChordEv(v, it.ev);
-      else 
+      else
         this.drawNote(v, it.n as RNote);
     }
     this.drawHeads(v);
     this.drawFingers(v);
     this.drawActiveZone(v);
     this.drawOverlay(v);
+  }
+
+  /**
+   * Осветление к белому с результатом строго в #rrggbb.
+   * util.tint() даёт 'rgb(...)', а glow() дописывает alpha hex-суффиксом,
+   * поэтому в glow/rgba/drawTail/drawHead можно отдавать только hex.
+   */
+  private lite(col: string, k: number): string {
+    const q = Math.round(clamp(k, 0, 1) * 24), key = col + '|' + q;
+    const cached = this.liteCache.get(key);
+    if (cached) return cached;
+    let r = 255, g = 255, b = 255;
+    if (col.charCodeAt(0) === 35) { // '#'
+      const h = col.slice(1);
+      if (h.length === 3 || h.length === 4) { r = parseInt(h[0] + h[0], 16); g = parseInt(h[1] + h[1], 16); b = parseInt(h[2] + h[2], 16); }
+      else if (h.length >= 6) { r = parseInt(h.slice(0, 2), 16); g = parseInt(h.slice(2, 4), 16); b = parseInt(h.slice(4, 6), 16); }
+    } else {
+      const m = col.match(/\d+(\.\d+)?/g);
+      if (m && m.length >= 3) { r = +m[0]; g = +m[1]; b = +m[2]; }
+    }
+    if (!Number.isFinite(r)) r = 255;
+    if (!Number.isFinite(g)) g = 255;
+    if (!Number.isFinite(b)) b = 255;
+    const t = q / 24, ch = (v: number) => clamp(Math.round(lerp(v, 255, t)), 0, 255).toString(16).padStart(2, '0');
+    const out = '#' + ch(r) + ch(g) + ch(b);
+    this.liteCache.set(key, out);
+    return out;
+  }
+
+  /**
+   * «Зачёт» ноты: k — ровное свечение, пока нота звучит; b — вспышка атаки.
+   * Оба значения 0..1 и уже умножены на st.vis. Считается идемпотентно в кадре.
+   */
+  private hotK(v: View, n: RNote): { k: number; b: number } {
+    const t = v.t, hot = v.hot.has(n);
+    let m = this.hotMem.get(n);
+    if (hot) {
+      // повторная атака / перемотка назад — перезапускаем огибающую
+      if (!m || t < m.on - 1e-3) { m = { on: t, off: t }; this.hotMem.set(n, m); }
+      else m.off = t;
+    } else if (!m) return HOT_ZERO;
+    const rel = t - m.off;
+    if (rel > HOT_FADE || rel < -1e-3) return HOT_ZERO;
+    const age = Math.max(0, t - m.on), vis = this.state.vis;
+    const tail = clamp(1 - rel / HOT_FADE, 0, 1);
+    return {
+      k: clamp(age / HOT_ATT, 0, 1) * tail * vis,
+      b: Math.exp(-age / HOT_BURST) * tail * vis
+    };
+  }
+
+  /** Аддитивное свечение, не оставляющее следов в состоянии контекста. */
+  private hotGlow(col: string, x: number, y: number, rx: number, ry: number, a: number) {
+    if (a <= 0.01 || rx <= 0 || ry <= 0) return;
+    const c = this.ctx;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    glow(col, x, y, rx, ry, clamp(a, 0, 1));
+    c.restore();
+  }
+
+  /** Расходящееся кольцо в момент взятия: k = 1 (атака) → 0 (затухло). */
+  private hotRing(x: number, y: number, rot: number, rx: number, ry: number, k: number, col: string) {
+    if (k <= 0.02) return;
+    const c = this.ctx, e = 1 - k;
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.translate(x, y); c.rotate(rot);
+    c.globalAlpha = clamp(k * k, 0, 1);
+    c.strokeStyle = this.lite(col, 0.7);
+    c.lineWidth = Math.max(1, ry * 0.4 * k);
+    c.beginPath(); c.ellipse(0, 0, rx * (1 + e * 1.7), ry * (1 + e * 2.1), 0, 0, Math.PI * 2); c.stroke();
+    c.restore();
   }
 
   // --- подготовка кадра -------------------------------------------------------
@@ -161,7 +250,7 @@ export class Highway {
       fog: (tau) => clamp((tEnd - tau) / (G.hor * 0.3), 0, 1) * st.vis,
       outside: (tt) => tt < lpA || tt >= lpB,
       zf0, zf1, ppf,
-      items: [], 
+      items: [],
       act: new Array(nStr).fill(0),
       hot: new Set(this.notesDetector.notes())
     };
@@ -189,20 +278,40 @@ export class Highway {
     return st.camC as number;
   }
 
-  /** Собирает видимые ноты/аккорды (от дальних к ближним) и подсветку струн. */
+  /** Собирает видимые ноты/аккорды (от дальних к ближним), подсветку струн и ладов. */
   private collect(v: View) {
-      const st = this.state;
+    const st = this.state, cfg = this.cfg;
+    const nf = cfg.maxFret + 2;
+    if (this.fretK.length !== nf) {
+      this.fretK = new Float32Array(nf); this.fretB = new Float32Array(nf);
+      this.fretCol = new Array(nf).fill('#ffb01f');
+    } else { this.fretK.fill(0); this.fretB.fill(0); }
+
     for (let i = lowerBound(st.all, 't', v.t - st.maxSus - 0.3); i < st.all.length; i++) {
       const n = st.all[i];
       if (n.t > v.tEnd) break;
       if (n.hide) continue;
       const d = n.t - v.t;
-      if (d < -0.25 && n.t + n.sus < v.t) continue;
+      const { k: hk, b: hb } = this.hotK(v, n);
+      const outside = v.outside(n.t), hot = v.hot.has(n) && !outside;
+      // взятую ноту держим в слое, пока догорает вспышка у плоскости камеры
+      if (d < -0.25 && n.t + n.sus < v.t && hk <= 0.01) continue;
       v.items.push({ d, n, ev: null });
       const s = clamp(n.s, 0, v.nStr - 1);
       const lit = d >= 0 ? clamp(1 - d / 1.6, 0, 1) : n.t + n.sus > v.t ? 1 : clamp(1 + d / 0.25, 0, 1);
-      if (lit * st.vis > v.act[s]) 
-        v.act[s] = lit * st.vis;
+      if (lit * st.vis > v.act[s]) v.act[s] = lit * st.vis;
+      if (hot) v.act[s] = Math.max(v.act[s], st.vis);
+      else if (hk > 0.01 && !outside) v.act[s] = Math.max(v.act[s], hk);
+
+      // линии ладов: правая граница ячейки (f) и та, за которой зажат палец (f-1).
+      // для открытой струны f = 0 — светится нулевой порожек.
+      if (hk > 0.01 && !outside) {
+        const f = clamp(Math.round(n.f), 0, cfg.maxFret), hue = this.lane(s);
+        if (hk > this.fretK[f]) { this.fretK[f] = hk; this.fretB[f] = hb; this.fretCol[f] = hue; }
+        if (f > 0 && hk * 0.5 > this.fretK[f - 1]) {
+          this.fretK[f - 1] = hk * 0.5; this.fretB[f - 1] = hb * 0.5; this.fretCol[f - 1] = hue;
+        }
+      }
     }
     for (let i = lowerBound(st.chords, 't', v.t - 0.16); i < st.chords.length; i++) {
       const ev = st.chords[i];
@@ -302,17 +411,34 @@ export class Highway {
   }
 
   private strokeBand(v: View, s: BoardSeg) {
-    const c = this.ctx;
+    const st = this.state, c = this.ctx;
     const near = v.P(fretX(s.f0 - 1), 0, s.z0), sc = near ? near.s * FW : 20;
     c.lineCap = 'butt';
     c.strokeStyle = `rgba(0,196,232,${(0.85 * s.al).toFixed(3)})`; c.lineWidth = clamp(sc * 0.022, 0.8, 2.2);
     c.beginPath(); for (let f = s.f0; f < s.f1; f++) this.seg(v.P(fretX(f), 0, s.z0), v.P(fretX(f), 0, s.z1)); c.stroke();
     c.strokeStyle = `rgba(70,236,255,${s.al.toFixed(3)})`; c.lineWidth = clamp(sc * 0.045, 1.1, 4.2);
     c.beginPath(); this.seg(v.P(fretX(s.f0 - 1), 0, s.z0), v.P(fretX(s.f0 - 1), 0, s.z1)); this.seg(v.P(fretX(s.f1), 0, s.z0), v.P(fretX(s.f1), 0, s.z1)); c.stroke();
-    if (this.state.showCells && s.k) {
+    if (st.showCells && s.k) {
       c.strokeStyle = s.k === 2 ? `rgba(150,214,244,${(0.62 * s.al).toFixed(3)})` : `rgba(84,150,196,${(0.34 * s.al).toFixed(3)})`;
       c.lineWidth = s.k === 2 ? clamp(sc * 0.03, 1, 3) : 1;
       c.beginPath(); this.seg(v.P(fretX(s.f0 - 1), 0, s.z0), v.P(fretX(s.f1), 0, s.z0)); c.stroke();
+    }
+
+    // --- линии ладов, на которых сейчас звучат ноты ---
+    if (st.fx) {
+      const lwHot = clamp(sc * 0.05, 1.2, 5);
+      c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+      for (let f = Math.max(0, s.f0 - 1); f <= s.f1; f++) {
+        const hk = f < this.fretK.length ? this.fretK[f] : 0;
+        if (hk <= 0.02) continue;
+        const p0 = v.P(fretX(f), 0, s.z0), p1 = v.P(fretX(f), 0, s.z1);
+        if (!p0 || !p1) continue;
+        c.globalAlpha = clamp(0.75 * hk * s.al, 0, 1);
+        c.strokeStyle = this.lite(this.fretCol[f] || '#ffb01f', 0.45);
+        c.lineWidth = lwHot * (1 + 0.8 * this.fretB[f]);
+        c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+      }
+      c.restore();
     }
   }
 
@@ -414,7 +540,7 @@ export class Highway {
         else {
           if (this.state.lefty)
             c.scale(-1, -1);
-          else          
+          else
             c.scale(1, -1);
         }
         c.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
@@ -446,9 +572,9 @@ export class Highway {
     c.globalAlpha = 1;
   }
 
-  /** Ладовые порожки с тенью и градиентом (нулевой — широкий). */
+  /** Ладовые порожки с тенью и градиентом (нулевой — широкий) + свечение взятого лада. */
   private drawFrets(v: View) {
-    const c = this.ctx;
+    const st = this.state, c = this.ctx;
     c.lineCap = 'round';
     for (let f = 0; f <= this.cfg.maxFret; f++) {
       const a = v.P(fretX(f), v.yBot - PITCH * 0.55, 0), b = v.P(fretX(f), v.yTop + PITCH * 0.55, 0);
@@ -462,6 +588,21 @@ export class Highway {
       else { g.addColorStop(0, '#241a12'); g.addColorStop(0.45, '#5b4530'); g.addColorStop(1, '#1e160f'); }
       c.strokeStyle = g; c.lineWidth = lw;
       c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+
+      // --- нота звучит на этом ладу: ореол + аддитивная кромка ---
+      const hk = f < this.fretK.length ? this.fretK[f] : 0;
+      if (hk > 0.01 && st.fx) {
+        const hb = this.fretB[f], hue = this.fretCol[f] || '#ffb01f';
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, ry = Math.abs(b.y - a.y) * 0.56;
+        this.hotGlow(this.lite(hue, 0.35), mx, my, lw * (2.6 + 2.4 * hb), ry, 0.5 * hk + 0.45 * hb);
+        c.save();
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = clamp(0.85 * hk * st.vis, 0, 1);
+        c.strokeStyle = this.lite(hue, clamp(0.6 + 0.35 * hb, 0, 1));
+        c.lineWidth = lw * (0.75 + 0.9 * hb);
+        c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+        c.restore();
+      }
     }
     c.lineCap = 'butt';
   }
@@ -477,7 +618,7 @@ export class Highway {
     label('CAPO', b.x, b.y - v.ppf * 0.22, clamp(v.ppf * 0.16, 9, 16), '#d2d6de', 0.9, null);
   }
 
-  /** Струны: прямые либо с колебанием/изгибом после взятия ноты. */
+  /** Струны: прямые либо с колебанием/изгибом; взятая струна горит и дрожит. */
   private drawStrings(v: View) {
     const st = this.state, c = this.ctx, t = v.t;
     const sxR = Math.max(NECK_END + 3 * FW, v.cam.px + 40 * FW);
@@ -491,11 +632,15 @@ export class Highway {
       struck[si] = { still: !!n.mt || (age > 1 && !held), n, age, held };
     }
     for (let s = 0; s < v.nStr; s++) {
-      const y = v.yOf(s), col = this.lane(s), k = v.act[s];
+      const y = v.yOf(s), col = this.lane(s);
+      const raw = struck[s];
+      const hs = raw && !v.outside(raw.n.t) ? this.hotK(v, raw.n) : HOT_ZERO, hk = hs.k;
+      const k = Math.max(v.act[s], hk);
       const lw = clamp(v.ppf * (0.03 - s * 0.0028), 1, 5.5);
-      const raw = struck[s], hit = raw && !raw.still ? raw : null;
-      const swing = !hit || st.vis < 0.05 ? 0
+      const hit = raw && (!raw.still || hk > 0.01) ? raw : null;
+      let swing = !hit || st.vis < 0.05 ? 0
         : PITCH * (hit.n.pm ? 0.09 : 0.17) * (hit.n.ac ? 1.25 : 1) * Math.exp(-hit.age / (hit.n.pm ? 0.06 : hit.held ? Math.max(0.6, hit.n.sus * 0.7) : 0.3)) * st.vis;
+      if (hit && hk > 0.01) swing = Math.max(swing, PITCH * (hit.n.pm ? 0.06 : 0.15) * hk);
       const u = hit && hit.held ? (t - hit.n.t) / hit.n.sus : 0;
       const push = hit && hit.held ? bendY(hit.n, u) + vibY(hit.n, t) : 0;
       let pts: Pt[];
@@ -524,15 +669,17 @@ export class Highway {
         if (up.length > 1) ghost = [up, dn];
       }
       if (k > 0.02 && st.fx) {
-        c.globalCompositeOperation = 'lighter'; c.strokeStyle = rgba(col, 0.36 * k); c.lineWidth = lw * 3.8;
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = rgba(this.lite(col, 0.4 * hk), clamp(0.36 * k + 0.5 * hk, 0, 1));
+        c.lineWidth = lw * (3.8 + 3.2 * hk);
         this.poly(pts); c.stroke(); c.globalCompositeOperation = 'source-over';
       }
       if (ghost) {
         c.strokeStyle = rgba(col, 0.3); c.lineWidth = Math.max(1, lw * 0.7); c.lineJoin = 'round';
         this.poly(ghost[0]); c.stroke(); this.poly(ghost[1]); c.stroke();
       }
-      c.strokeStyle = k > 0.02 ? tint(col, 0.25 * k) : col;
-      c.globalAlpha = 0.5 + 0.5 * k; c.lineWidth = lw * (1 + 0.35 * k); c.lineJoin = 'round';
+      c.strokeStyle = k > 0.02 ? this.lite(col, clamp(0.25 * k + 0.5 * hk, 0, 0.9)) : col;
+      c.globalAlpha = clamp(0.5 + 0.5 * k, 0, 1); c.lineWidth = lw * (1 + 0.35 * k + 0.5 * hk); c.lineJoin = 'round';
       this.poly(pts); c.stroke(); c.globalAlpha = 1;
     }
   }
@@ -556,7 +703,7 @@ export class Highway {
   }
 
   private drawChordEv(v: View, ev: ChordEv) {
-    const t = v.t, A = v.A;
+    const st = this.state, c = this.ctx, t = v.t, A = v.A;
     const d = ev.t - t, an = A[anchorIdx(ev.t + 0.002)];
     const x0 = fretX(an.fret - 1), x1 = fretX(Math.min(this.cfg.maxFret, an.fret + an.width - 1));
     const a = d < 0 ? clamp(1 + d / 0.15, 0, 1) : v.fog(ev.t);
@@ -564,93 +711,158 @@ export class Highway {
     let top = YLO + PITCH * 1.25;
     if (!ev.rep) { let hiY = -Infinity; for (const cn of ev.notes) hiY = Math.max(hiY, v.yOf(cn.s)); top = hiY + PITCH * 0.95; }
     ev.landed = d < 0;
-    drawChordBox(v.cam, ev, x0, x1, top, d < 0 ? 0 : v.zOf(ev.t), a, clamp(1 - d / 1.2, 0, 1));
+    const z = d < 0 ? 0 : v.zOf(ev.t), near = clamp(1 - d / 1.2, 0, 1);
+    drawChordBox(v.cam, ev, x0, x1, top, z, a, near);
+    // «зачёт» аккорда: доля звучащих нот → аддитивная подсветка рамки
+    if (st.fx && !v.outside(ev.t) && ev.notes.length) {
+      let sum = 0; for (const cn of ev.notes) sum += this.hotK(v, cn).k;
+      const lit = clamp(sum / ev.notes.length, 0, 1);
+      if (lit > 0.02) {
+        c.save(); c.globalCompositeOperation = 'lighter';
+        drawChordBox(v.cam, ev, x0, x1, top, z, a * 0.55 * lit, 1);
+        c.restore();
+      }
+    }
   }
 
-  /** Нота в полёте: хвост сустейна, корпус, свечение, номер лада. */
+  /** Нота в полёте: хвост сустейна, корпус, свечение, номер лада + «зачёт». */
   private drawNote(v: View, n: RNote) {
     const st = this.state, c = this.ctx, A = v.A, t = v.t, cfg = this.cfg;
     const d = n.t - t, s = clamp(n.s, 0, v.nStr - 1), grey = v.outside(n.t);
-    const col = grey ? cfg.greyColor : this.lane(s);
+    const { k: hk, b: hb } = this.hotK(v, n);
+    const lit = grey ? 0 : hk;                                   // вне цикла не подсвечиваем
+    const hue = grey ? cfg.greyColor : this.lane(s);
+    const col = lit > 0.01 ? this.lite(hue, 0.35 * lit) : hue;   // hex! уходит в glow/rgba/drawHead
     const y = v.yOf(s);
     const an = A[anchorIdx(n.t + 0.002)], ax0 = fretX(an.fret - 1), ax1 = fretX(Math.min(cfg.maxFret, an.fret + an.width - 1));
     const zoneMid = (ax0 + ax1) / 2, open = n.f <= 0;
-    if (sustained(n)) drawTail(v.cam, n, t, y, col, zoneMid, open ? (ax1 - ax0) * 0.5 : FW * 0.13, v.fog);
+    const tw = open ? (ax1 - ax0) * 0.5 : FW * 0.13;
+
+    if (sustained(n)) {
+      drawTail(v.cam, n, t, y, col, zoneMid, tw, v.fog);
+      // второй, аддитивный слой хвоста — «нота звучит прямо сейчас»
+      if (lit > 0.01 && st.fx) {
+        c.save(); c.globalCompositeOperation = 'lighter';
+        drawTail(v.cam, n, t, y, this.lite(hue, 0.5), zoneMid, tw, (tau) => v.fog(tau) * 0.6 * lit);
+        c.restore();
+      }
+    }
     if (n.linked || d < 0) return;
     const z = v.zOf(n.t), al = v.fog(n.t);
     if (al <= 0.01) return;
     const inChord = n.ch !== undefined;
+
     if (open) {
       const hh = PITCH * 0.16;
       const a = v.P(ax0, y - hh, z), b = v.P(ax1, y - hh, z), cc = v.P(ax1, y + hh, z), e = v.P(ax0, y + hh, z);
       if (!a || !b || !cc || !e) return;
       if (!inChord) {
-        c.strokeStyle = rgba(col, 0.7 * al); c.lineWidth = clamp(a.s * FW * 0.03, 1, 3);
+        c.strokeStyle = rgba(col, clamp((0.7 + 0.3 * lit) * al, 0, 1));
+        c.lineWidth = clamp(a.s * FW * 0.03, 1, 3) * (1 + 0.5 * lit);
         c.beginPath(); this.seg(v.P(ax0, 0, z), v.P(ax0, y, z)); this.seg(v.P(ax1, 0, z), v.P(ax1, y, z)); c.stroke();
       }
       c.globalAlpha = al;
-      this.quad(a, b, cc, e, n.pm || n.mt ? rgba(col, 0.45) : col);
-      c.strokeStyle = tint(col, 0.5); c.lineWidth = clamp(a.s * FW * 0.018, 0.8, 2);
+      this.quad(a, b, cc, e, n.pm || n.mt ? rgba(col, clamp(0.45 + 0.4 * lit, 0, 1)) : col);
+      c.strokeStyle = this.lite(col, clamp(0.5 + 0.45 * lit, 0, 1));
+      c.lineWidth = clamp(a.s * FW * 0.018, 0.8, 2) * (1 + 0.7 * lit);
       c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(cc.x, cc.y); c.lineTo(e.x, e.y); c.closePath(); c.stroke();
       c.globalAlpha = 1;
-      if (d < 0.9) glow(col, (a.x + b.x) / 2, (a.y + e.y) / 2, Math.abs(b.x - a.x) * 0.6, Math.max(6, a.s * PITCH * 1.2), 0.3 * (1 - d / 0.9) * al);
+      const mx = (a.x + b.x) / 2, my = (a.y + e.y) / 2, rw = Math.abs(b.x - a.x);
+      if (d < 0.9) glow(col, mx, my, rw * 0.6, Math.max(6, a.s * PITCH * 1.2), 0.3 * (1 - d / 0.9) * al);
+      if (lit > 0.01) {
+        this.hotGlow(this.lite(hue, 0.45), mx, my, rw * 0.8, Math.max(8, a.s * PITCH * 2.4), (0.55 * lit + 0.5 * hb) * al);
+        this.hotRing(mx, my, 0, rw * 0.5, Math.max(3, a.s * PITCH * 0.5), hb * al, hue);
+      }
       return;
     }
+
     const xc = fretMid(n.f), pl = v.P(xc - FW * 0.3, y, z), pr = v.P(xc + FW * 0.3, y, z);
     if (!pl || !pr) return;
     const cx = (pl.x + pr.x) / 2, cy = (pl.y + pr.y) / 2;
     if (cx < -80 || cx > v.W + 80) return;
     const hw = Math.hypot(pr.x - pl.x, pr.y - pl.y) / 2, hh = hw * (PITCH * 0.41) / (FW * 0.3);
+    const rot = Math.atan2(pr.y - pl.y, pr.x - pl.x);
+
     if (!inChord) {
-      this.quad(v.P(xc - FW * 0.46, 0, z + FW * 0.22), v.P(xc + FW * 0.46, 0, z + FW * 0.22), v.P(xc + FW * 0.46, 0, z - FW * 0.22), v.P(xc - FW * 0.46, 0, z - FW * 0.22), `rgba(122,176,196,${(0.42 * al).toFixed(3)})`);
+      this.quad(v.P(xc - FW * 0.46, 0, z + FW * 0.22), v.P(xc + FW * 0.46, 0, z + FW * 0.22),
+        v.P(xc + FW * 0.46, 0, z - FW * 0.22), v.P(xc - FW * 0.46, 0, z - FW * 0.22),
+        `rgba(122,176,196,${(0.42 * al).toFixed(3)})`);
       const base = v.P(xc, 0, z);
       if (base) {
-        c.strokeStyle = rgba(col, 0.85 * al); c.lineWidth = clamp(hw * 0.11, 1, 4);
+        c.strokeStyle = rgba(col, clamp((0.85 + 0.15 * lit) * al, 0, 1));
+        c.lineWidth = clamp(hw * 0.11, 1, 4) * (1 + 0.5 * lit);
         c.beginPath(); c.moveTo(base.x, base.y); c.lineTo(cx, cy + hh); c.stroke();
       }
     }
     setSkew(v.P(xc, y + PITCH * 0.4, z), v.P(xc, y - PITCH * 0.4, z));
     const gk = sstep(1 - d / 1.4);
     if (gk > 0.01 && !grey) glow(col, cx, cy, hw * 2.3, hh * 3.6, 0.4 * gk * gk * al, true);
-    drawHead(cx, cy, Math.atan2(pr.y - pl.y, pr.x - pl.x), hw, hh, col, n, al, grey ? 0 : gk);
+    if (lit > 0.01) {
+      this.hotGlow(this.lite(hue, 0.4), cx, cy, hw * (2.8 + 1.2 * hb), hh * (4.4 + 2.0 * hb), (0.6 * lit + 0.7 * hb) * al);
+      const pb = v.P(xc, 0, z);
+      if (pb) this.hotGlow(this.lite(hue, 0.3), pb.x, pb.y, hw * 2.4, hh * 1.1, 0.45 * lit * al);
+    }
+    const swell = 1 + 0.08 * hb;
+    drawHead(cx, cy, rot, hw * swell, hh * swell, col, n, al, grey ? 0 : Math.max(gk, lit));
+    if (lit > 0.01) this.hotRing(cx, cy, rot, hw, hh, hb * al, hue);
+
     if (st.showNums && n.lab) {
       const p = v.P(xc, 0, z + FW * (inChord ? 0.62 : 0.6));
       if (p) {
         const fs = p.s * FW * 0.5, na = al * clamp((d * G.sc - 0.12) / 0.8, 0, 1), nIn = numFadeIn(fs);
         if (nIn > 0 && na * nIn > 0.02)
-          label(String(n.f), p.x, p.y, fs, grey ? '#aab2ba' : '#ffab1f', na * nIn,
-            !grey && d < 1.2 && na > 0.5 ? 'rgba(255,150,0,0.8)' : null, neckAxes(v.cam, xc, 0, z + FW * (inChord ? 0.62 : 0.6)));
+          label(String(n.f), p.x, p.y, fs,
+            grey ? '#aab2ba' : (lit > 0.01 ? this.lite('#ffab1f', 0.6 * lit) : '#ffab1f'), na * nIn,
+            !grey && d < 1.2 && na > 0.5 ? 'rgba(255,150,0,0.8)' : null,
+            neckAxes(v.cam, xc, 0, z + FW * (inChord ? 0.62 : 0.6)));
       }
     }
   }
 
-  /** Рамки взятых нот у плоскости камеры (сразу после срабатывания). */
+  /** Рамки взятых нот у плоскости камеры + вспышка «зачёта». */
   private drawHeads(v: View) {
     const st = this.state, c = this.ctx, t = v.t, cfg = this.cfg;
     for (const it of v.items) {
       const n = it.n;
       if (!n || n.f <= 0) continue;
       const d = n.t - t, held = d < 0 && n.t + n.sus > t && sustained(n);
-      if (!held && (d > 0.75 || d < -0.22)) continue;
-      if (n.linked && !held) continue;
-      const s = clamp(n.s, 0, v.nStr - 1), col = v.outside(n.t) ? cfg.greyColor : this.lane(s), y = v.yOf(s);
+      const { k: hk, b: hb } = this.hotK(v, n);
+      const outside = v.outside(n.t), lit = outside ? 0 : hk;
+      if (!held && (d > 0.75 || d < -0.22) && lit <= 0.01) continue;
+      if (n.linked && !held && lit <= 0.01) continue;
+      const s = clamp(n.s, 0, v.nStr - 1), hue = outside ? cfg.greyColor : this.lane(s);
+      const col = lit > 0.01 ? this.lite(hue, 0.4 * lit) : hue; // hex для glow/rgba
+      const y = v.yOf(s);
       const u = held ? (t - n.t) / n.sus : 0;
       const xc = noteX(n, u, 0), yy = y + (held ? bendY(n, u) + vibY(n, t) : 0);
       const pl = v.P(xc - FW * 0.34, yy, 0), pr = v.P(xc + FW * 0.34, yy, 0);
       if (!pl || !pr) continue;
-      const cx = (pl.x + pr.x) / 2, cy = (pl.y + pr.y) / 2;
+      const cx = (pl.x + pr.x) / 2, cy = (pl.y + pr.y) / 2, rot = Math.atan2(pr.y - pl.y, pr.x - pl.x);
       const sk = setSkew(v.P(xc, yy + PITCH * 0.4, 0), v.P(xc, yy - PITCH * 0.4, 0));
       let hw = Math.hypot(pl.x - pr.x, pl.y - pr.y) / 2, hh = sk > 0 ? sk / 2 : hw * (PITCH * 0.4) / (FW * 0.34);
       let a: number;
       if (held) { a = 1; glow(col, cx, cy, hw * 2.6, hh * 4.2, 0.55); }
       else if (d >= 0) a = 0.25 + 0.75 * (1 - d / 0.75);
-      else { const k = -d / 0.22; a = 1 - k; hw *= 1 + 0.3 * k; hh *= 1 + 0.22 * k; glow(col, cx, cy, hw * 2.8, hh * 4.6, 0.75 * (1 - k)); }
-      c.save(); headFrame(cx, cy, Math.atan2(pr.y - pl.y, pr.x - pl.x));
-      c.globalAlpha = a * st.vis; c.lineJoin = 'round';
+      else { const k = clamp(-d / 0.22, 0, 1); a = 1 - k; hw *= 1 + 0.3 * k; hh *= 1 + 0.22 * k; glow(col, cx, cy, hw * 2.8, hh * 4.6, 0.75 * (1 - k)); }
+      if (lit > 0.01) {
+        a = Math.max(a, lit);
+        this.hotGlow(this.lite(hue, 0.45), cx, cy, hw * (3.0 + 1.4 * hb), hh * (5.0 + 2.4 * hb), (0.65 * lit + 0.8 * hb) * st.vis);
+        const pb = v.P(xc, 0, 0);
+        if (pb) this.hotGlow(this.lite(hue, 0.3), pb.x, pb.y, hw * 2.6, hh * 1.2, 0.5 * lit * st.vis);
+      }
+      c.save(); headFrame(cx, cy, rot);
+      c.globalAlpha = clamp(a * st.vis, 0, 1); c.lineJoin = 'round';
       rr(-hw, -hh, hw * 2, hh * 2, hh * 0.3, c);
-      if (held || d < 0) { c.fillStyle = rgba(col, held ? 0.45 : 0.35); c.fill(); }
-      c.strokeStyle = held || d < 0.12 ? tint(col, 0.55) : col; c.lineWidth = Math.max(1.5, hh * 0.34); c.stroke();
+      if (held || d < 0 || lit > 0.01) { c.fillStyle = rgba(col, clamp((held ? 0.45 : 0.35) + 0.4 * lit, 0, 1)); c.fill(); }
+      c.strokeStyle = held || d < 0.12 ? this.lite(col, 0.55) : col;
+      c.lineWidth = Math.max(1.5, hh * (0.34 + 0.3 * lit)); c.stroke();
+      if (lit > 0.01) { // белая кромка «взято»
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = clamp(0.9 * lit * st.vis, 0, 1);
+        c.strokeStyle = this.lite(hue, 0.85); c.lineWidth = Math.max(1, hh * 0.18); c.stroke();
+      }
       c.restore(); c.globalAlpha = 1;
+      if (lit > 0.01) this.hotRing(cx, cy, rot, hw, hh, hb * st.vis, hue);
     }
   }
 
@@ -710,7 +922,7 @@ export class Highway {
 let hw: Highway | null = null;
 
 /** Создаёт рендер для данного canvas (config/state по умолчанию — общие). */
-export function attachHighway(canvas: HTMLCanvasElement, config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, 
+export function attachHighway(canvas: HTMLCanvasElement, config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG,
   state: EngineState = STATE, guitarHost: GuitarHostWsClient = GUITAR_HOST): Highway {
   hw = new Highway(canvas, config, state, guitarHost);
   return hw;
