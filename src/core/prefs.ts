@@ -34,7 +34,10 @@ export const PREFS: Record<string, [number, number] | 0 | string> = {
   muted: 0, 
   fx: 0,
   locale: 'en',
-  driver: ''
+  driver: '',
+  autoPitch: 0,
+  guitarVolume: 0,
+  guitarVolumeBalance: 0
 };
 export type PrefKey = keyof typeof PREFS;
 
@@ -101,7 +104,10 @@ export function pushPrefs() {
     rscale: STATE.rscale, 
     tabView: STATE.tabView,
     locale: STATE.locale,
-    driver: STATE.driver
+    driver: STATE.driver,
+    autoPitch: STATE.autoPitch,
+    guitarVolume: STATE.guitarVolume,
+    guitarVolumeBalance: STATE.guitarVolumeBalance
   });
   updGeom(); 
   resize();

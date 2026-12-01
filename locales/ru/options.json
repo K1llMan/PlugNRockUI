@@ -29,4 +29,11 @@
     "guitarMainHeader": "Основные",
     "driverTitle": "Драйвер",
     "tuningTitle": "Строй",
+    "guitar": "Гитара",
+    "bass": "Бас",
+    "autoPitchTitle": "Автоматический pitch shifting",
+    "guitarVolumeTitle": "Громкость",
+    "guitarVolumeBalanceTitle": "Баланс громкости",
+
+    "tonesHeader": "Тоны",
 }

@@ -6,6 +6,8 @@ import { FING_GAP, FING_IN, FING_MOVE, HOLD_GAP, LYR_GAP, LYR_LEAD, NAMED_TUNING
 import { SYNTH, SynthTrack } from './synth';
 import { clearLoopBars, SEL } from './loop';
 import { syncBeats } from './audio';
+import { TuningUtils } from './tuningUtils';
+import { GUITAR_HOST } from './session';
 
 let lyricTold = false;
 export const resetLyricTold = () => { lyricTold = false; };
@@ -31,6 +33,20 @@ export function tuningText(a: Arrangement) {
   else if (t[0] === t[1] - 2 && t.slice(1).every((v) => v === t[1])) name = 'Drop ' + nm(0);
   return { name, notes: open.map((_, i) => nm(i)).join(' '), capo: STATE.capo > 0 ? 'Capo ' + STATE.capo : '' };
 }
+
+export function modifyPitch() {
+  const s = ui.get();
+
+  const pitch = !s.autoPitch
+    ? 0
+    : TuningUtils.getPitchShift(
+      TuningUtils.tuning(s.guitarType, s.guitarTuning),
+      currentArr().tuning.slice(0, STATE.nStr)
+    );
+
+  GUITAR_HOST.setPitch(pitch);
+}
+
 export function selectArrangement(i: number) {
   STATE.arrIdx = clamp(i, 0, Math.max(0, STATE.arrs.length - 1));
   const a = currentArr(); if (!a) return;
@@ -93,7 +109,7 @@ export function selectArrangement(i: number) {
     if (an.t - lastRow < 0.8) return;
     lastRow = an.t; an.row = true;
   });
-  buildHolds(tpl); 
+  buildHolds(tpl);
 
   // Установка громкости треков синтезатора
   SYNTH.list()
@@ -107,8 +123,10 @@ export function selectArrangement(i: number) {
         t.setLevel(isCurArr ? 1 : 0.8);
     });
 
-  clearLoopBars(); 
+  clearLoopBars();
   buildPhrases();
+
+  modifyPitch(a.tuning);
 
   if (!STATE.keepCam) STATE.camC = null;
   STATE.tones = { base: a.tones?.base || '', changes: a.tones?.changes || [], names: a.tones?.names || {} };
@@ -233,7 +251,7 @@ export function loadSongData(d: SongPayload) {
 }
 export function applyOffset(ms: number) {
   STATE.offMs = Math.round(ms); ui.set({ offMs: STATE.offMs }); resetHud();
-  if (STATE.clickOn) 
+  if (STATE.clickOn)
     syncBeats();
 
   SYNTH.kill();

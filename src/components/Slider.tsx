@@ -3,18 +3,18 @@ import React from 'react';
 import '@/css/Slider.css';
 
 export interface SliderProps extends React.InputHTMLAttributes<HTMLInputElement> {
-
+    changeValue?: (value: number) => void
 }
 
-export const Slider: React.FC<SliderProps> = ({ min, max, value, onChange, ...props }) => {
+export const Slider: React.FC<SliderProps> = ({ min, max, value, changeValue, ...props }) => {
     const ref = React.createRef<HTMLInputElement>();
     const getProgress = (val: number) => (val - min) / (max - min) * 100;
-    const change = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const change = (value: number) => {
         if (!ref.current)
             return;
 
-        ref.current.style.setProperty('--progress', `${getProgress(event.target.value)}%`);
-        onChange?.(event);
+        ref.current.style.setProperty('--progress', `${getProgress(value)}%`);
+        changeValue?.(value);
     };
 
     return (<input 
@@ -25,6 +25,6 @@ export const Slider: React.FC<SliderProps> = ({ min, max, value, onChange, ...pr
         min={min} 
         max={max} 
         value={value} 
-        onChange={change} 
+        onChange={(e) => change(+e.target.value)}
     />);
 }

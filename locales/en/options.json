@@ -29,4 +29,11 @@
     "guitarMainHeader": "Main",
     "driverTitle": "Driver",
     "tuningTitle": "Tuning",
+    "guitar": "Guitar",
+    "bass": "Bass",
+    "autoPitchTitle": "Auto pitch shifting",
+    "guitarVolumeTitle": "Volume",
+    "guitarVolumeBalanceTitle": "Volume balance",
+
+    "tonesHeader": "Tones",
 }

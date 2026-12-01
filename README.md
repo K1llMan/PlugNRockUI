@@ -7,14 +7,16 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Redesign. 
 * Localizations support.
 * Keyboard shortcuts in 'VS Code'-style.
+* Note detection and highlightning.
+* Automatic pitch shifting from selected tuning.
 * More to go...
 
 ## Ideas
-* Automatic pitch shifting from standard tuning.
 * Guitar tuner.
 * Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals)
 * Song caching and searching.
 * NAM tones collection editing and applying to standart tones set or individual for song.
+* Guitars presets for automatic tuning select.
 * Automatic tone switch for standart tones set.
 
 ## Third-party code

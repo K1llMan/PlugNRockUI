@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type { Section } from '../types';
+import type { InstrumentType } from './const';
 
 export interface UiState {
   title: string; artist: string; album: string; cover: string; hasArt: boolean; hasSong: boolean;
@@ -14,7 +15,8 @@ export interface UiState {
   msg: string; msgKind: 'busy' | 'plain' | 'hide'; hint: boolean; locked: boolean; dropActive: boolean;
   server: boolean; lyricError: string; secIdx: number; secName: string;
   tone: { label: string; raw: string; flash: boolean; first: boolean } | null; 
-  locale: string; guitarHostConnected: boolean; driver: string;
+  locale: string; guitarCfgOpen: boolean; guitarHostConnected: boolean; driver: string; guitarType: InstrumentType; guitarTuning: number; 
+  autoPitch: boolean; guitarVolume: number; guitarVolumeBalance: number;
 }
 const initial: UiState = {
   title: 'Play Song', artist: 'no song open', album: '', cover: '', hasArt: false, hasSong: false, tuning: null,
@@ -26,7 +28,8 @@ const initial: UiState = {
   offMs: 0, offMsg: 'Positive offset = chart later than the audio.', tabView: false, tabRev: 0, cfgOpen: false,
   msg: 'Starting…', msgKind: 'busy', hint: false,
   locked: false, dropActive: false, server: false, lyricError: '', secIdx: -1, secName: '', tone: null, 
-  locale: 'en', guitarHostConnected: false, driver: ''
+  locale: 'en', guitarCfgOpen: false, guitarHostConnected: false, driver: '', guitarType: 'guitar', guitarTuning: 0, autoPitch: true,
+  guitarVolume: 1, guitarVolumeBalance: 0
 };
 let state = initial;
 const subs = new Set<() => void>();

@@ -66,6 +66,9 @@ export interface EngineState {
   tuneNames: string[];
   locale: string;
   driver: string;
+  autoPitch: boolean;
+  guitarVolume: number; 
+  guitarVolumeBalance: number;
   [k: string]: unknown;
 }
 
@@ -79,7 +82,7 @@ export const STATE: EngineState = {
   holds: [], hits: [], lyrics: [], lyrPairs: [], showLyrics: true,
   camC: null, camS: 4, camCv: 0, camSv: 0, keepCam: false, fx: true, rscale: 1, autoScale: false, dynScale: 1,
   tones: { base: '', changes: [], names: {} }, fps: 0, bpm: 0, loopA: 0, loopB: 0, loopSel: false, tuneNames: [],
-  locale: 'en', driver: ''
+  locale: 'en', driver: '', autoPitch: true, guitarVolume: 1, guitarVolumeBalance: 0
 };
 
 export const G = { sc: SCROLL_BASE, hor: ZFAR / SCROLL_BASE };

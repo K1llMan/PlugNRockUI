@@ -1,3 +1,4 @@
+export type InstrumentType = 'guitar' | 'bass';
 export const LANE = ['#ff2b2b', '#ffd21f', '#1e9bff', '#ff8a1e', '#3ee83e', '#d030ff'];
 export const FONT = "'Century Gothic','Futura','Tw Cen MT','Trebuchet MS','Segoe UI',sans-serif";
 export const GREY_NOTE = '#8d959e';
