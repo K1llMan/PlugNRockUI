@@ -143,11 +143,13 @@ function initGuitarHostHandlers() {
   GUITAR_HOST.on('open', () => {
     ui.set({ guitarHostConnected: true });
     console.log('Guitar host connected.');
-    const driver = ui.get().driver;
+    const s = ui.get();
 
-    if (driver) {
-      GUITAR_HOST.init(driver)
+    if (s.driver) {
+      GUITAR_HOST.init(s.driver)
       GUITAR_HOST.start();
+      GUITAR_HOST.setVolume(s.guitarVolume);
+      GUITAR_HOST.setVolumeBalance(s.guitarVolumeBalance);
 
       GUITAR_HOST.initNAM({
         "Dist": { "ModelPath": "c:/2/nam/BOG UU II Gain BAL CAB.nam" },

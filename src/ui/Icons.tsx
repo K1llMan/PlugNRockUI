@@ -2,6 +2,7 @@ import IconCheckmark from '@/assets/checkmark.svg?react';
 import IconChevronDown from '@/assets/chevron_down.svg?react';
 import IconPlay from '@/assets/play.svg?react';
 import IconPause from '@/assets/pause.svg?react';
+import IconStop from '@/assets/stop.svg?react';
 import IconRestart from '@/assets/restart.svg?react';
 import IconPrev from '@/assets/prev.svg?react';
 import IconNext from '@/assets/next.svg?react';
@@ -18,11 +19,19 @@ import IconGuitar from '@/assets/guitar.svg?react';
 import IconHeadstock from '@/assets/headstock.svg?react';
 import IconStem from '@/assets/stem.svg?react';
 import IconDrop from '@/assets/drop.svg?react';
+import IconFolder from '@/assets/folder.svg?react';
+import IconTrash from '@/assets/trash.svg?react';
+import IconUpload from '@/assets/upload.svg?react';
+import IconDownload from '@/assets/download.svg?react';
+import IconWave from '@/assets/wave.svg?react';
+import IconPick from '@/assets/pick.svg?react';
+import IconPlus from '@/assets/plus.svg?react';
 
 export const IconMute = ({ on }: { on: boolean }) => on ? <IconVolumeOff /> : <IconVolumeOn />;
 
 export {
     IconCheckmark, IconChevronDown,
-    IconPlay, IconPause, IconRestart, IconPrev, IconNext, IconSpeed, IconLoop,
-    IconClick, IconSynth, IconTab, IconOpen, IconGear, IconGuitar, IconHeadstock, IconStem, IconDrop
+    IconPlay, IconPause, IconStop, IconRestart, IconPrev, IconNext, IconSpeed, IconLoop,
+    IconClick, IconSynth, IconTab, IconOpen, IconGear, IconGuitar, IconHeadstock, IconStem, IconDrop,
+    IconFolder, IconTrash, IconUpload, IconDownload, IconWave, IconPick, IconPlus
 }

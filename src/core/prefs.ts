@@ -5,6 +5,7 @@ import { AUDIO } from './audio';
 import { SYNTH } from './synth';
 import { syncBeats } from './audio';
 import { resize } from '../render/surface';
+import { GUITAR_HOST } from './session';
 
 const storageItemName = 'plugNRock.prefs';
 
@@ -124,6 +125,8 @@ export function setPref(key: PrefKey, value: number | boolean) {
     case 'rscale': resize(); break;
     case 'autoScale': STATE.dynScale = 1; resize(); break;
     case 'speed': updGeom(); break;
+    case 'guitarVolume': GUITAR_HOST.setVolume(STATE.guitarVolume); break;
+    case 'guitarVolumeBalance': GUITAR_HOST.setVolume(STATE.guitarVolumeBalance); break;
     case 'tabView': if (!value) resize(); break;
     default: break;
   }
