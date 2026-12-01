@@ -65,6 +65,7 @@
 
     border: 1px solid var(--outline-variant);
     border-radius: 1px;
+    overflow: auto;
 
     z-index: 99999;
 }

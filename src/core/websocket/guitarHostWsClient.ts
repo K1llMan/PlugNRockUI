@@ -40,9 +40,9 @@ export class WsClient {
 
   /* ---------- Отправка команд ---------- */
   send(command: TransportMessage): void {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
-      throw new Error("WebSocket is not connected");
-    }
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) 
+      return;
+    
     // parameters сериализуются в JSON-строку согласно исходному протоколу
     const payload = {
       type: command.type,
@@ -110,6 +110,7 @@ export class GuitarHostWsClient extends WsClient {
   private driversList: string[] = [];
   private curNAMConfig: NamConfig | null = null;
   private curNotes: number[] = [];
+  private curPitch: number = 0;
 
   constructor(url?: string) {
     super(url);
@@ -119,7 +120,9 @@ export class GuitarHostWsClient extends WsClient {
     });
 
     this.onMessage('notes', (notes: number[]) => {
-        this.curNotes = notes;
+      // Ноты с учётом установленного смещения
+      this.curNotes = notes
+        .map((n) => n + this.curPitch);
     });
 
     // Запрос списка драйверов
@@ -136,11 +139,15 @@ export class GuitarHostWsClient extends WsClient {
     return Object.keys(this.curNAMConfig || {});
   }
 
+  get pitch(): number {
+    return this.curPitch;
+  }
+
   get notes(): number[] {
     return this.curNotes;
   }
 
-  isNotesPlaying(chartNotes: { note: RNote, midi: number }[]) : RNote[] {
+  isNotesPlaying(chartNotes: { note: RNote, midi: number }[]): RNote[] {
     return chartNotes
       .filter((n) => this.curNotes.includes(n.midi))
       .map((n) => n.note);
@@ -168,6 +175,7 @@ export class GuitarHostWsClient extends WsClient {
   }
 
   setPitch(pitch: number) {
+    this.curPitch = pitch;
     this.send(OutgoingCommand.setPitch(pitch));
   }
 

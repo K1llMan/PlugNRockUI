@@ -4,12 +4,28 @@ import { FlyoutContainer } from "../components/FlyoutContainer";
 import { Tuning } from "../components/Tuning";
 import { Tabs, type TabItem } from "../components/Tabs";
 import { Select } from "../components/Select";
+import { InstrumentSwitcher } from "../components/InstrumentSwitcher";
+import { Checkbox } from "../components/Checkbox";
+import { Slider } from "../components/Slider";
+import { ToneEditor } from "../components/ToneEditor";
 
-import { useUi } from "../core/store";
+import { useShortcuts } from "../components/ShortcutsContext";
+import { ui, useUi } from "../core/store";
 import { combineClassNames } from "../core/util";
-import { LANE } from "../core/const";
+import { LANE, type InstrumentType } from "../core/const";
 import { GUITAR_HOST } from "../core/session";
-import { setPref } from "../core/prefs";
+import { setPref, type PrefKey } from "../core/prefs";
+import { TuningUtils } from "../core/tuningUtils";
+import { modifyPitch } from "../core/chart";
+
+function Toggle({ label, k, onChange }: { label: string; k: PrefKey, onChange?: (value: boolean) => void }) {
+  const v = useUi((s) => (s as unknown as Record<string, boolean>)[k]);
+  return <Checkbox label={label} checked={!!v} onChange={(e) => {
+    const value = e.target.checked;
+    setPref(k, value);
+    onChange?.(value);
+  }} />;
+}
 
 function RenderDriverSelect({ selected }: { selected: string }) {
   const { driverTitle } = useIntlayer("options");
@@ -31,26 +47,67 @@ function RenderDriverSelect({ selected }: { selected: string }) {
   </div>;
 }
 
-function RenderTuningSelect({ selected }: { selected: string }) {
+function RenderTuningSelect({ type, selected }: { type: InstrumentType, selected: number }) {
   const { tuningTitle } = useIntlayer("options");
 
+  const opt = TuningUtils.tunings(type)
+    .map((t, i) => ({ value: i, name: TuningUtils.getTuningName(t).name }))
+
   return <div className="row">
-      <label>{tuningTitle}</label>
-
-    </div>;
-}
-
-function MainGuitarControls() {
-  let driver = useUi((s) => s.driver);
-
-  return <div className='col'>
-      <RenderDriverSelect selected={driver} />
-      <RenderTuningSelect selected='' />
+    <label>{tuningTitle}</label>
+    <Select
+      options={opt}
+      selectedOption={selected}
+      onChange={(value) => {
+        ui.set({ guitarTuning: value });
+        modifyPitch();
+      }}
+    />
   </div>;
 }
 
+function MainGuitarControls() {
+  const {
+    autoPitchTitle, guitarVolumeTitle, guitarVolumeBalanceTitle
+  } = useIntlayer("options");
+
+  const s = useUi((s) => s);
+  const roundValue = (v: number) => Number(v.toFixed(2));
+  const guitarVolume = roundValue(s.guitarVolume * 100);
+  const guitarVolumeBalance = roundValue(s.guitarVolumeBalance * 100);
+
+  return <div className='col'>
+    <RenderDriverSelect selected={s.driver} />
+    <InstrumentSwitcher value={s.guitarType} onChange={(value) => {
+      ui.set({ guitarType: value, guitarTuning: 0 });
+      modifyPitch();
+    }} />
+    <RenderTuningSelect type={s.guitarType} selected={s.guitarTuning} />
+    <Toggle label={autoPitchTitle} k="autoPitch" onChange={(_) => modifyPitch()} />
+    <div className="row">
+      <label>{guitarVolumeTitle}<span className="rv">{guitarVolume}%</span></label>
+      <Slider min={0} max={100} value={guitarVolume} changeValue={(v) => setPref('guitarVolume', roundValue(v / 100))} />
+    </div>
+    <div className="row">
+      <label>{guitarVolumeBalanceTitle}<span className="rv">{guitarVolumeBalance}%</span></label>
+      <Slider min={-100} max={100} value={guitarVolumeBalance} changeValue={(v) => setPref('guitarVolumeBalance', roundValue(v / 100))} />
+    </div>
+  </div>;
+}
+
+function TonesContent() {
+  const tones = {
+    Dist: { ModelPath: "c:/2/nam/BOG UU II Gain BAL CAB.nam" },
+    Clean: { ModelPath: "c:/2/nam/TL LUSH CLEAN.nam", OutputGain: 1.5 },
+  };
+
+  return <div className="col">
+    <ToneEditor value={tones} onChange={() => {}} />
+  </div>
+}
+
 function GuitarControlsFlyout() {
-  const { guitarMainHeader } = useIntlayer("options");
+  const { guitarMainHeader, tonesHeader } = useIntlayer("options");
 
   const tabsData: TabItem[] = [
     {
@@ -58,26 +115,26 @@ function GuitarControlsFlyout() {
       label: guitarMainHeader,
       content: <MainGuitarControls />,
     },
-    /*
     {
       id: 'tones',
       label: tonesHeader,
       content: <TonesContent />,
     },
-    */
   ];
 
-  return <div className='flyoutContainer'>
+  return <div className='flyoutContainer' style={{ width: '500px', display: 'flex' }}>
     <Tabs items={tabsData} />
   </div>
 }
 
 function GuitarControlsComponent() {
   const { hostConnected, hostDisconnected } = useIntlayer("menu");
-  const s = useUi((x) => x);
-  const tuning = [-1, -1, -1, -1, -1, -1];
+  const shortcuts = useShortcuts();
 
-  return <div className='guitarControls stack'>
+  const s = useUi((x) => x);
+  const tuning = TuningUtils.tuning(s.guitarType, s.guitarTuning);
+
+  return <div className='guitarControls stack' title={shortcuts.tooltip('guitarOptions')}>
     <div className='tuning'>
       <div
         className={combineClassNames(['status', 'hostStatus', s.guitarHostConnected ? 'connected' : 'disconnected'])}
@@ -86,14 +143,18 @@ function GuitarControlsComponent() {
       <Tuning tuning={tuning} colors={LANE} />
     </div>
     <div className='pitchTone'>
-      Pitch
+      Pitch: {GUITAR_HOST.pitch}
     </div>
   </div>;
 }
 
 export default function GuitarOptions() {
+  const open = useUi((s) => s.guitarCfgOpen);
+
   return <FlyoutContainer
+    show={open}
     component={<GuitarControlsComponent />}
     flyout={<GuitarControlsFlyout />}
+    onShowChange={(show) => ui.set({ guitarCfgOpen: show })}
   />
 }

@@ -155,7 +155,7 @@ function PlayControls() {
   const shortcuts = useShortcuts();
 
   const buttonInfo: IconButtonInfo[] = [
-    { cmdId: 'playControls', icon: <IconRestart /> },
+    { cmdId: 'restart', icon: <IconRestart /> },
     { cmdId: 'prevSection', icon: <IconPrev /> },
     { id: 'bPlay', cmdId: 'playPause', icon: s.playing ? <IconPause /> : <IconPlay /> },
     { cmdId: 'nextSection', icon: <IconNext /> },
@@ -202,24 +202,24 @@ export default function Bar() {
         <div className="stack">
           <div className="vol">
             <button className={'ib' + (s.muted ? ' on' : '')} id="bMute" title={shortcuts.tooltip('mute')} onClick={() => setPref('muted', !STATE.muted)}><IconMute on={s.muted} /></button>
-            <Slider min={0} max={100} value={s.master} onChange={(e) => setPref('master', +e.target.value / 100)} />
+            <Slider min={0} max={100} value={s.master} changeValue={(v) => setPref('master', v / 100)} />
             <span className="val" id="lMaster">{s.master}</span>
           </div>
           <div className="vol" id="spd">
             <button className="ib" id="bSpeed" title={songSpeedHint} onClick={() => { void setSongSpeed(1); }}><IconSpeed /></button>
-            <Slider min={20} max={100} value={s.songRate} onChange={(e) => { void setSongSpeed(+e.target.value / 100); }} />
+            <Slider min={20} max={100} value={s.songRate} changeValue={(v) => { void setSongSpeed(v / 100); }} />
             <span className="val" id="lSpeed">{s.songRate}%</span>
           </div>
         </div>
         <div className="stack">
           <div className="vol">
             <button className={'ib' + (s.clickOn ? ' on' : '')} id="bClick" title={shortcuts.tooltip('metronome')} onClick={() => setPref('clickOn', !STATE.clickOn)}><IconClick /></button>
-            <Slider min={0} max={100} value={s.clickLevel} onChange={(e) => setPref('clickLevel', +e.target.value / 100)} />
+            <Slider min={0} max={100} value={s.clickLevel} changeValue={(v) => setPref('clickLevel', v / 100)} />
             <span className="val" id="lClick">{s.clickLevel}</span>
           </div>
           <div className="vol">
             <button className={'ib' + (s.synthOn ? ' on' : '')} id="bSynth" title={shortcuts.tooltip('noteSynth')} onClick={() => setPref('synthOn', !STATE.synthOn)}><IconSynth /></button>
-            <Slider min={0} max={100} value={s.synthLevel} onChange={(e) => setPref('synthLevel', +e.target.value / 100)} />
+            <Slider min={0} max={100} value={s.synthLevel} changeValue={(v) => setPref('synthLevel', v / 100)} />
             <span className="val" id="lSynth">{s.synthLevel}</span>
           </div>
         </div>

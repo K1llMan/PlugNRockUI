@@ -2,9 +2,9 @@ import { SECCOL, SUS_MIN, SUS_MIN_MOVING } from './const';
 import type { RNote, WireNote } from '../types';
 
 export function combineClassNames(names: string[]) {
-    return names
-        .filter((v: string) => v != null && v.trim() != '')
-        .join(' ');
+  return names
+    .filter((v: string) => v != null && v.trim() != '')
+    .join(' ');
 }
 
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);

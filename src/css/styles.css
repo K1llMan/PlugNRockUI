@@ -892,6 +892,7 @@ body.locked {
 
 .playControls {
     display: flex;
+    align-items: center;
 }
 
 .playControls svg {
@@ -1093,7 +1094,7 @@ body.locked {
     display: flex;
 }
 
-#cfg h4 {
+h4 {
     margin: 0 0 9px;
     font-size: 11px;
     letter-spacing: .09em;
@@ -1102,11 +1103,11 @@ body.locked {
     font-weight: 600
 }
 
-#cfg h4:not(:first-child) {
+h4:not(:first-child) {
     margin-top: 13px
 }
 
-#cfg input[type=range] {
+input[type=range] {
     width: 120px;
 }
 
@@ -1134,22 +1135,22 @@ body.locked {
     display: inline-block
 }
 
-#cfg .rv {
+.rv {
     color: #8b97a3;
     font: 600 11px "Cascadia Mono", Consolas, monospace;
     margin-left: 6px
 }
 
-#cfg .offwrap {
+.offwrap {
     display: flex;
     align-items: center;
     gap: 3px
 }
 
-#cfg input[type=number] {
+input[type=number] {
     width: 58px;
     background-color: var(--surface-container-low);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--outline-variant);
     color: var(--on-surface);
     border-radius: 3px;
     padding: 2px 5px;
@@ -1158,9 +1159,9 @@ body.locked {
     text-align: right
 }
 
-#cfg .nudge {
+.nudge {
     background-color: var(--surface-container-low);
-    border: 1px solid var(--outline);
+    border: 1px solid var(--outline-variant);
     color: var(--on-surface);
     border-radius: 3px;
     padding: 1px 6px;
@@ -1168,11 +1169,11 @@ body.locked {
     cursor: pointer
 }
 
-#cfg .nudge:hover {
+.nudge:hover {
     border-color: #4a5560
 }
 
-#cfg .offwrap button {
+.offwrap button {
     background: #171b20;
     border: 1px solid #2b3138;
     color: #dfe7ef;
@@ -1182,7 +1183,7 @@ body.locked {
     cursor: pointer
 }
 
-#cfg .offwrap button:hover {
+.offwrap button:hover {
     border-color: #4a5560
 }
 

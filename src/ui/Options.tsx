@@ -11,7 +11,6 @@ import { IconGear } from './Icons';
 
 import { ui, useUi } from '../core/store';
 import { STATE } from '../core/state';
-import { GUITAR_HOST } from '../core/session';
 import { setPref, type PrefKey } from '../core/prefs';
 import { applyOffset } from '../core/chart';
 import { clamp } from '../core/util';
@@ -42,53 +41,22 @@ function RenderScaleSelect({ selected }: { selected: number }) {
   />;
 }
 
-function RenderDriverSelect({ selected }: { selected: string }) {
-  let opt = GUITAR_HOST.drivers.map((d: string) => ({ value: d, name: d }));
-
-  return <Select
-    options={opt}
-    selectedOption={selected}
-    onChange={(value) => {
-      setPref('driver', value);
-      GUITAR_HOST.stop();
-      GUITAR_HOST.init(value);
-      GUITAR_HOST.start();
-    }}
-  />;
-}
-
-function RenderEffectSelect({ selected }: { selected: string }) {
-  let opt = GUITAR_HOST.namEffects.map((d: string) => ({ value: d, name: d }));
-
-  return <Select
-    options={opt}
-    selectedOption={selected}
-    onChange={(value) => {
-      GUITAR_HOST.setNAMEffect(value);
-    }}
-  />;
-}
-
 function HighwayContent() {
   const {
     noteSpeedTitle, cameraSpeedTitle, beatLinesTitle, fretNumbersTitle, techniqueMarksTitle, lyricsTitle,
-    dynamicCameraTitle, invertStringsTitle, leftHandTitle, fingerPositionTitle, chordNamesTitle, chordDiagramTitle, noteHitLightTitle,
-    performanceHeader, renderScaleTitle, visualEffectsTitle, autoResolutionTitle
+    dynamicCameraTitle, invertStringsTitle, leftHandTitle, fingerPositionTitle, chordNamesTitle, chordDiagramTitle, noteHitLightTitle
   } = useIntlayer("options");
 
   const speed = useUi((s) => s.noteSpeed), cam = useUi((s) => s.camRate);
-  const rscale = useUi((s) => s.rscale), auto = useUi((s) => s.autoScale), dyn = useUi((s) => s.dynScale);
-  const scales = [1, 0.75, 0.5, 0.35];
-  const near = scales.reduce((b, v) => (Math.abs(v - rscale) < Math.abs(b - rscale) ? v : b), scales[0]);
 
   return <div className='col'>
     <div className="row">
       <label htmlFor="fSpeed">{noteSpeedTitle}<span className="rv" id="rvSpeed">{speed}%</span></label>
-      <Slider id="fSpeed" min={60} max={200} value={speed} onChange={(e) => setPref('speed', +e.target.value / 100)} />
+      <Slider id="fSpeed" min={60} max={200} value={speed} changeValue={(v) => setPref('speed', v / 100)} />
     </div>
     <div className="row">
       <label htmlFor="fCam">{cameraSpeedTitle}<span className="rv" id="rvCam">{cam}%</span></label>
-      <Slider id="fCam" min={30} max={250} value={cam} onChange={(e) => setPref('camRate', +e.target.value / 100)} />
+      <Slider id="fCam" min={30} max={250} value={cam} changeValue={(v) => setPref('camRate', v / 100)} />
     </div>
     <Toggle label={beatLinesTitle} k="showCells" />
     <Toggle label={fretNumbersTitle} k="showNums" />
@@ -101,16 +69,6 @@ function HighwayContent() {
     <Toggle label={chordNamesTitle} k="showChord" />
     <Toggle label={chordDiagramTitle} k="showDiagram" />
     <Toggle label={noteHitLightTitle} k="showHit" />
-    <h4>{performanceHeader}</h4>
-    <div className="row"><label>{renderScaleTitle}</label>
-      <RenderScaleSelect selected={near} />
-    </div>
-    <Toggle label={visualEffectsTitle} k="fx" />
-    <Checkbox
-      label={`${autoResolutionTitle} ${auto && dyn < 0.999 ? Math.round(dyn * 100) + '%' : ''}`}
-      checked={auto}
-      onChange={(e) => { resetAutoResolution(); setPref('autoScale', e.target.checked); resize(); }}
-    />
   </div>
 }
 
@@ -215,5 +173,6 @@ export default function Options() {
     show={open}
     component={<OptionsControls />}
     flyout={<OptionsFlyout />}
+    onShowChange={(show) => ui.set({ cfgOpen: show })}
   />
 }

@@ -11,9 +11,7 @@
 }
 
 .TopMenu .flyoutContainer {
-    display: 'flex';
-    
-    height: 600px;
+    display: flex;
 }
 
 .TopMenu .guitarControls {
@@ -37,7 +35,7 @@
 }
 
 .TopMenu .guitarControls .flyout {
-    width: 500px;
+    width: 700px;
 }
 
 .TopMenu .rightControls {
@@ -45,12 +43,21 @@
     height: 100%;
     
     margin-left: auto;
-    padding: 4px;
 }
 
 .TopMenu .rightControls > * {
     margin: 0 4px;
 }
+
+.TopMenu .rightControls .lang {
+    display: flex;
+    padding: 4px 0;
+}
+
+.TopMenu .rightControls .IconButton {
+    display: flex;
+    align-self: center;
+} 
 
 .TopMenu .locale {
     text-transform: capitalize;

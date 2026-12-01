@@ -1,0 +1,198 @@
+/* Цветовые токены Material Design 3 (Light Scheme) */
+.ToneEditor {
+    display: flex;
+    flex-flow: column;
+    background-color: var(--surface-container);
+    color: var(--on-surface-container);
+
+    box-sizing: border-box;
+    overflow: auto;
+}
+
+/* Шапка */
+.ToneEditor .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.ToneEditor .toolbar {
+    display: flex;
+    gap: 8px;
+}
+
+.ToneEditor .hidden-input {
+    display: none;
+}
+
+/* Кнопки Material Design 3 */
+.ToneEditor button {
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.ToneEditor .btn--filled {
+    background-color: var(--primary);
+    color: var(--on-primary);
+    border: none;
+    padding: 10px 20px;
+}
+
+.ToneEditor .btn--filled:hover {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    opacity: 0.92;
+}
+
+.ToneEditor .btn--tonal {
+    background-color: var(--secondary-container);
+    color: var(--on-secondary-container);
+    border: none;
+}
+
+.ToneEditor .btn--tonal:hover {
+    opacity: 0.88;
+}
+
+.ToneEditor .btn--outlined {
+    background-color: transparent;
+    color: var(--primary);
+    border: 1px solid var(--outline);
+}
+
+.ToneEditor .btn--outlined:hover {
+    background-color: rgba(103, 80, 164, 0.08);
+}
+
+.ToneEditor .btn--delete {
+    background-color: transparent;
+    color: var(--error);
+    border: none;
+    padding: 10px 14px;
+    align-self: flex-end;
+}
+
+.ToneEditor .btn--delete:hover {
+    background-color: rgba(179, 38, 30, 0.08);
+}
+
+/* Баннер уведомлений */
+.ToneEditor .banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 14px;
+    margin-bottom: 16px;
+    background-color: var(--secondary-container);
+    color: var(--on-secondary-container);
+}
+
+.ToneEditor .banner--error {
+    background-color: var(--error-container);
+    color: var(--on-error-container);
+}
+
+.ToneEditor .banner-close {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 0 4px;
+}
+
+/* Список карточек */
+.ToneEditor .list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.ToneEditor .container {
+    display: flex;
+    flex-flow: column;
+
+    overflow: auto;
+}
+
+.ToneEditor .card {
+    display: flex;
+    flex-flow: column;
+    gap: 12px;
+    align-items: center;
+    background-color: var(--surface-container-low);
+    padding: 8px;
+    border-radius: 8px;
+    border: 1px solid var(--outline-variant);
+}
+
+.ToneEditor .field {
+    display: flex;
+    flex-flow: column;
+    width: 100%;
+    gap: 4px;
+}
+
+.ToneEditor label {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    color: var(--on-surface-variant);
+}
+
+.ToneEditor input {
+    background-color: var(--surface);
+    color: var(--on-surface);
+    border: 1px solid var(--outline);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    outline: none;
+    width: 100%;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ToneEditor input:hover {
+    border-color: var(--on-surface);
+}
+
+.ToneEditor input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+}
+
+.ToneEditor .input--bold {
+    font-weight: 600;
+}
+
+/* Форма добавления нового тона */
+.ToneEditor .add-card {
+    background-color: var(--surface-container-high);
+    padding: 16px;
+    border-radius: 16px;
+}
+
+.ToneEditor .add-header {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--on-surface-variant);
+    margin-bottom: 12px;
+}
+
+.ToneEditor .add-grid {
+    display: flex;
+    flex-flow: column;
+    gap: 12px;
+    align-items: center;
+}

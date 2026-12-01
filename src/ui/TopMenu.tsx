@@ -42,7 +42,9 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
       <GuitarOptions />
 
       <div className='rightControls'>
-        <LocaleSelector locale={s.locale} />
+        <div className='lang'>
+          <LocaleSelector locale={s.locale} />
+        </div>
         <Options />
       </div>
     </div>
