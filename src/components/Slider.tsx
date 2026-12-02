@@ -6,7 +6,7 @@ export interface SliderProps extends React.InputHTMLAttributes<HTMLInputElement>
     changeValue?: (value: number) => void
 }
 
-export const Slider: React.FC<SliderProps> = ({ min, max, step, value, changeValue, ...props }) => {
+export const Slider: React.FC<SliderProps> = ({ min, max, step, value, disabled, changeValue, ...props }) => {
     const ref = React.createRef<HTMLInputElement>();
     const getProgress = (val: number) => (val - min) / (max - min) * 100;
     const change = (value: number) => {
@@ -19,6 +19,7 @@ export const Slider: React.FC<SliderProps> = ({ min, max, step, value, changeVal
 
     return (<input 
         ref={ref}
+        disabled={disabled}
         className="Slider" 
         style={{ ...props.style, '--progress': `${getProgress(value)}%` }}
         type="range"

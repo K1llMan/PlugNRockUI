@@ -15,17 +15,34 @@
   flex-direction: column;
   gap: 20px;
   box-sizing: border-box;
+  transition: opacity 0.25s ease;
+}
+
+.GuitarTuner.tuner-disabled .tuner-dial-card {
+  opacity: 0.65;
+}
+
+.GuitarTuner.tuner-disabled .tuner-conic-gradient {
+  filter: grayscale(100%);
 }
 
 /* Верхняя панель информации */
 .GuitarTuner .tuner-header {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
+  gap: 12px;
   font-size: 13px;
   font-weight: 500;
   color: var(--on-surface-variant);
   padding: 0 4px;
+}
+
+.GuitarTuner .tuner-freq-info {
+  display: flex;
+  height: 40px;
+  flex-flow: column;
+  min-width: 0;
 }
 
 /* Карточка с полукруглой диаграммой */
@@ -36,6 +53,7 @@
   flex-direction: column;
   align-items: center;
   position: relative;
+  transition: opacity 0.25s ease;
 }
 
 .GuitarTuner .tuner-svg {
@@ -56,6 +74,7 @@
     var(--tuner-sharp-color) 250deg,
     transparent 250deg
   );
+  transition: filter 0.25s ease;
 }
 
 .GuitarTuner .tuner-conic-bg {
@@ -107,9 +126,10 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
+  transition: background-color 0.15s ease, opacity 0.2s ease;
 }
 
-.GuitarTuner .string-btn:hover {
+.GuitarTuner .string-btn:hover:not(:disabled) {
   background-color: var(--secondary-container);
   color: var(--on-secondary-container);
 }
@@ -119,6 +139,12 @@
   color: var(--on-primary-container);
   border-color: var(--primary);
   box-shadow: 0 2px 8px rgba(208, 188, 255, 0.2);
+}
+
+.GuitarTuner .string-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 .GuitarTuner .btn-note-name {

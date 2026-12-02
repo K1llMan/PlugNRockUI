@@ -126,7 +126,7 @@ export function setPref(key: PrefKey, value: number | boolean) {
     case 'autoScale': STATE.dynScale = 1; resize(); break;
     case 'speed': updGeom(); break;
     case 'guitarVolume': GUITAR_HOST.setVolume(STATE.guitarVolume); break;
-    case 'guitarVolumeBalance': GUITAR_HOST.setVolume(STATE.guitarVolumeBalance); break;
+    case 'guitarVolumeBalance': GUITAR_HOST.setVolumeBalance(STATE.guitarVolumeBalance); break;
     case 'tabView': if (!value) resize(); break;
     default: break;
   }

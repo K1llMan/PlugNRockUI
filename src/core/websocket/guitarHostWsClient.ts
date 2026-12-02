@@ -110,6 +110,7 @@ export class GuitarHostWsClient extends WsClient {
   private driversList: string[] = [];
   private curNAMConfig: NamConfig | null = null;
   private curNotes: number[] = [];
+  private frequency: number = 0;
   private curPitch: number = 0;
 
   constructor(url?: string) {
@@ -124,6 +125,10 @@ export class GuitarHostWsClient extends WsClient {
       this.curNotes = notes
         .map((n) => n + this.curPitch);
     });
+
+    this.onMessage('tuner', (frequency: number) => {
+      this.frequency = frequency;
+    });    
 
     // Запрос списка драйверов
     this.on('open', () => {
@@ -145,6 +150,10 @@ export class GuitarHostWsClient extends WsClient {
 
   get notes(): number[] {
     return this.curNotes;
+  }
+
+  get tuner() {
+    return this.frequency;
   }
 
   isNotesPlaying(chartNotes: { note: RNote, midi: number }[]): RNote[] {
@@ -186,4 +195,8 @@ export class GuitarHostWsClient extends WsClient {
   setVolumeBalance(value: number) {
     this.send(OutgoingCommand.setVolumeBalance(value));
   }
+
+  enableTuner(enable: boolean) {
+    this.send(OutgoingCommand.enableTuner(enable));
+  }  
 }

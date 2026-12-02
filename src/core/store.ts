@@ -16,7 +16,7 @@ export interface UiState {
   server: boolean; lyricError: string; secIdx: number; secName: string;
   tone: { label: string; raw: string; flash: boolean; first: boolean } | null; 
   locale: string; guitarCfgOpen: boolean; guitarHostConnected: boolean; driver: string; guitarType: InstrumentType; guitarTuning: number; 
-  autoPitch: boolean; guitarVolume: number; guitarVolumeBalance: number;
+  autoPitch: boolean; pitch: number; guitarVolume: number; guitarVolumeBalance: number; enableTuner: boolean; tuner: number;
 }
 const initial: UiState = {
   title: 'Play Song', artist: 'no song open', album: '', cover: '', hasArt: false, hasSong: false, tuning: null,
@@ -29,7 +29,7 @@ const initial: UiState = {
   msg: 'Starting…', msgKind: 'busy', hint: false,
   locked: false, dropActive: false, server: false, lyricError: '', secIdx: -1, secName: '', tone: null, 
   locale: 'en', guitarCfgOpen: false, guitarHostConnected: false, driver: '', guitarType: 'guitar', guitarTuning: 0, autoPitch: true,
-  guitarVolume: 1, guitarVolumeBalance: 0
+  pitch: 0, guitarVolume: 1, guitarVolumeBalance: 0, enableTuner: false, tuner: 0
 };
 let state = initial;
 const subs = new Set<() => void>();

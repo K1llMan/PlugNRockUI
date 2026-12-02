@@ -6,5 +6,6 @@
   "targetLabel": "Target:",
   "currentLabel": "Current:",
   "hzUnit": "Hz",
-  "centUnit": "Cent"
+  "centUnit": "Cent",
+  "tunerOff": "Tuner off"
 }

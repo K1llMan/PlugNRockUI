@@ -26,6 +26,7 @@ type InitNamOutCommand = TransportMessage<NamConfig> & { type: "initNAM" };
 type SetNamEffectOutCommand = TransportMessage<string> & { type: "setNAMEffect" };
 type SetVolumeOutCommand = TransportMessage<number> & { type: "setVolume" };
 type SetVolumeBalOutCommand = TransportMessage<number> & { type: "setVolumeBalance" };
+type EnableTunerOutCommand = TransportMessage<boolean> & { type: "enableTuner" };
 
 /* Фабрика исходящих команд */
 export class OutgoingCommand {
@@ -107,6 +108,13 @@ export class OutgoingCommand {
       parameters: value,
     };
   }
+
+  static enableTuner(enable: boolean): EnableTunerOutCommand {
+    return {
+      type: "enableTuner",
+      parameters: enable,
+    };
+  }  
 }
 
 /* Типы входящи команд*/
@@ -124,6 +132,7 @@ export class IncomingCommand {
     switch(message.type) {
       case 'drivers': return value as string[];
       case 'notes': return value as number[];
+      case 'tuner': return value as number;
     }
   }
 }

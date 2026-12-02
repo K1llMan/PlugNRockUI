@@ -43,4 +43,10 @@ input[type=range].Slider::-moz-range-thumb {
 
 input[type=range].Slider::-moz-range-thumb:hover {
     background-color: var(--primary);
-} 
+}
+
+input[type=range].Slider:disabled {
+    opacity: 0.5;
+    pointer-events: none;
+    cursor: not-allowed;
+}

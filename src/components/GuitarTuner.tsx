@@ -1,21 +1,24 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
+import { Switch } from './Switch';
+
 import type { GuitarTuning } from '../core/tuningUtils';
 
 import '@/css/GuitarTuner.css';
-
-export interface CurrentNote {
-  midi: number;
-  frequency: number;
-}
 
 export interface GuitarTunerProps {
   /** Объект с данными ожидаемого строя */
   tuning: GuitarTuning;
   /** Текущая проигрываемая нота */
-  currentNote: CurrentNote | null;
+  currentNote: number;
   colors?: string[];
+  /** Контролируемое состояние активности тюнера */
+  isEnabled?: boolean;
+  /** Начальное состояние активности (если не передан isEnabled) */
+  defaultEnabled?: boolean;
+  /** Колбэк изменения состояния активности */
+  onToggle?: (enabled: boolean) => void;
 }
 
 const midiToFrequency = (midi: number): number => {
@@ -54,13 +57,31 @@ const getColorAtCents = (cents: number): string => {
   return `color-mix(in srgb, var(--tuner-sharp-color) ${t}%, var(--tuner-tune-color))`;
 };
 
-export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, colors }) => {
+export const GuitarTuner: React.FC<GuitarTunerProps> = ({
+  tuning,
+  currentNote,
+  colors,
+  isEnabled: controlledEnabled,
+  defaultEnabled = true,
+  onToggle,
+}) => {
   const {
-    waitingForSound, inTune, tuneUp, tuneDown,
-    targetLabel, currentLabel, hzUnit, centUnit,
-  } = useIntlayer('guitar-tuner');
+    waitingForSound, inTune, tuneUp, tuneDown, targetLabel,
+    currentLabel, hzUnit, centUnit, tunerOff
+  } = useIntlayer('guitarTuner');
 
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const [internalEnabled, setInternalEnabled] = useState<boolean>(defaultEnabled);
+
+  const isEnabled = controlledEnabled !== undefined ? controlledEnabled : internalEnabled;
+
+  const handleToggle = () => {
+    const nextState = !isEnabled;
+    if (controlledEnabled === undefined) {
+      setInternalEnabled(nextState);
+    }
+    onToggle?.(nextState);
+  };
 
   useEffect(() => {
     setSelectedIndex(0);
@@ -72,8 +93,22 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
     [tuning.midiNotes, selectedIndex]
   );
 
+  const activeNote = isEnabled ? currentNote : null;
+  const hasSignal = Boolean(activeNote && activeNote > 0);
+
   const metrics = useMemo(() => {
-    if (!currentNote || currentNote.frequency <= 0) {
+    if (!isEnabled) {
+      return {
+        cents: 0,
+        clampedCents: 0,
+        needleAngle: 0,
+        isInTune: false,
+        activeColor: 'var(--on-surface-variant)',
+        statusText: tunerOff,
+      };
+    }
+
+    if (!activeNote || activeNote <= 0) {
       return {
         cents: 0,
         clampedCents: 0,
@@ -84,7 +119,7 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
       };
     }
 
-    const cents = getCentsDifference(currentNote.frequency, targetFrequency);
+    const cents = getCentsDifference(activeNote, targetFrequency);
     const clampedCents = Math.max(-50, Math.min(50, cents));
     const needleAngle = (clampedCents / 50) * 125;
     const absCents = Math.abs(cents);
@@ -109,7 +144,7 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
       activeColor,
       statusText: cents < 0 ? tuneUp : tuneDown,
     };
-  }, [currentNote, targetFrequency, waitingForSound, inTune, tuneUp, tuneDown]);
+  }, [isEnabled, activeNote, targetFrequency, waitingForSound, inTune, tuneUp, tuneDown, tunerOff]);
 
   // 41 радиальное деление (шаг 2.5 цента от -50 до +50)
   const ticks = useMemo(() => {
@@ -121,7 +156,7 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
       const baseColor = getColorAtCents(tickCents);
 
       let isLit = false;
-      if (currentNote && currentNote.frequency > 0) {
+      if (hasSignal) {
         if (metrics.clampedCents < 0 && tickCents <= 0 && tickCents >= metrics.clampedCents) {
           isLit = true;
         } else if (metrics.clampedCents > 0 && tickCents >= 0 && tickCents <= metrics.clampedCents) {
@@ -134,35 +169,37 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
       items.push({ tickCents, angle, baseColor, isLit, isCenter: tickCents === 0 });
     }
     return items;
-  }, [currentNote, metrics.clampedCents]);
+  }, [hasSignal, metrics.clampedCents]);
 
   const cx = 160;
   const cy = 155;
 
-  const hasSignal = Boolean(currentNote && currentNote.frequency > 0);
   const activeArcPath =
     hasSignal && Math.abs(metrics.needleAngle) > 1
       ? describeArc(
-          cx,
-          cy,
-          118,
-          Math.min(0, metrics.needleAngle),
-          Math.max(0, metrics.needleAngle)
-        )
+        cx,
+        cy,
+        118,
+        Math.min(0, metrics.needleAngle),
+        Math.max(0, metrics.needleAngle)
+      )
       : '';
 
   return (
-    <div className="GuitarTuner">
-      {/* Верхняя строка статуса */}
+    <div className={`GuitarTuner ${!isEnabled ? 'tuner-disabled' : ''}`}>
+      {/* Верхняя строка статуса и переключатель питания */}
       <div className="tuner-header">
-        <span>
-          {targetLabel}{' '}
-          <strong>
-            {targetFrequency.toFixed(1)} {hzUnit}
-          </strong>
-          {currentNote &&
-            ` • ${currentLabel.value} ${currentNote.frequency.toFixed(1)} ${hzUnit.value}`}
-        </span>
+        <div className="tuner-freq-info">
+          {isEnabled ? (
+            <>
+              <span>{targetLabel}{' '}<strong>{targetFrequency.toFixed(1)} {hzUnit}</strong></span>
+              <span>{`${currentLabel.value} ${(activeNote || 0).toFixed(1)} ${hzUnit.value}`}</span>
+            </>
+          ) : (
+            <span>{targetLabel}{' '}<strong>{targetFrequency.toFixed(1)} {hzUnit}</strong></span>
+          )}
+        </div>
+        <Switch checked={isEnabled} onChange={handleToggle} />
       </div>
 
       {/* Полукруглая / дуговая диаграмма */}
@@ -217,7 +254,7 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
                 y1={p1.y}
                 x2={p2.x}
                 y2={p2.y}
-                stroke={t.baseColor}
+                stroke={isEnabled ? t.baseColor : 'var(--outline-variant)'}
                 strokeWidth={t.isCenter ? 3.5 : 2.5}
                 opacity={t.isLit ? 1 : 0.25}
               />
@@ -227,7 +264,13 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
           {/* Центральная верхняя метка 0 центов */}
           <polygon
             points={`${cx - 9},14 ${cx + 9},14 ${cx},25`}
-            fill={metrics.isInTune ? 'var(--tuner-tune-color)' : 'var(--on-surface)'}
+            fill={
+              !isEnabled
+                ? 'var(--outline-variant)'
+                : metrics.isInTune
+                  ? 'var(--tuner-tune-color)'
+                  : 'var(--on-surface)'
+            }
           />
 
           {/* Подвижная стрелка-указатель */}
@@ -252,9 +295,11 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
             fontSize="68"
             fontWeight="700"
             fill={
-              hasSignal
-                ? colors?.[selectedIndex] || metrics.activeColor
-                : 'var(--on-surface)'
+              !isEnabled
+                ? 'var(--on-surface-variant)'
+                : hasSignal
+                  ? colors?.[selectedIndex] || metrics.activeColor
+                  : 'var(--on-surface)'
             }
           >
             {targetNote}
@@ -267,7 +312,7 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
             textAnchor="middle"
             fontSize="22"
             fontWeight="600"
-            fill="var(--on-surface)"
+            fill={isEnabled ? 'var(--on-surface)' : 'var(--on-surface-variant)'}
           >
             {hasSignal ? `${metrics.cents > 0 ? '+' : ''}${Math.round(metrics.cents)}` : '0'}
             <tspan fontSize="14" fontWeight="400" fill="var(--on-surface-variant)" dx="5">
@@ -282,7 +327,7 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
             textAnchor="middle"
             fontSize="15"
             fontWeight="700"
-            fill="var(--tuner-flat-color)"
+            fill={isEnabled ? 'var(--tuner-flat-color)' : 'var(--outline)'}
           >
             -50
           </text>
@@ -292,7 +337,7 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
             textAnchor="middle"
             fontSize="15"
             fontWeight="700"
-            fill="var(--tuner-sharp-color)"
+            fill={isEnabled ? 'var(--tuner-sharp-color)' : 'var(--outline)'}
           >
             +50
           </text>
@@ -314,9 +359,10 @@ export const GuitarTuner: React.FC<GuitarTunerProps> = ({ tuning, currentNote, c
                 key={`${note}-${i}`}
                 type="button"
                 className={`string-btn ${isSelected ? 'selected' : ''}`}
-                style={{ color: colors?.[i] || '' }}
+                style={{ color: isEnabled ? colors?.[i] || '' : '' }}
                 onClick={() => setSelectedIndex(i)}
                 aria-pressed={isSelected}
+                disabled={!isEnabled}
               >
                 <span className="btn-note-name">{note}</span>
               </button>

@@ -6,5 +6,6 @@
   "targetLabel": "Целевое:",
   "currentLabel": "Текущее:",
   "hzUnit": "Hz",
-  "centUnit": "Cent"
+  "centUnit": "Cent",
+  "tunerOff": "Тюнер отключён"
 }

@@ -1,0 +1,59 @@
+/* Переключатель питания (MD3 Switch) */
+.Switch {
+    display: flex;
+    position: relative;
+    align-items: center;
+    width: 40px;
+    height: 22px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.Switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+}
+
+.Switch .slider {
+    position: absolute;
+    inset: 0;
+    background-color: var(--surface-container-highest);
+    border: 2px solid var(--outline, #938f99);
+    border-radius: 999px;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.Switch .slider::before {
+    content: "";
+    position: absolute;
+    height: 12px;
+    width: 12px;
+    left: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    background-color: var(--outline);
+    border-radius: 50%;
+    transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1),
+        background-color 0.2s ease,
+        width 0.15s ease,
+        height 0.15s ease;
+}
+
+.Switch input:checked+.slider {
+    background-color: var(--primary);
+    border-color: var(--primary);
+}
+
+.Switch input:checked+.slider::before {
+    width: 16px;
+    height: 16px;
+    transform: translate(14px, -50%);
+    background-color: var(--on-primary);
+}
+
+.Switch input:focus-visible+.slider {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}

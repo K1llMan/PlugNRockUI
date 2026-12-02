@@ -38,7 +38,7 @@ export function modifyPitch() {
   const s = ui.get();
 
   const pitch = !s.autoPitch
-    ? 0
+    ? s.pitch
     : TuningUtils.tuning(s.guitarType, s.guitarTuning)
         .getPitchShift(new GuitarTuning(currentArr()?.tuning.slice(0, STATE.nStr)));
 
@@ -124,7 +124,7 @@ export function selectArrangement(i: number) {
   clearLoopBars();
   buildPhrases();
 
-  modifyPitch(a.tuning);
+  modifyPitch();
 
   if (!STATE.keepCam) STATE.camC = null;
   STATE.tones = { base: a.tones?.base || '', changes: a.tones?.changes || [], names: a.tones?.names || {} };

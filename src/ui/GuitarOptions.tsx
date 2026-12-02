@@ -80,13 +80,6 @@ function MainGuitarControls() {
   const guitarVolume = roundValue(s.guitarVolume * 100);
   const guitarVolumeBalance = roundValue(s.guitarVolumeBalance * 100);
 
-  const [currentNote, setCurrentNote] = useState<CurrentNote | null>({
-    midi: 40,
-    frequency: 82.5, // Чуть ниже E2 (82.41 Гц)
-  });
-
-  const tuning = TuningUtils.tuning(s.guitarType, s.guitarTuning);
-
   return <div className='mainGuitarControls'>
     <div className='col'>
       <RenderDriverSelect selected={s.driver} />
@@ -96,6 +89,13 @@ function MainGuitarControls() {
       }} />
       <RenderTuningSelect type={s.guitarType} selected={s.guitarTuning} />
       <Toggle label={autoPitchTitle} k="autoPitch" onChange={(_) => modifyPitch()} />
+      <div className="row">
+        <label>Pitch<span className="rv">{GUITAR_HOST.pitch}</span></label>
+        <Slider disabled={s.autoPitch} min={-12} max={12} value={s.pitch} changeValue={(v) => {
+          ui.set({ pitch: v });
+          GUITAR_HOST.setPitch(v);
+        }} />
+      </div>
       <div className="row">
         <label>{guitarVolumeTitle}<span className="rv">{guitarVolume}%</span></label>
         <Slider min={0} max={100} value={guitarVolume} changeValue={(v) => setPref('guitarVolume', roundValue(v / 100))} />
@@ -107,9 +107,14 @@ function MainGuitarControls() {
     </div>
     <div className='col'>
       <GuitarTuner
-        tuning={tuning}
-        currentNote={currentNote}
+        defaultEnabled={s.enableTuner}
+        tuning={TuningUtils.tuning(s.guitarType, s.guitarTuning)}
+        currentNote={s.tuner}
         colors={LANE}
+        onToggle={(enable) => {
+          ui.set({ enableTuner: enable });
+          GUITAR_HOST.enableTuner(enable);
+        }}
       />
     </div>
   </div>;
@@ -132,7 +137,7 @@ function GuitarControlsFlyout() {
       id: 'main',
       label: guitarMainHeader,
       content: <MainGuitarControls />,
-      //disabledContent: !connected
+      disabledContent: !connected
     },
     {
       id: 'tones',
