@@ -6,7 +6,7 @@ import { FING_GAP, FING_IN, FING_MOVE, HOLD_GAP, LYR_GAP, LYR_LEAD, NAMED_TUNING
 import { SYNTH, SynthTrack } from './synth';
 import { clearLoopBars, SEL } from './loop';
 import { syncBeats } from './audio';
-import { TuningUtils } from './tuningUtils';
+import { GuitarTuning, TuningUtils } from './tuningUtils';
 import { GUITAR_HOST } from './session';
 
 let lyricTold = false;
@@ -39,10 +39,8 @@ export function modifyPitch() {
 
   const pitch = !s.autoPitch
     ? 0
-    : TuningUtils.getPitchShift(
-      TuningUtils.tuning(s.guitarType, s.guitarTuning),
-      currentArr().tuning.slice(0, STATE.nStr)
-    );
+    : TuningUtils.tuning(s.guitarType, s.guitarTuning)
+        .getPitchShift(new GuitarTuning(currentArr()?.tuning.slice(0, STATE.nStr)));
 
   GUITAR_HOST.setPitch(pitch);
 }

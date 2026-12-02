@@ -25,7 +25,7 @@ export const Select: React.FC<SelectProps> = ({ options, selectedOption, placeho
     let optionList = React.createRef<HTMLDivElement>();
     let onMouseOverOptions = false;
 
-    let show = (e: Event, isShow: boolean) => {
+    const show = (e: Event, isShow: boolean) => {
         e.preventDefault();
 
         if (optionList.current)
@@ -33,13 +33,13 @@ export const Select: React.FC<SelectProps> = ({ options, selectedOption, placeho
         setShowOptions(isShow);
     }
 
-    let change = (e: Event, value: any) => {
+    const change = (e: Event, value: any) => {
         onChange?.(value);
 
         show(e, false);
     }
 
-    let getSelectedOption = () => {
+    const getSelectedOption = () => {
         if (!options)
             return '';
 

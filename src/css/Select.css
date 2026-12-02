@@ -106,8 +106,8 @@
 }
 
 .Select.disabled {
-    border: 1px solid var(--outline--outline-variant);
-    color: rgb(from var(--outline--outline-variant) r g b / 0.38);
+    border: 1px solid var(--outline-variant);
+    color: rgb(from var(--outline-variant) r g b / 0.38);
     cursor: default;
     pointer-events: none;
 }

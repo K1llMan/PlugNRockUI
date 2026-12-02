@@ -28,44 +28,27 @@ function generateTunings({
   });
 }
 
-export class TuningUtils {
-  static tunings(type: InstrumentType) {
-    return type == 'bass'
-      ? this.bass()
-      : this.guitar();
+export class GuitarTuning {
+  tuning: number[] = [0, 0, 0, 0, 0, 0];
+
+  constructor(tuning: number[] = [0, 0, 0, 0, 0, 0]) {
+    this.tuning = tuning;
   }
 
-  static tuning(type: InstrumentType, num: number) {
-    return this.tunings(type)[num];
-  }
-
-  static guitar(): number[][] {
-    const guitarStandardShifts = [0, -1, -2, -3, -4, -5];
-    return [
-      ...generateTunings({ stringsCount: 6, shifts: guitarStandardShifts, isDrop: false, }),
-      ...generateTunings({ stringsCount: 6, shifts: guitarStandardShifts, isDrop: true, }),
-      ...Object.keys(NAMED_TUNINGS).map((t) => t.split(',').map((n) => parseInt(n)))
-    ]
-  }
-
-  static bass(): number[][] {
-    const bassShifts = [0, -1, -2, -3, -4, -5];
-    return [
-      ...generateTunings({ stringsCount: 4, shifts: bassShifts, isDrop: false }),
-      ...generateTunings({ stringsCount: 4, shifts: bassShifts, isDrop: true }),
-    ];
-  }
-
-  static getNoteName(n: number) {
+  private getNoteName(n: number): string {
     return NOTE_NAMES[((n % 12) + 12) % 12];
   }
 
-  static getTuningName(tuning: number[]) {
-    if (!tuning)
-      return { name: '', notes: [] };
+  get strings(): number {
+    return this.tuning.length;
+  }
 
-    const open = tuning.length === 4 ? OPEN_BASS : OPEN_GTR;
-    const t = open.map((_, i) => +((tuning || [])[i] || 0));
+  get name(): string {
+    if (!this.tuning || this.tuning.length < 4)
+      return '';
+
+    const open = this.tuning.length === 4 ? OPEN_BASS : OPEN_GTR;
+    const t = open.map((_, i) => +((this.tuning || [])[i] || 0));
     const final = open.map((on, i) => on + t[i]);
 
     let name = NAMED_TUNINGS[t.join(',')] || 'Custom tuning';
@@ -75,15 +58,82 @@ export class TuningUtils {
       if (t[0] === t[1] - 2 && t.slice(1).every((v) => v === t[1]))
         name = 'Drop ' + this.getNoteName(final[0]);
 
-    return { name: name, notes: final.map((n) => this.getNoteName(n)) };
+    return name;
+  }
+
+  get midiNotes(): number[] {
+    if (!this.tuning)
+      return [];
+
+    const open = this.tuning.length === 4 ? OPEN_BASS : OPEN_GTR;
+    const t = open.map((_, i) => +((this.tuning || [])[i] || 0));
+    return open.map((on, i) => on + t[i]);
+  }
+
+  get notes() {
+    return this.midiNotes.map((n) => this.getNoteName(n));
+  }
+
+  getPitchShift(target: GuitarTuning, lowestStringIndex: number = 0): number {
+    if (this.strings !== target.strings)
+      return 0;
+
+    // Собираем разницу по всем струнам, кроме басовой (drop-струны)
+    const nonDropShifts: number[] = [];
+
+    for (let i = 0; i < target.strings; i++) {
+      // Исключение верхней и второй струны из поиска сдвига
+      if (i === lowestStringIndex || i == this.strings - 2)
+        continue;
+      nonDropShifts.push(target.tuning[i] - this.tuning[i]);
+    }
+
+    if (nonDropShifts.length === 0)
+      return 0;
+
+    const baseShift = nonDropShifts[0];
+
+    // Проверяем, что все остальные струны сдвинуты одинаково
+    const isUniform = nonDropShifts.every((shift) => shift === baseShift);
+
+    return isUniform ? baseShift : 0;
+  }
+}
+
+export class TuningUtils {
+  static tunings(type: InstrumentType): GuitarTuning[] {
+    return type == 'bass'
+      ? this.bass()
+      : this.guitar();
+  }
+
+  static tuning(type: InstrumentType, num: number) {
+    return this.tunings(type)[num];
+  }
+
+  static guitar(): GuitarTuning[] {
+    const guitarStandardShifts = [0, -1, -2, -3, -4, -5];
+    return [
+      ...generateTunings({ stringsCount: 6, shifts: guitarStandardShifts, isDrop: false, }),
+      ...generateTunings({ stringsCount: 6, shifts: guitarStandardShifts, isDrop: true, }),
+      ...Object.keys(NAMED_TUNINGS).map((t) => t.split(',').map((n) => parseInt(n)))
+    ].map((t) => new GuitarTuning(t));
+  }
+
+  static bass(): GuitarTuning[] {
+    const bassShifts = [0, -1, -2, -3, -4, -5];
+    return [
+      ...generateTunings({ stringsCount: 4, shifts: bassShifts, isDrop: false }),
+      ...generateTunings({ stringsCount: 4, shifts: bassShifts, isDrop: true }),
+    ].map((t) => new GuitarTuning(t));
   }
 
   static getPitchShift(
-    sourceTuning: readonly number[],
-    targetTuning: readonly number[],
+    sourceTuning: GuitarTuning,
+    targetTuning: GuitarTuning,
     lowestStringIndex: number = 0
   ): number {
-    if (sourceTuning.length !== targetTuning.length)
+    if (sourceTuning.strings !== targetTuning.strings)
       return 0;
 
     // Собираем разницу по всем струнам, кроме басовой (drop-струны)

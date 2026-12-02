@@ -1,0 +1,10 @@
+{
+  "waitingForSound": "Waiting for sound...",
+  "inTune": "In tune",
+  "tuneUp": "Too flat — tune up",
+  "tuneDown": "Too sharp — tune down",
+  "targetLabel": "Target:",
+  "currentLabel": "Current:",
+  "hzUnit": "Hz",
+  "centUnit": "Cent"
+}

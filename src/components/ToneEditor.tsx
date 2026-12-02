@@ -1,274 +1,402 @@
-import React, { useState, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIntlayer } from 'react-intlayer';
+
+import { clampGain, hasFiles, ToneRow } from './ToneRow';
+import { Select } from './Select';
+import { IconCheckmark, IconDownload, IconPick, IconPlus, IconUpload, IconWave } from '../ui/Icons';
+
+import type { NamConfig, NamModel } from '../core/websocket/transport';
 
 import '@/css/ToneEditor.css';
 
-export interface ToneConfig {
-  ModelPath: string;
-  OutputGain?: number;
+/** Заранее сформированный список имён тонов. Переопределяется через prop `toneNames`. */
+export const DEFAULT_TONE_NAMES: readonly string[] = [
+  'Clean', 'Crunch', 'Distortion', 'Heavy', 'Lead', 'Acoustic', 'Bass'
+];
+
+type StatusKind = 'success' | 'error' | 'info';
+interface Status {
+  text: string;
+  kind: StatusKind;
+  action?: { label: string; run: () => void };
 }
 
-export type ToneMap = Record<string, ToneConfig>;
-
+/* ---------- Основной компонент ---------- */
 interface ToneEditorProps {
-  value: ToneMap;
-  onChange: (updatedTones: ToneMap) => void;
+  value: NamConfig;
+  onChange: (updatedTones: NamConfig) => void;
+  /** Необязательный свой список имён; по умолчанию DEFAULT_TONE_NAMES. */
+  toneNames?: readonly string[];
+  /** Запуск препрослушивания тона (например, команда движку NAM по websocket).
+      Если не задан — используется встроенный WebAudio-превью. */
+  onPreview?: (toneName: string, model: NamModel) => void;
+  /** Остановка препрослушивания. Вызывается при Stop, смене строки, удалении и переименовании. */
+  onPreviewStop?: (toneName: string, model: NamModel) => void;
+  onApplyConfig?: (config: NamConfig) => void;
 }
 
-export const ToneEditor: React.FC<ToneEditorProps> = ({ value, onChange }) => {
-  const [newName, setNewName] = useState('');
-  const [newPath, setNewPath] = useState('');
-  const [newGain, setNewGain] = useState<string>('');
-  const [statusMessage, setStatusMessage] = useState<{ text: string; isError: boolean } | null>(null);
+export const ToneEditor: React.FC<ToneEditorProps> = ({
+  value, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig
+}) => {
+  const {
+    tonesHeader, subtitle, applyTonesBtn, importJsonBtn, exportJsonBtn,
+    tableColName, tableColPath, tableColGain, emptyTitle,
+    emptyHint, addBtn, dragAndDropHint, missingModelsCount, availableNamesCount,
+    undoAction, statusExportSuccess, statusImportSuccess, statusToneDeleted, statusToneRestored,
+    errorPreviewStart, errorInvalidJsonFormat, errorPresetNotObject, errorPresetMissingPath,
+    errorJsonRead, errorFileRead, errorToneAlreadyExists, errorInvalidFileExtension,
+  } = useIntlayer('toneEditor');
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const names = toneNames ?? DEFAULT_TONE_NAMES;
 
-  // Экспорт в JSON
+  const [pendingName, setPendingName] = useState('');
+  const [gainDrafts, setGainDrafts] = useState<Record<string, string>>({});
+  const [status, setStatus] = useState<Status | null>(null);
+  const [previewName, setPreviewName] = useState<string | null>(null);
+
+  const importRef = useRef<HTMLInputElement | null>(null);
+  const statusTimer = useRef<number | null>(null);
+  const valueRef = useRef(value);
+  const previewRef = useRef<{ name: string; model: NamModel } | null>(null);
+  const silentTimer = useRef<number | null>(null);
+
+  useEffect(() => { valueRef.current = value; }, [value]);
+  useEffect(() => () => {
+    if (statusTimer.current !== null) window.clearTimeout(statusTimer.current);
+  }, []);
+
+  const entries = useMemo(() => Object.entries(value), [value]);
+  const usedNames = useMemo(() => new Set(entries.map(([k]) => k)), [entries]);
+  const availableNames = useMemo(
+    () => names.filter((n) => !usedNames.has(n)),
+    [names, usedNames],
+  );
+  const addName = availableNames.includes(pendingName) ? pendingName : '';
+  const missingCount = entries.filter(([, m]) => !m.ModelPath).length;
+
+  const showStatus = (s: Status) => {
+    if (statusTimer.current !== null) window.clearTimeout(statusTimer.current);
+    setStatus(s);
+    statusTimer.current = s.kind === 'error'
+      ? null
+      : window.setTimeout(() => setStatus(null), 6000);
+  };
+  const dismissStatus = () => {
+    if (statusTimer.current !== null) window.clearTimeout(statusTimer.current);
+    statusTimer.current = null;
+    setStatus(null);
+  };
+
+  /* --- Препрослушивание: одновременно звучит только один тон --- */
+  const stopPreview = useCallback(() => {
+    if (silentTimer.current !== null) {
+      window.clearTimeout(silentTimer.current);
+      silentTimer.current = null;
+    }
+
+    const cur = previewRef.current;
+    previewRef.current = null;
+    setPreviewName(null);
+    if (cur && onPreviewStop) {
+      try { onPreviewStop(cur.name, cur.model); } catch { /* ошибка обработчика родителя */ }
+    }
+  }, [onPreviewStop]);
+
+  const startPreview = (name: string) => {
+    const model = value[name];
+    if (!model || !model.ModelPath) return;
+    stopPreview();
+    previewRef.current = { name, model };
+    setPreviewName(name);
+
+    if (onPreview) {
+      try {
+        onPreview(name, model);
+      } catch {
+        previewRef.current = null;
+        setPreviewName(null);
+        showStatus({ text: errorPreviewStart.value + name, kind: 'error' });
+      }
+      return;
+    }
+  };
+
+  /* Строка исчезла (удаление/импорт) — останавливаем её превью. */
+  useEffect(() => {
+    if (previewName && !value[previewName]) stopPreview();
+  }, [value, previewName, stopPreview]);
+
+  /* OutputGain меняется во время звучания — громкость превью следует за слайдером. */
+  useEffect(() => {
+    if (!previewName || onPreview) return;
+  }, [value, previewName, onPreview]);
+
+  /** Опции строки: текущее имя + все ещё не занятые имена из списка. */
+  const optionsFor = (current: string): string[] => {
+    const opts = names.filter((n) => n === current || !usedNames.has(n));
+    return opts.includes(current) ? opts : [current, ...opts];
+  };
+
+  const setDraft = (name: string, draft: string | undefined) => {
+    setGainDrafts((prev) => {
+      if (draft === undefined) {
+        if (!(name in prev)) return prev;
+        const next = { ...prev };
+        delete next[name];
+        return next;
+      }
+      return { ...prev, [name]: draft };
+    });
+  };
+
+  /* --- Экспорт / импорт JSON --- */
   const handleExport = () => {
-    const jsonString = JSON.stringify(value, null, 2);
-    const blob = new Blob([jsonString], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-
     const link = document.createElement('a');
     link.href = url;
     link.download = 'nam-tones.json';
+    document.body.appendChild(link);
     link.click();
-
-    URL.revokeObjectURL(url);
-    setStatusMessage({ text: 'Конфигурация экспортирована в nam-tones.json', isError: false });
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showStatus({ text: statusExportSuccess.value, kind: 'success' });
   };
 
-  // Импорт из JSON
-  const handleImportClick = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result as string);
-
+        const parsed = JSON.parse(String(event.target?.result ?? ''));
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-          throw new Error('Некорректный формат: ожидается JSON-объект.');
+          throw new Error(errorInvalidJsonFormat.value);
         }
-
-        const validated: ToneMap = {};
+        const validated: NamConfig = {};
         for (const [key, val] of Object.entries(parsed)) {
-          const item = val as Record<string, unknown>;
-          if (typeof item !== 'object' || typeof item.ModelPath !== 'string') {
-            throw new Error(`Ошибка в пресете "${key}": отсутствует строковое поле ModelPath.`);
+          if (val === null || typeof val !== 'object' || Array.isArray(val)) {
+            throw new Error(key + errorPresetNotObject.value);
           }
-          validated[key] = {
-            ModelPath: item.ModelPath,
-            ...(typeof item.OutputGain === 'number' ? { OutputGain: item.OutputGain } : {}),
-          };
+          const item = val as Record<string, unknown>;
+          if (typeof item.ModelPath !== 'string') {
+            throw new Error(key + errorPresetMissingPath.value);
+          }
+          const model: NamModel = { ModelPath: item.ModelPath };
+          if (typeof item.OutputGain === 'number' && Number.isFinite(item.OutputGain)) {
+            model.OutputGain = clampGain(item.OutputGain);
+          }
+          validated[key] = model;
         }
-
+        stopPreview();
         onChange(validated);
-        setStatusMessage({ text: `Успешно загружено пресетов: ${Object.keys(validated).length}`, isError: false });
-      } catch (err) {
-        setStatusMessage({
-          text: err instanceof Error ? err.message : 'Ошибка чтения JSON-файла',
-          isError: true,
+        setGainDrafts({});
+        setPendingName('');
+        showStatus({
+          text: statusImportSuccess.value + Object.keys(validated).length,
+          kind: 'success',
         });
-      } finally {
-        e.target.value = '';
+      } catch (err) {
+        showStatus({
+          text: err instanceof Error ? err.message : errorJsonRead.value,
+          kind: 'error',
+        });
       }
     };
+    reader.onerror = () => showStatus({ text: errorFileRead.value, kind: 'error' });
     reader.readAsText(file);
   };
 
-  // Добавление нового тона
-  const handleAdd = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmedName = newName.trim();
-
-    if (!trimmedName) {
-      setStatusMessage({ text: 'Укажите название тона (например, Lead или Crunch)', isError: true });
-      return;
-    }
-    if (value[trimmedName]) {
-      setStatusMessage({ text: `Тон "${trimmedName}" уже существует`, isError: true });
-      return;
-    }
-    if (!newPath.trim()) {
-      setStatusMessage({ text: 'Укажите путь к файлу .nam', isError: true });
-      return;
-    }
-
-    const newTone: ToneConfig = { ModelPath: newPath.trim() };
-    if (newGain !== '' && !isNaN(Number(newGain))) {
-      newTone.OutputGain = Number(newGain);
-    }
-
-    onChange({ ...value, [trimmedName]: newTone });
-    setNewName('');
-    setNewPath('');
-    setNewGain('');
-    setStatusMessage(null);
-  };
-
-  const handleDelete = (toneName: string) => {
-    const updated = { ...value };
-    delete updated[toneName];
-    onChange(updated);
-  };
-
-  const handlePathChange = (toneName: string, path: string) => {
-    onChange({
-      ...value,
-      [toneName]: { ...value[toneName], ModelPath: path },
-    });
-  };
-
-  const handleGainChange = (toneName: string, gainStr: string) => {
-    const currentTone = { ...value[toneName] };
-    if (gainStr === '') {
-      delete currentTone.OutputGain;
-    } else {
-      const parsed = parseFloat(gainStr);
-      if (!isNaN(parsed)) currentTone.OutputGain = parsed;
-    }
-    onChange({ ...value, [toneName]: currentTone });
+  /* --- Мутации таблицы --- */
+  const handleAdd = () => {
+    if (!addName) return;
+    onChange({ ...value, [addName]: { ModelPath: '' } });
+    setPendingName('');
   };
 
   const handleRename = (oldName: string, nextName: string) => {
-    const trimmed = nextName.trim();
-    if (!trimmed || trimmed === oldName || value[trimmed]) return;
-
-    const updated: ToneMap = {};
-    Object.keys(value).forEach((key) => {
-      updated[key === oldName ? trimmed : key] = value[key];
+    if (!nextName || nextName === oldName || value[nextName]) return;
+    if (previewName === oldName) stopPreview();
+    const updated: NamConfig = {};
+    for (const [k, v] of Object.entries(value)) {
+      updated[k === oldName ? nextName : k] = v;
+    }
+    setGainDrafts((prev) => {
+      if (!(oldName in prev)) return prev;
+      const next = { ...prev };
+      next[nextName] = next[oldName];
+      delete next[oldName];
+      return next;
     });
     onChange(updated);
+  };
+
+  const handlePathChange = (name: string, path: string) => {
+    if (!value[name]) return;
+    onChange({ ...value, [name]: { ...value[name], ModelPath: path } });
+  };
+
+  const handleGainCommit = (name: string, raw: number) => {
+    if (!value[name]) return;
+    onChange({ ...value, [name]: { ...value[name], OutputGain: clampGain(raw) } });
+  };
+
+  const handleDelete = (name: string) => {
+    const list = Object.entries(value);
+    const index = list.findIndex(([k]) => k === name);
+    if (index === -1) return;
+    if (previewName === name) stopPreview();
+    const model = list[index][1];
+    const updated = { ...value };
+    delete updated[name];
+    onChange(updated);
+    setDraft(name, undefined);
+    showStatus({
+      text: name + statusToneDeleted.value,
+      kind: 'info',
+      action: {
+        label: undoAction.value,
+        run: () => {
+          const cur = valueRef.current;
+          if (cur[name]) {
+            showStatus({ text: name + errorToneAlreadyExists.value, kind: 'error' });
+            return;
+          }
+          const next = Object.entries(cur);
+          next.splice(Math.min(index, next.length), 0, [name, model]);
+          onChange(Object.fromEntries(next));
+          showStatus({ text: name + statusToneRestored.value, kind: 'success' });
+        },
+      },
+    });
   };
 
   return (
     <div className="ToneEditor">
       <div className="header">
+        <div className="title">
+          <span className="title-badge"><IconWave /></span>
+          <div className="title-text">
+            <h2>{tonesHeader}</h2>
+            <span className="subtitle">{subtitle}</span>
+          </div>
+          <span className="count-chip">{entries.length}</span>
+        </div>
         <div className="toolbar">
           <input
-            ref={fileInputRef}
+            ref={importRef}
             type="file"
             accept=".json,application/json"
-            onChange={handleFileChange}
+            onChange={handleImportChange}
             className="hidden-input"
           />
-          <button
-            type="button"
-            onClick={handleImportClick}
-            className="btn--tonal"
-          >
-            Импорт JSON
+          <button type="button" onClick={() => onApplyConfig?.(value)} className="btn--outlined">
+            <IconCheckmark />{applyTonesBtn}
+          </button>          
+          <button type="button" onClick={() => importRef.current?.click()} className="btn--tonal">
+            <IconUpload />{importJsonBtn}
           </button>
-          <button
-            type="button"
-            onClick={handleExport}
-            className="btn--outlined"
-          >
-            Экспорт JSON
+          <button type="button" onClick={handleExport} className="btn--outlined">
+            <IconDownload />{exportJsonBtn}
           </button>
         </div>
       </div>
 
-      {statusMessage && (
+      {status && (
         <div
-          className={`banner ${statusMessage.isError ? 'banner--error' : ''
-            }`}
+          className={`banner ${status.kind === 'error' ? 'banner--error' : ''}`}
+          role={status.kind === 'error' ? 'alert' : 'status'}
         >
-          <span>{statusMessage.text}</span>
-          <button
-            type="button"
-            onClick={() => setStatusMessage(null)}
-            className="banner-close"
-            aria-label="Закрыть"
-          >
-            ✕
-          </button>
+          <span className="banner-text">{status.text}</span>
+          <div className="banner-actions">
+            {status.action && (
+              <button type="button" className="banner-action" onClick={status.action.run}>
+                {status.action.label}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={dismissStatus}
+              className="banner-close"
+            >
+              ✕
+            </button>
+          </div>
         </div>
       )}
 
-      <div className='container'>
-        <div className="list">
-          {Object.entries(value).map(([name, config]) => (
-            <div key={name} className="card">
-              <div className="field">
-                <label>Название</label>
-                <input
-                  type="text"
-                  defaultValue={name}
-                  onBlur={(e) => handleRename(name, e.target.value)}
-                  className="input input--bold"
-                />
+      <div
+        className="table-scroll"
+        onDragOver={(e) => { if (hasFiles(e)) e.preventDefault(); }}
+        onDrop={(e) => e.preventDefault()}
+      >
+        <div className="tones-table">
+          <div className="head">
+            <div className="col-idx">#</div>
+            <div className="col-name">{tableColName}</div>
+            <div className="col-path">{tableColPath}</div>
+            <div className="col-gain">{tableColGain}</div>
+            <div className="col-act"></div>
+          </div>
+          <div className="body">
+            {entries.length === 0 ? (
+              <div className="empty-row">
+                <div className="empty">
+                  <IconPick />
+                  <div className="empty-title">{emptyTitle}</div>
+                  <div className="empty-hint">{emptyHint}</div>
+                </div>
               </div>
-
-              <div className="field">
-                <label>Путь к модели (.nam)</label>
-                <input
-                  type="text"
-                  value={config.ModelPath}
-                  onChange={(e) => handlePathChange(name, e.target.value)}
-                  placeholder="c:/2/nam/model.nam"
-                  className="input"
+            ) : (
+              entries.map(([name, model], i) => (
+                <ToneRow
+                  key={name}
+                  name={name}
+                  model={model}
+                  index={i}
+                  options={optionsFor(name)}
+                  gainDraft={gainDrafts[name]}
+                  isPlaying={previewName === name}
+                  onRename={(next) => handleRename(name, next)}
+                  onPathChange={(path) => handlePathChange(name, path)}
+                  onGainCommit={(g) => handleGainCommit(name, g)}
+                  onGainDraft={(d) => setDraft(name, d)}
+                  onDelete={() => handleDelete(name)}
+                  onTogglePreview={() => (previewName === name ? stopPreview() : startPreview(name))}
+                  onInvalidFile={(fileName) =>
+                    showStatus({
+                      text: `'${fileName}'` + errorInvalidFileExtension.value,
+                      kind: 'error',
+                    })
+                  }
                 />
-              </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
 
-              <div className="field">
-                <label>OutputGain</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={config.OutputGain ?? ''}
-                  onChange={(e) => handleGainChange(name, e.target.value)}
-                  placeholder="По умолч."
-                  className="input"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleDelete(name)}
-                className="btn--delete"
-                title="Удалить пресет"
-              >
-                Удалить
-              </button>
-            </div>
-          ))}
-
-          <form onSubmit={handleAdd} className="add-card">
-            <div className="add-header">Добавить новый тон</div>
-            <div className="add-grid">
-              <input
-                type="text"
-                placeholder="Имя (напр. Lead)"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                className="input"
-              />
-              <input
-                type="text"
-                placeholder="Путь к .nam файлу"
-                value={newPath}
-                onChange={(e) => setNewPath(e.target.value)}
-                className="input"
-              />
-              <input
-                type="number"
-                step="0.1"
-                placeholder="Gain (опц.)"
-                value={newGain}
-                onChange={(e) => setNewGain(e.target.value)}
-                className="input"
-              />
-              <button type="submit" className="btn--filled">
-                + Добавить
-              </button>
-            </div>
-          </form>
+      <div className="footer">
+        <div className="add-controls">
+          <div className="select-wrap">
+            <Select
+              selectedOption={addName}
+              disabled={availableNames.length === 0}
+              options={availableNames.map((n) => ({ name: n, value: n }))}
+              onChange={(value) => setPendingName(value)}
+            />
+          </div>
+          <button type="button" className="btn--filled" onClick={handleAdd} disabled={!addName}>
+            <IconPlus />{addBtn}
+          </button>
+        </div>
+        <div className="footer-meta">
+          <span className="meta-hint">{dragAndDropHint}</span>
+          {missingCount > 0 && (
+            <span className="meta-warn">{missingModelsCount}{missingCount}</span>
+          )}
+          <span>{availableNamesCount}{availableNames.length}</span>
         </div>
       </div>
     </div>

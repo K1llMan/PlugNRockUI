@@ -105,7 +105,7 @@ function SyncContent() {
       <div className="offwrap">
         <button className="nudge" onClick={() => nudge(-10)}>−10</button>
         <button className="nudge" onClick={() => nudge(-1)}>−1</button>
-        <input id="fOffset" type="number" value={off} min={-60000} max={60000} onChange={(e) => applyOffset(clamp(Math.round(+e.target.value || 0), -60000, 60000))} />
+        <input id="fOffset" type="text" inputMode="decimal" value={off} min={-60000} max={60000} onChange={(e) => applyOffset(clamp(Math.round(+e.target.value || 0), -60000, 60000))} />
         <button className="nudge" onClick={() => nudge(1)}>+1</button>
         <button className="nudge" onClick={() => nudge(10)}>+10</button>
       </div>

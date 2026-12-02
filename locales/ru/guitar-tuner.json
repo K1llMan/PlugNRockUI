@@ -1,0 +1,10 @@
+{
+  "waitingForSound": "Ожидание звука...",
+  "inTune": "Настроено точно",
+  "tuneUp": "Ниже — подтяните струну",
+  "tuneDown": "Выше — ослабьте струну",
+  "targetLabel": "Целевое:",
+  "currentLabel": "Текущее:",
+  "hzUnit": "Hz",
+  "centUnit": "Cent"
+}

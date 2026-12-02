@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState, type ReactNode } from 'react';
+import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { combineClassNames } from '../core/util';
 
@@ -16,7 +16,22 @@ const FLYOUT_OPEN_EVENT = 'flyout:open';
 export const FlyoutContainer: React.FC<FlyoutContainerProps> = ({ show, component, flyout, onShowChange, ...props }) => {
     const [showOptions, setShowOptions] = useState(false);
     const id = useId();
-    const flyoutContainer = React.useRef<HTMLDivElement>();
+
+    const rootRef = useRef<HTMLDivElement>(null);
+    const flyoutContainer = useRef<HTMLDivElement>();
+
+    useEffect(() => {
+        if (!showOptions) return;
+
+        const handleClickOutside = (event: MouseEvent) => {
+            if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+                setShowOptions(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showOptions]);
 
     useEffect(() => {
         // Слушаем открытие других окон
@@ -34,7 +49,7 @@ export const FlyoutContainer: React.FC<FlyoutContainerProps> = ({ show, componen
         onShowChange?.(showOptions);
 
         // Если открываем текущее окно — сообщаем остальным, чтобы закрылись
-        if (showOptions) 
+        if (showOptions)
             window.dispatchEvent(new CustomEvent(FLYOUT_OPEN_EVENT, { detail: id }));
 
         let list: HTMLDivElement | undefined = flyoutContainer.current;
@@ -72,6 +87,7 @@ export const FlyoutContainer: React.FC<FlyoutContainerProps> = ({ show, componen
     }, [show])
 
     return <div
+        ref={rootRef}
         className={combineClassNames(['FlyoutContainer', props.className || ''])}
     >
         <div className={combineClassNames(['child', showOptions ? 'active' : ''])} onClick={(e) => setShowOptions(!showOptions)}>

@@ -34,7 +34,6 @@
     position: fixed;
 
     height: 700px;
-    overflow: hidden;
     color: var(--on-surface);
     background: var(--surface-container);
     border: 1px solid var(--outline-variant);

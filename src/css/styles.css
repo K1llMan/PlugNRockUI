@@ -87,6 +87,11 @@ body {
     user-select: none
 }
 
+[inert] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 #stage {
     display: flex;
     flex-flow: column;
@@ -1147,7 +1152,7 @@ input[type=range] {
     gap: 3px
 }
 
-input[type=number] {
+input[type=text][inputmode=decimal] {
     width: 58px;
     background-color: var(--surface-container-low);
     border: 1px solid var(--outline-variant);
@@ -1156,7 +1161,18 @@ input[type=number] {
     padding: 2px 5px;
     font: inherit;
     outline: none;
-    text-align: right
+    text-align: right;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+input[type=text][inputmode=decimal]:hover {
+    border-color: var(--on-surface);
+}
+
+input[type=text][inputmode=decimal]:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
 }
 
 .nudge {
@@ -1185,6 +1201,17 @@ input[type=number] {
 
 .offwrap button:hover {
     border-color: #4a5560
+}
+
+.mainGuitarControls {
+    display: flex;
+}
+
+.toneEditorContainer {
+    display: flex;
+    flex-flow: column;
+    height: 100%;
+    overflow: hidden;
 }
 
 @media(max-width:1180px) {

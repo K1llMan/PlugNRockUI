@@ -13,11 +13,12 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 
 ## Ideas
 * Guitar tuner.
+* NAM tones collection editing and applying to standart tones set or individual for song.
+* Automatic tone switch for standart tones set.
 * Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals)
 * Song caching and searching.
-* NAM tones collection editing and applying to standart tones set or individual for song.
 * Guitars presets for automatic tuning select.
-* Automatic tone switch for standart tones set.
+* Tauri as desktop app.
 
 ## Third-party code
 * ww2ogg-ts, a TypeScript port of ww2ogg by Adam Gashlin, under the BSD-3-Clause licence.

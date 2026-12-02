@@ -1,0 +1,128 @@
+/* Цветовые токены Material Design 3 (Dark Theme) */
+.GuitarTuner {
+  display: flex;
+  /* Цвета шкалы в гармонии с MD3 */
+  --tuner-flat-color: #ffd54f;   /* Ниже ноты (-50¢, желтый) */
+  --tuner-tune-color: #6dd58c;   /* Точно в ноту (0¢, зеленый MD3) */
+  --tuner-sharp-color: #fc321c;  /* Выше ноты (+50¢, кораллово-красный MD3) */
+
+  color: var(--on-surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 18px;
+  padding: 20px;
+  max-width: 420px;
+  margin: 0 auto;
+  flex-direction: column;
+  gap: 20px;
+  box-sizing: border-box;
+}
+
+/* Верхняя панель информации */
+.GuitarTuner .tuner-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--on-surface-variant);
+  padding: 0 4px;
+}
+
+/* Карточка с полукруглой диаграммой */
+.GuitarTuner .tuner-dial-card {
+  background-color: var(--surface-container);
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+}
+
+.GuitarTuner .tuner-svg {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  overflow: visible;
+}
+
+/* Конический градиент, привязанный к центру дуги (160px, 155px в viewBox 320x265) */
+.GuitarTuner .tuner-conic-gradient {
+  width: 100%;
+  height: 100%;
+  background: conic-gradient(
+    from 235deg at 50% 58.49%,
+    var(--tuner-flat-color) 0deg,
+    var(--tuner-tune-color) 125deg,
+    var(--tuner-sharp-color) 250deg,
+    transparent 250deg
+  );
+}
+
+.GuitarTuner .tuner-conic-bg {
+  opacity: 0.22;
+}
+
+.GuitarTuner .tuner-conic-active {
+  opacity: 0.9;
+}
+
+.GuitarTuner .tuner-needle {
+  transition: transform 0.12s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.GuitarTuner .tuner-status-text {
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 4px;
+  height: 18px;
+  transition: color 0.2s ease;
+}
+
+/* Секция выбора струны — строго в один ряд */
+.GuitarTuner .strings-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.GuitarTuner .strings-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.GuitarTuner .string-btn {
+  flex: 1;
+  min-width: 0; /* Позволяет кнопкам равномерно сжиматься в один ряд */
+  background-color: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  border: 1px solid var(--outline-variant);
+  border-radius: 16px;
+  padding: 10px 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.GuitarTuner .string-btn:hover {
+  background-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.GuitarTuner .string-btn.selected {
+  background-color: var(--primary-container);
+  color: var(--on-primary-container);
+  border-color: var(--primary);
+  box-shadow: 0 2px 8px rgba(208, 188, 255, 0.2);
+}
+
+.GuitarTuner .btn-note-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}

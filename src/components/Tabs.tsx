@@ -8,6 +8,7 @@ export interface TabItem {
     icon?: React.ReactNode;
     content: React.ReactNode;
     disabled?: boolean;
+    disabledContent?: boolean;
 }
 
 interface TabsProps {
@@ -122,6 +123,7 @@ export const Tabs: React.FC<TabsProps> = ({
                     aria-labelledby={`tab-${activeItem.id}`}
                     tabIndex={0}
                     className="tabpanel"
+                    inert={activeItem.disabledContent}
                 >
                     {activeItem.content}
                 </div>

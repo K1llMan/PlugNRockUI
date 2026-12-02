@@ -1,0 +1,88 @@
+.ToneRow {
+    display: flex;
+
+    animation: te-row-in 0.35s ease backwards;
+    transition: background-color 0.15s ease;
+}
+
+.ToneRow:hover {
+    background-color: rgba(103, 80, 164, 0.05);
+    background-color: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+
+/* Строка, которая сейчас звучит */
+.ToneRow .playing,
+.ToneRow .playing:hover {
+    background-color: rgba(103, 80, 164, 0.07);
+    background-color: color-mix(in srgb, var(--primary) 7%, transparent);
+}
+
+.ToneRow .playing div:first-child {
+    box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.ToneRow > * {
+    display: flex;
+
+    padding: 5px 10px;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--outline-variant);
+}
+
+.ToneRow .cell-idx {
+    align-items: center;
+    justify-content: center;
+
+    width: 40px;
+}
+
+.ToneRow .cell-name {
+    width: 172px;
+}
+
+.ToneEditor .cell-path {
+    flex-grow: 1;
+}
+
+.ToneRow .cell-gain {
+    display: flex;
+    width: 180px;
+
+    align-items: center;
+    gap: 10px;    
+}
+
+.ToneRow .col-act {
+    width: 92px;
+}
+
+.ToneRow input[type=range].Slider {
+    background:
+        linear-gradient(var(--outline), var(--outline)) 50% 0 / 2px 100% no-repeat,
+        linear-gradient(90deg,
+            transparent var(--gain-fill, 50%),
+            var(--track-color) var(--gain-fill, 50%)),
+        linear-gradient(90deg,
+            var(--status-ok) 0%, #7cb342 42%, var(--status-warning) 72%, var(--error, #b3261e) 100%);
+}
+
+.ToneRow input[type=text][inputmode=decimal].gain-num--hot {
+    color: var(--error);
+    border-color: var(--error);
+    font-weight: 600;
+}
+
+.ToneRow input[type=text][inputmode=decimal].gain-num--invalid {
+    border-color: var(--error);
+    box-shadow: 0 0 0 1px var(--error);
+}
+
+.ToneRow .drop,
+.ToneRow .drop:hover {
+    background-color: var(--primary-container);
+}
+
+.ToneRow .drop .file-btn {
+    border-color: var(--primary);
+    border-style: dashed;
+}

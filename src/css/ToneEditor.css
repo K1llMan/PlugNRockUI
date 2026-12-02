@@ -1,198 +1,577 @@
-/* Цветовые токены Material Design 3 (Light Scheme) */
+/* ToneEditor — компактная таблица тонов NAM.
+   Цвета — токены Material Design 3. */
+
 .ToneEditor {
     display: flex;
-    flex-flow: column;
+    flex-direction: column;
+
+    min-height: 0;
     background-color: var(--surface-container);
     color: var(--on-surface-container);
+    overflow: hidden;
+}
 
+.ToneEditor *,
+.ToneEditor *::before,
+.ToneEditor *::after {
     box-sizing: border-box;
-    overflow: auto;
 }
 
-/* Шапка */
-.ToneEditor .header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin-bottom: 16px;
+.ToneEditor svg {
+    width: 24px;
+    height: 24px;
 }
 
-.ToneEditor .toolbar {
-    display: flex;
-    gap: 8px;
+.ToneEditor .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 .ToneEditor .hidden-input {
     display: none;
 }
 
-/* Кнопки Material Design 3 */
+/* ---------- Шапка ---------- */
+.ToneEditor>.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.ToneEditor .title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ToneEditor .title-badge {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    color: var(--on-primary);
+    background: linear-gradient(135deg, var(--primary), var(--tertiary));
+    box-shadow: 0 2px 6px rgba(103, 80, 164, 0.35);
+}
+
+.ToneEditor .title-text h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    line-height: 1.2;
+}
+
+.ToneEditor .subtitle {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.4px;
+    color: var(--on-surface-variant);
+}
+
+.ToneEditor .count-chip {
+    flex: none;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background-color: var(--secondary-container);
+    color: var(--on-secondary-container);
+}
+
+.ToneEditor .toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* ---------- Кнопки MD3 ---------- */
 .ToneEditor button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 16px;
+    border: none;
     border-radius: 6px;
-    padding: 10px 18px;
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
+    background: none;
     white-space: nowrap;
-    transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    cursor: pointer;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.ToneEditor button:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+.ToneEditor button:focus-visible {
+    outline: 2px solid var(--primary, #6750a4);
+    outline-offset: 2px;
 }
 
 .ToneEditor .btn--filled {
-    background-color: var(--primary);
-    color: var(--on-primary);
-    border: none;
-    padding: 10px 20px;
+    background-color: var(--primary, #6750a4);
+    color: var(--on-primary, #ffffff);
+    padding: 0 20px;
 }
 
-.ToneEditor .btn--filled:hover {
+.ToneEditor .btn--filled:hover:not(:disabled) {
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-    opacity: 0.92;
+    background-color: color-mix(in srgb, var(--on-primary, #ffffff) 10%, var(--primary, #6750a4));
 }
 
 .ToneEditor .btn--tonal {
-    background-color: var(--secondary-container);
-    color: var(--on-secondary-container);
-    border: none;
+    background-color: var(--secondary-container, #e8def8);
+    color: var(--on-secondary-container, #1d192b);
 }
 
-.ToneEditor .btn--tonal:hover {
-    opacity: 0.88;
+.ToneEditor .btn--tonal:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--on-secondary-container, #1d192b) 8%, var(--secondary-container, #e8def8));
 }
 
 .ToneEditor .btn--outlined {
     background-color: transparent;
-    color: var(--primary);
-    border: 1px solid var(--outline);
+    color: var(--primary, #6750a4);
+    border: 1px solid var(--outline, #79747e);
 }
 
-.ToneEditor .btn--outlined:hover {
+.ToneEditor .btn--outlined:hover:not(:disabled) {
     background-color: rgba(103, 80, 164, 0.08);
+    background-color: color-mix(in srgb, var(--primary, #6750a4) 8%, transparent);
 }
 
 .ToneEditor .btn--delete {
-    background-color: transparent;
-    color: var(--error);
-    border: none;
-    padding: 10px 14px;
-    align-self: flex-end;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--error, #b3261e);
 }
 
 .ToneEditor .btn--delete:hover {
-    background-color: rgba(179, 38, 30, 0.08);
+    background-color: rgba(179, 38, 30, 0.1);
+    background-color: color-mix(in srgb, var(--error, #b3261e) 10%, transparent);
 }
 
-/* Баннер уведомлений */
+/* ---------- Кнопка препрослушивания Play / Stop ---------- */
+.ToneEditor .row-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+}
+
+.ToneEditor .btn--preview {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--primary, #6750a4);
+    background-color: rgba(103, 80, 164, 0.1);
+    background-color: color-mix(in srgb, var(--primary, #6750a4) 10%, transparent);
+}
+
+.ToneEditor .btn--preview svg {
+    display: block;
+}
+
+.ToneEditor .btn--preview:hover:not(:disabled) {
+    background-color: rgba(103, 80, 164, 0.18);
+    background-color: color-mix(in srgb, var(--primary, #6750a4) 18%, transparent);
+}
+
+.ToneEditor .btn--preview.is-playing {
+    background-color: var(--primary, #6750a4);
+    color: var(--on-primary, #ffffff);
+    animation: te-pulse 1.5s ease-out infinite;
+}
+
+.ToneEditor .btn--preview.is-playing:hover {
+    background-color: color-mix(in srgb, var(--on-primary, #ffffff) 10%, var(--primary, #6750a4));
+}
+
+/* ---------- Баннер уведомлений ---------- */
 .ToneEditor .banner {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 12px 16px;
+    gap: 12px;
+    padding: 10px 14px;
     border-radius: 12px;
-    font-size: 14px;
-    margin-bottom: 16px;
-    background-color: var(--secondary-container);
-    color: var(--on-secondary-container);
+    font-size: 13.5px;
+    margin-bottom: 12px;
+    background-color: var(--secondary-container, #e8def8);
+    color: var(--on-secondary-container, #1d192b);
+    animation: te-banner-in 0.25s ease;
 }
 
 .ToneEditor .banner--error {
-    background-color: var(--error-container);
-    color: var(--on-error-container);
+    background-color: var(--error-container, #f9dedc);
+    color: var(--on-error-container, #410e0b);
+}
+
+.ToneEditor .banner-text {
+    min-width: 0;
+}
+
+.ToneEditor .banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: none;
+}
+
+.ToneEditor .banner-action {
+    height: 28px;
+    padding: 0 10px;
+    font-weight: 600;
+    text-decoration: underline;
+    color: inherit;
+}
+
+.ToneEditor .banner-action:hover {
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 .ToneEditor .banner-close {
-    background: none;
-    border: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    font-size: 14px;
     color: inherit;
-    cursor: pointer;
-    font-size: 16px;
-    padding: 0 4px;
 }
 
-/* Список карточек */
-.ToneEditor .list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-bottom: 20px;
+.ToneEditor .banner-close:hover {
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-.ToneEditor .container {
-    display: flex;
-    flex-flow: column;
-
+/* ---------- Таблица ---------- */
+.ToneEditor .table-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: auto;
-}
-
-.ToneEditor .card {
-    display: flex;
-    flex-flow: column;
-    gap: 12px;
-    align-items: center;
-    background-color: var(--surface-container-low);
-    padding: 8px;
-    border-radius: 8px;
     border: 1px solid var(--outline-variant);
+    border-radius: 6px;
+    background-color: var(--surface-container-low);
 }
 
-.ToneEditor .field {
+.ToneEditor .tones-table {
     display: flex;
     flex-flow: column;
     width: 100%;
-    gap: 4px;
+    min-width: 700px;
+    border-collapse: separate;
+    border-spacing: 0;
 }
 
-.ToneEditor label {
+.ToneEditor .tones-table .head {
+    display: flex;
+}
+
+.ToneEditor .tones-table .head > * {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    text-align: left;
+    padding: 8px 10px;
     font-size: 11px;
-    font-weight: 500;
-    letter-spacing: 0.5px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
     color: var(--on-surface-variant);
+    background-color: var(--surface-container-high);
+    border-bottom: 1px solid var(--outline-variant);
 }
 
-.ToneEditor input {
+.ToneEditor .tones-table .body {
+    display: flex;
+    flex-flow: column;
+}
+
+.ToneEditor .tones-table .body > * {
+    border-bottom: 1px solid var(--outline-variant);
+}
+
+.ToneEditor .tones-table .body > *:last-child {
+    border-bottom: none;
+}
+
+.ToneEditor .col-idx {
+    width: 40px;
+}
+
+.ToneEditor .col-name {
+    width: 172px;
+}
+
+.ToneEditor .col-path {
+    flex-grow: 1;
+}
+
+.ToneEditor .col-gain {
+    width: 180px;
+}
+
+.ToneEditor .col-act {
+    width: 92px;
+}
+
+.ToneEditor .cell-idx {
+    display: flex;
+
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+}
+
+.ToneEditor .cell-act {
+    display: flex;
+
+    text-align: right;
+}
+
+/* Мини-эквалайзер вместо номера строки, пока тон звучит */
+.ToneEditor .eq {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 14px;
+}
+
+.ToneEditor .eq i {
+    width: 3px;
+    height: 6px;
+    border-radius: 1px;
+    background-color: var(--primary);
+    animation: te-eq 0.9s ease-in-out infinite;
+}
+
+.ToneEditor .eq i:nth-child(1) {
+    animation-duration: 0.8s;
+}
+
+.ToneEditor .eq i:nth-child(2) {
+    animation-duration: 1.1s;
+    animation-delay: 0.15s;
+}
+
+.ToneEditor .eq i:nth-child(3) {
+    animation-duration: 0.95s;
+    animation-delay: 0.35s;
+}
+
+/* ---------- Ячейка файла ---------- */
+.ToneEditor .file-btn {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    justify-content: flex-start;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--outline);
     background-color: var(--surface);
     color: var(--on-surface);
-    border: 1px solid var(--outline);
-    border-radius: 8px;
-    padding: 10px 12px;
-    font-size: 14px;
-    outline: none;
-    width: 100%;
-    box-sizing: border-box;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    text-align: left;
+    font-weight: 400;
 }
 
-.ToneEditor input:hover {
-    border-color: var(--on-surface);
-}
-
-.ToneEditor input:focus {
+.ToneEditor .file-btn:hover {
     border-color: var(--primary);
-    box-shadow: 0 0 0 1px var(--primary);
+    background-color: color-mix(in srgb, var(--primary) 6%, var(--surface));
 }
 
-.ToneEditor .input--bold {
-    font-weight: 600;
+.ToneEditor .file-btn svg {
+    flex: none;
+    color: var(--primary);
 }
 
-/* Форма добавления нового тона */
-.ToneEditor .add-card {
-    background-color: var(--surface-container-high);
-    padding: 16px;
-    border-radius: 16px;
+.ToneEditor .file-btn--empty {
+    border-style: dashed;
+    border-color: var(--status-warning);
 }
 
-.ToneEditor .add-header {
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--on-surface-variant);
-    margin-bottom: 12px;
+.ToneEditor .file-btn--empty svg {
+    color: var(--status-warning);
 }
 
-.ToneEditor .add-grid {
+.ToneEditor .file-text {
     display: flex;
-    flex-flow: column;
-    gap: 12px;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.ToneEditor .file-name {
+    flex: 0 1 auto;
+    min-width: 40px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ToneEditor .file-dir {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11px;
+    color: var(--on-surface-variant);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ToneEditor .file-placeholder {
+    font-size: 12.5px;
+    color: var(--on-surface-variant);
+}
+
+/* ---------- Пустое состояние ---------- */
+.ToneEditor .empty {
+    display: flex;
+    flex-direction: column;
     align-items: center;
+    gap: 6px;
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--on-surface-variant);
+}
+
+.ToneEditor .empty svg {
+    color: var(--primary);
+    opacity: 0.8;
+}
+
+.ToneEditor .empty-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--on-surface);
+}
+
+.ToneEditor .empty-hint {
+    font-size: 12px;
+}
+
+/* ---------- Подвал: добавление + метаданные ---------- */
+.ToneEditor .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.ToneEditor .add-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 300px;
+    min-width: 0;
+}
+
+.ToneEditor .add-controls .select-wrap {
+    width: 160px;
+}
+
+.ToneEditor .footer-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12px;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+}
+
+.ToneEditor .meta-warn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    color: #9a6700;
+    color: color-mix(in srgb, var(--status-warning) 65%, var(--on-surface));
+}
+
+.ToneEditor .meta-warn::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--status-warning);
+}
+
+/* ---------- Анимации ---------- */
+@keyframes te-row-in {
+    from {
+        opacity: 0;
+        background-color: var(--primary-container);
+    }
+
+    to {
+        opacity: 1;
+        background-color: transparent;
+    }
+}
+
+@keyframes te-banner-in {
+    from {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes te-eq {
+
+    0%,
+    100% {
+        height: 4px;
+    }
+
+    50% {
+        height: 14px;
+    }
+}
+
+@keyframes te-pulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(103, 80, 164, 0.4);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 40%, transparent);
+    }
+
+    100% {
+        box-shadow: 0 0 0 10px transparent;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .ToneEditor *,
+    .ToneEditor *::before,
+    .ToneEditor *::after {
+        animation: none !important;
+        transition: none !important;
+    }
 }

@@ -21,11 +21,11 @@ input[type=range].Slider {
 
 input[type=range].Slider::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 13px;
-    height: 13px;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
+    border: 2px solid var(--surface-container);
     background-color: var(--secondary-container);
-    border: 0;
     cursor: pointer
 }
 
@@ -38,7 +38,6 @@ input[type=range].Slider::-moz-range-thumb {
     height: 13px;
     border-radius: 50%;
     background-color: var(--secondary-container);
-    border: 0;
     cursor: pointer
 }
 

@@ -21,6 +21,7 @@ import { changeStem } from '../core/session';
 import { pickFiles } from '../core/files';
 import { inputLocked } from '../core/store';
 import { LANE } from '../core/const';
+import { GuitarTuning } from '../core/tuningUtils';
 
 function SeekBar() {
   const { noSection } = useIntlayer("bar");
@@ -146,7 +147,7 @@ function StemSelect({ stems, selected }: { stems: { id: string }[], selected: st
   </div>
 }
 
-interface IconButtonInfo { 
+interface IconButtonInfo {
   id?: string, cmdId: string, on?: boolean, icon: ReactNode
 };
 
@@ -164,7 +165,7 @@ function PlayControls() {
   ];
 
   return <div className='playControls'>
-    { buttonInfo.map((info, i) => 
+    {buttonInfo.map((info, i) =>
       <IconButton key={i} id={info.id} on={info.on} title={shortcuts.tooltip(info.cmdId)} onClick={shortcuts.action(info.cmdId)}>
         {info.icon}
       </IconButton>
@@ -187,7 +188,11 @@ export default function Bar() {
         <div id="meta">
           <div id="title">{s.title}</div>
           <div id="sub"><span id="artist">{s.artist}</span><span id="album">{s.album}</span></div>
-          <Tuning tuning={arrangement?.tuning.slice(0, STATE.nStr)} capo={arrangement?.capo} colors={LANE} />
+          <Tuning
+            tuning={new GuitarTuning(arrangement?.tuning.slice(0, STATE.nStr))}
+            capo={arrangement?.capo}
+            colors={LANE}
+          />
         </div>
       </div>
       <div id="btns">
