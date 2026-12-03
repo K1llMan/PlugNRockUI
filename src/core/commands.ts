@@ -1,4 +1,4 @@
-import { getIntlayer } from "intlayer";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import type { CommandItem } from "./shortcutsUtils";
 import { KeyboardKey } from "./keyboardKeys";
@@ -11,6 +11,18 @@ import { toggleSectionLoop } from "./loop";
 
 export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
     const commands: CommandItem[] = [
+        {
+            id: 'fullScreen',
+            category: '',
+            title: commandTitles.fullScreen,
+            defaultKey: KeyboardKey.F11,
+            when: undefined,
+            action: async () => { 
+                const appWindow = getCurrentWindow();
+                const isFull = await appWindow.isFullscreen();
+                await appWindow.setFullscreen(!isFull);
+            }
+        },        
         {
             id: 'options',
             category: '',

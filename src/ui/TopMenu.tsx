@@ -1,19 +1,22 @@
-import React from 'react';
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import React, { useEffect, useState } from 'react';
 import { getLocaleName } from 'intlayer';
-import { useLocale } from 'react-intlayer';
+import { useIntlayer, useLocale } from 'react-intlayer';
+
+import Options from './Options';
+import GuitarOptions from './GuitarOptions';
+import { IconClose, IconMaximize, IconMinimize, IconRestore } from "./Icons";
 
 import { setPref } from '../core/prefs';
 import { useUi } from '../core/store';
 import { Select } from '../components/Select';
 
-
 import '@/css/TopMenu.css';
-import Options from './Options';
-import GuitarOptions from './GuitarOptions';
+
+const appWindow = getCurrentWindow();
 
 export interface TopMenuProps extends React.HTMLAttributes<HTMLDivElement> {
 }
-
 
 function LocaleSelector({ locale }: { locale: string }) {
   const { availableLocales, setLocale } = useLocale();
@@ -35,10 +38,28 @@ function LocaleSelector({ locale }: { locale: string }) {
 }
 
 export const TopMenu: React.FC<TopMenuProps> = (props) => {
+  const { minimize, maximize, close, restore } = useIntlayer("common");
+
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  useEffect(() => {
+    // Проверяем начальное состояние и следим за ресайзом окна
+    const updateMaximized = async () => {
+      setIsMaximized(await appWindow.isMaximized());
+    };
+
+    updateMaximized();
+    const unlisten = appWindow.onResized(updateMaximized);
+
+    return () => {
+      unlisten.then((fn) => fn());
+    };
+  }, []);
+
   const s = useUi((x) => x);
 
   return (
-    <div className="TopMenu">
+    <div className="TopMenu" data-tauri-drag-region>
       <GuitarOptions />
 
       <div className='rightControls'>
@@ -46,6 +67,34 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
           <LocaleSelector locale={s.locale} />
         </div>
         <Options />
+        <div className="titlebar-controls">
+          <button
+            type="button"
+            className="titlebar-button"
+            onClick={() => appWindow.minimize()}
+            title={minimize}
+          >
+            <IconMinimize />
+          </button>
+
+          <button
+            type="button"
+            className="titlebar-button"
+            onClick={() => appWindow.toggleMaximize()}
+            title={isMaximized ? restore : maximize}
+          >
+            {isMaximized ? <IconRestore /> : <IconMaximize />}
+          </button>
+
+          <button
+            type="button"
+            className="titlebar-button close"
+            onClick={() => appWindow.close()}
+            title={close}
+          >
+            <IconClose />
+          </button>
+        </div>
       </div>
     </div>
   )

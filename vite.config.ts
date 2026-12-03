@@ -37,6 +37,7 @@ export default defineConfig({
   base: './',
   server: { 
     port: 5173, 
+    strictPort: true,
     proxy: { 
       // Подключение к тестовому гитарному хосту
       '/ws': { target: "ws://localhost:5000", ws: true, rewriteWsOrigin: true }, 

@@ -26,6 +26,10 @@ import IconDownload from '@/assets/download.svg?react';
 import IconWave from '@/assets/wave.svg?react';
 import IconPick from '@/assets/pick.svg?react';
 import IconPlus from '@/assets/plus.svg?react';
+import IconMinimize from '@/assets/minimize.svg?react';
+import IconMaximize from '@/assets/maximize.svg?react';
+import IconRestore from '@/assets/restore.svg?react';
+import IconClose from '@/assets/close.svg?react';
 
 export const IconMute = ({ on }: { on: boolean }) => on ? <IconVolumeOff /> : <IconVolumeOn />;
 
@@ -33,5 +37,6 @@ export {
     IconCheckmark, IconChevronDown,
     IconPlay, IconPause, IconStop, IconRestart, IconPrev, IconNext, IconSpeed, IconLoop,
     IconClick, IconSynth, IconTab, IconOpen, IconGear, IconGuitar, IconHeadstock, IconStem, IconDrop,
-    IconFolder, IconTrash, IconUpload, IconDownload, IconWave, IconPick, IconPlus
+    IconFolder, IconTrash, IconUpload, IconDownload, IconWave, IconPick, IconPlus,
+    IconMinimize, IconMaximize, IconRestore, IconClose
 }

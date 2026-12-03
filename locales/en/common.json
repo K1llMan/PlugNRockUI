@@ -3,4 +3,8 @@
     "dropSong": "Drop to play this song",
     "dropMessage": ".feedpak, .sloppak, an unpacked pack folder, or arrangement .xml / .json with its audio - only songs you have obtained legally",
     "tuningHint": "Tuning, lowest string first",
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "close": "Close"    
 }

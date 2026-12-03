@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+
 import { STATE } from '../core/state';
 import { ui, inputLocked } from '../core/store';
 import { unlockAudio } from '../core/audio';
@@ -14,15 +16,15 @@ export function useGlobalInput() {
       const el = e.target as HTMLElement;
       if (el.tagName === 'SELECT' || (el.tagName === 'INPUT' && (el as HTMLInputElement).type !== 'range')) return;
       const k = e.key;
-      if (el.tagName === 'INPUT' && k.startsWith('Arrow')) 
+      if (el.tagName === 'INPUT' && k.startsWith('Arrow'))
         return;
-      if (unlockAudio()) 
+      if (unlockAudio())
         return;
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  
+
   useEffect(() => {
     const onWheel = (e: WheelEvent) => {
       if (inputLocked()) { e.preventDefault(); return; }
@@ -41,7 +43,15 @@ export function useGlobalInput() {
   useEffect(() => {
     let depth = 0;
     const has = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
-    const enter = (e: DragEvent) => { if (!has(e)) return; e.preventDefault(); if (inputLocked()) return; depth++; ui.set({ dropActive: true }); };
+    const enter = (e: DragEvent) => {
+      if (!has(e)) 
+        return; 
+      e.preventDefault(); 
+      if (inputLocked()) 
+        return; 
+      depth++; 
+      ui.set({ dropActive: true }); 
+    };
     const over = (e: DragEvent) => { if (!has(e)) return; e.preventDefault(); e.dataTransfer!.dropEffect = inputLocked() ? 'none' : 'copy'; };
     const leave = (e: DragEvent) => { if (!has(e)) return; if (--depth <= 0) { depth = 0; ui.set({ dropActive: false }); } };
     const drop = (e: DragEvent) => {
@@ -51,11 +61,15 @@ export function useGlobalInput() {
       const ents = [...(e.dataTransfer!.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean) as FileSystemEntry[];
       if (ents.some((x) => x.isDirectory)) { readTree(ents).then((l) => { if (l.length) void openDropped(l); }); return; }
       const files = [...(e.dataTransfer!.files || [])] as DroppedFile[];
-      if (files.length) 
+      if (files.length)
         void openDropped(files);
     };
-    window.addEventListener('dragenter', enter); window.addEventListener('dragover', over);
-    window.addEventListener('dragleave', leave); window.addEventListener('drop', drop);
+
+    window.addEventListener('dragenter', enter); 
+    window.addEventListener('dragover', over);
+    window.addEventListener('dragleave', leave); 
+    window.addEventListener('drop', drop);
+
     return () => {
       window.removeEventListener('dragenter', enter); window.removeEventListener('dragover', over);
       window.removeEventListener('dragleave', leave); window.removeEventListener('drop', drop);

@@ -10,6 +10,7 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Note detection and highlightning.
 * Automatic pitch shifting from selected tuning.
 * Guitar tuner.
+* Tauri as desktop app.
 * More to go...
 
 ## Ideas
@@ -18,7 +19,6 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals)
 * Song caching and searching.
 * Guitars presets for automatic tuning select.
-* Tauri as desktop app.
 
 ## Third-party code
 * ww2ogg-ts, a TypeScript port of ww2ogg by Adam Gashlin, under the BSD-3-Clause licence.

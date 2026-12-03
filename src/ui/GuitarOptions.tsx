@@ -137,13 +137,13 @@ function GuitarControlsFlyout() {
       id: 'main',
       label: guitarMainHeader,
       content: <MainGuitarControls />,
-      disabledContent: !connected
+      //disabledContent: !connected
     },
     {
       id: 'tones',
       label: tonesHeader,
       content: <TonesContent />,
-      disabledContent: !connected
+      //disabledContent: !connected
     },
   ];
 

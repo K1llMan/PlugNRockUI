@@ -1,3 +1,6 @@
+import { save } from '@tauri-apps/plugin-dialog';
+import { writeTextFile } from '@tauri-apps/plugin-fs';
+
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
@@ -150,17 +153,17 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   };
 
   /* --- Экспорт / импорт JSON --- */
-  const handleExport = () => {
-    const blob = new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'nam-tones.json';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showStatus({ text: statusExportSuccess.value, kind: 'success' });
+  const handleExport = async () => {
+    const filePath = await save({
+      filters: [{ name: 'NAM Tones', extensions: ['json'] }],
+      defaultPath: 'nam-tones.json'
+    });
+
+    if (filePath) {
+      const content = JSON.stringify(value, null, 2);
+      await writeTextFile(filePath, content);
+      showStatus({ text: statusExportSuccess.value, kind: 'success' });
+    }
   };
 
   const handleImportChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -293,7 +296,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
           />
           <button type="button" onClick={() => onApplyConfig?.(value)} className="btn--outlined">
             <IconCheckmark />{applyTonesBtn}
-          </button>          
+          </button>
           <button type="button" onClick={() => importRef.current?.click()} className="btn--tonal">
             <IconUpload />{importJsonBtn}
           </button>
