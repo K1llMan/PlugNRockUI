@@ -152,13 +152,6 @@ function initGuitarHostHandlers() {
       GUITAR_HOST.setVolumeBalance(s.guitarVolumeBalance);
       GUITAR_HOST.enableTuner(s.enableTuner);
       GUITAR_HOST.onMessage('tuner', (f) => ui.set({ tuner: f }));
-
-      GUITAR_HOST.initNAM({
-        "Dist": { "ModelPath": "c:/2/nam/BOG UU II Gain BAL CAB.nam" },
-        "Clean": { "ModelPath": "c:/2/nam/TL LUSH CLEAN.nam", "OutputGain": 1.5 },
-      })
-
-      GUITAR_HOST.setNAMEffect('Dist');
     }
   });
 

@@ -269,7 +269,9 @@ export function updateHud(time: number, tc: number) {
   if (key !== lastTone) {
     const first = lastTone === undefined; lastTone = key;
     if (key) {
+      // Смена тона
       const nm = STATE.tones.names[key] || { raw: key, real: '' };
+      GUITAR_HOST.setNAMEffect(nm.real.split(' ').at(-1) || '');
       ui.set({ tone: { label: nm.real || nm.raw, raw: nm.raw, flash: true, first } });
       clearTimeout(flashTimer);
       flashTimer = window.setTimeout(() => { const t = ui.get().tone; if (t) ui.set({ tone: { ...t, flash: false } }); }, 3500);

@@ -19,8 +19,8 @@ import { GUITAR_HOST } from "../core/session";
 import { setPref, type PrefKey } from "../core/prefs";
 import { TuningUtils } from "../core/tuningUtils";
 import { modifyPitch } from "../core/chart";
-import type { NamConfig } from "../core/websocket/transport";
-import { GuitarTuner, type CurrentNote } from "../components/GuitarTuner";
+import type { NamConfig, NamModel } from "../core/websocket/transport";
+import { GuitarTuner } from "../components/GuitarTuner";
 
 function Toggle({ label, k, onChange }: { label: string; k: PrefKey, onChange?: (value: boolean) => void }) {
   const v = useUi((s) => (s as unknown as Record<string, boolean>)[k]);
@@ -124,7 +124,19 @@ function TonesContent() {
   const [tones, setTones] = React.useState<NamConfig>({});
 
   return <div className="toneEditorContainer">
-    <ToneEditor value={tones} onChange={(c) => setTones(c)} />
+    <ToneEditor
+      value={tones}
+      onChange={(c) => setTones(c)}
+      onApplyConfig={(c) => GUITAR_HOST.initNAM(c)}
+      onPreview={(name: string, model: NamModel) => {
+        GUITAR_HOST.initNAM({ [name]: model });
+        GUITAR_HOST.setNAMEffect(name);
+      }}
+      onPreviewStop={() => {
+        GUITAR_HOST.initNAM(tones);
+        GUITAR_HOST.setNAMEffect(Object.keys(tones)?.[0] || '');
+      }}
+    />
   </div>;
 }
 

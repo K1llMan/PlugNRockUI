@@ -14,7 +14,9 @@ import '@/css/ToneEditor.css';
 
 /** Заранее сформированный список имён тонов. Переопределяется через prop `toneNames`. */
 export const DEFAULT_TONE_NAMES: readonly string[] = [
-  'Clean', 'Crunch', 'Distortion', 'Heavy', 'Lead', 'Acoustic', 'Bass'
+  'Acoustic', 'Bass', 'Chorus', 'Clean', 'Crunch', 'Delay', 'Direct', 'Distortion', 'Echo', 
+  'Effect', 'Emulated', 'Filter', 'Flanger', 'Fuzz', 'High Gain', 'Jazz', 'Lead', 'Low Output', 'Multi-Effect', 
+  'Octave', 'Overdrive', 'Phaser', 'Processed', 'Reverb', 'Rotary', 'Special Effect', 'Tremolo', 'Vibrato', 
 ];
 
 type StatusKind = 'success' | 'error' | 'info';

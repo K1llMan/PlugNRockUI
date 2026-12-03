@@ -1,3 +1,5 @@
+import { open } from '@tauri-apps/plugin-dialog';
+
 import { useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
@@ -50,7 +52,6 @@ export const ToneRow: React.FC<ToneRowProps> = ({
     filePlaceholder, gainInputTitle, deleteToneTitle,
   } = useIntlayer('toneEditor');
 
-  const fileRef = useRef<HTMLInputElement | null>(null);
   const dragDepth = useRef(0);
   const [drag, setDrag] = useState(false);
 
@@ -62,10 +63,25 @@ export const ToneRow: React.FC<ToneRowProps> = ({
   const { file, dir } = splitPath(model.ModelPath);
 
   /** В Electron File.path содержит абсолютный путь; в браузере доступен только имя файла. */
-  const applyFile = (f?: File | null) => {
-    if (!f) return;
-    if (!/\.nam$/i.test(f.name)) { onInvalidFile(f.name); return; }
-    onPathChange((f as File & { path?: string }).path || f.name);
+  const openFile = async () => {
+    const path = await open({
+      multiple: false,
+      directory: false,
+      filters: [
+        {
+          name: 'NAM Model',
+          extensions: ['nam']
+        }
+      ]
+    });
+
+    applyFile(path!);
+  }
+
+  const applyFile = (path: string) => {
+    if (!path) return;
+    if (!/\.nam$/i.test(path)) { onInvalidFile(path); return; }
+    onPathChange(path);
   };
 
   const handleNumChange = (raw: string) => {
@@ -103,7 +119,7 @@ export const ToneRow: React.FC<ToneRowProps> = ({
         e.preventDefault();
         dragDepth.current = 0;
         setDrag(false);
-        applyFile(e.dataTransfer.files?.[0]);
+        applyFile(e.dataTransfer.files?.[0].path);
       }}
     >
       <div className="cell-idx">
@@ -123,17 +139,10 @@ export const ToneRow: React.FC<ToneRowProps> = ({
       </div>
 
       <div className="cell-path">
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".nam"
-          className="hidden-input"
-          onChange={(e) => { applyFile(e.target.files?.[0]); e.target.value = ''; }}
-        />
         <button
           type="button"
           className={`file-btn ${model.ModelPath ? '' : 'file-btn--empty'}`}
-          onClick={() => fileRef.current?.click()}
+          onClick={openFile}
           title={model.ModelPath || selectFileDialogTitle.value}
         >
           <IconFolder />
