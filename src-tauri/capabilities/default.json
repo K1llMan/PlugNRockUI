@@ -45,6 +45,14 @@
         }
       ]
     },
+    {
+      "identifier": "fs:allow-read-text-file",
+      "allow": [
+        {
+          "path": "**"
+        }
+      ]
+    },    
     "dialog:default",
     "shell:default",
     {

@@ -1,4 +1,6 @@
+import { open } from '@tauri-apps/plugin-dialog';
 import { getCurrentWindow } from "@tauri-apps/api/window";
+
 import React, { useEffect, useState } from 'react';
 import { getLocaleName } from 'intlayer';
 import { useIntlayer, useLocale } from 'react-intlayer';
@@ -12,6 +14,10 @@ import { useUi } from '../core/store';
 import { Select } from '../components/Select';
 
 import '@/css/TopMenu.css';
+
+import { FileAdapters } from '../core/files/adapters';
+import { LOCAL, showSong } from '../core/session';
+import { CDLCProcessor } from '../core/files/CDLCProcessor';
 
 const appWindow = getCurrentWindow();
 
@@ -58,6 +64,30 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
 
   const s = useUi((x) => x);
 
+  const openFile = async () => {
+    const path = await open({
+      multiple: false,
+      directory: true,
+      filters: [
+        {
+          name: 'Arrangements',
+          extensions: ['xml', 'feedpak', 'sloppak', 'json']
+        }
+      ]
+    });
+
+    
+    const file = await FileAdapters.fromTauriPath(path!)
+
+    const song = await CDLCProcessor.process(file);
+
+    LOCAL.payload = song.payload; 
+    LOCAL.cover = song.cover; 
+    LOCAL.audio = song.audio; 
+    LOCAL.stems = song.stems;
+    await showSong();
+  }
+
   return (
     <div className="TopMenu" data-tauri-drag-region>
       <GuitarOptions />
@@ -66,6 +96,7 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
         <div className='lang'>
           <LocaleSelector locale={s.locale} />
         </div>
+        <button onClick={openFile}>test</button>
         <Options />
         <div className="titlebar-controls">
           <button
