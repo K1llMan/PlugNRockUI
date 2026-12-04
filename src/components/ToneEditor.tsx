@@ -1,4 +1,4 @@
-import { save } from '@tauri-apps/plugin-dialog';
+import { open, save } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -9,14 +9,15 @@ import { Select } from './Select';
 import { IconCheckmark, IconDownload, IconPick, IconPlus, IconUpload, IconWave } from '../ui/Icons';
 
 import type { NamConfig, NamModel } from '../core/websocket/transport';
+import { FileAdapters } from '../core/files/adapters';
 
 import '@/css/ToneEditor.css';
 
 /** Заранее сформированный список имён тонов. Переопределяется через prop `toneNames`. */
 export const DEFAULT_TONE_NAMES: readonly string[] = [
-  'Acoustic', 'Bass', 'Chorus', 'Clean', 'Crunch', 'Delay', 'Direct', 'Distortion', 'Echo', 
-  'Effect', 'Emulated', 'Filter', 'Flanger', 'Fuzz', 'High Gain', 'Jazz', 'Lead', 'Low Output', 'Multi-Effect', 
-  'Octave', 'Overdrive', 'Phaser', 'Processed', 'Reverb', 'Rotary', 'Special Effect', 'Tremolo', 'Vibrato', 
+  'Default', 'Acoustic', 'Bass', 'Chorus', 'Clean', 'Crunch', 'Delay', 'Direct', 'Distortion', 'Echo',
+  'Effect', 'Emulated', 'Filter', 'Flanger', 'Fuzz', 'High Gain', 'Jazz', 'Lead', 'Low Output', 'Multi-Effect',
+  'Octave', 'Overdrive', 'Phaser', 'Processed', 'Reverb', 'Rotary', 'Special Effect', 'Tremolo', 'Vibrato',
 ];
 
 type StatusKind = 'success' | 'error' | 'info';
@@ -59,7 +60,6 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   const [status, setStatus] = useState<Status | null>(null);
   const [previewName, setPreviewName] = useState<string | null>(null);
 
-  const importRef = useRef<HTMLInputElement | null>(null);
   const statusTimer = useRef<number | null>(null);
   const valueRef = useRef(value);
   const previewRef = useRef<{ name: string; model: NamModel } | null>(null);
@@ -77,7 +77,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     [names, usedNames],
   );
   const addName = availableNames.includes(pendingName) ? pendingName : '';
-  const missingCount = entries.filter(([, m]) => !m.ModelPath).length;
+  const missingCount = entries.filter(([, m]) => !m.Model).length;
 
   const showStatus = (s: Status) => {
     if (statusTimer.current !== null) window.clearTimeout(statusTimer.current);
@@ -109,7 +109,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
 
   const startPreview = (name: string) => {
     const model = value[name];
-    if (!model || !model.ModelPath) return;
+    if (!model || !model.Model) return;
     stopPreview();
     previewRef.current = { name, model };
     setPreviewName(name);
@@ -168,55 +168,64 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     }
   };
 
-  const handleImportChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      try {
-        const parsed = JSON.parse(String(event.target?.result ?? ''));
-        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-          throw new Error(errorInvalidJsonFormat.value);
+  const handleImportChange = async () => {
+    const path = await open({
+      multiple: false,
+      directory: false,
+      filters: [
+        {
+          name: 'NAM Tones',
+          extensions: ['json'],
         }
-        const validated: NamConfig = {};
-        for (const [key, val] of Object.entries(parsed)) {
-          if (val === null || typeof val !== 'object' || Array.isArray(val)) {
-            throw new Error(key + errorPresetNotObject.value);
+      ]
+    });
+
+    if (!path) return;
+    await FileAdapters.fromTauriPath(path!)
+      .then(f => f.readText())
+      .then(t => {
+        try {
+          const parsed = JSON.parse(t ?? '');
+          if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+            throw new Error(errorInvalidJsonFormat.value);
           }
-          const item = val as Record<string, unknown>;
-          if (typeof item.ModelPath !== 'string') {
-            throw new Error(key + errorPresetMissingPath.value);
+          const validated: NamConfig = {};
+          for (const [key, val] of Object.entries(parsed)) {
+            if (val === null || typeof val !== 'object' || Array.isArray(val)) {
+              throw new Error(key + errorPresetNotObject.value);
+            }
+            const item = val as Record<string, unknown>;
+            if (typeof item.ModelPath !== 'string') {
+              throw new Error(key + errorPresetMissingPath.value);
+            }
+            const model: NamModel = { Model: item.ModelPath };
+            if (typeof item.OutputGain === 'number' && Number.isFinite(item.OutputGain)) {
+              model.OutputGain = clampGain(item.OutputGain);
+            }
+            validated[key] = model;
           }
-          const model: NamModel = { ModelPath: item.ModelPath };
-          if (typeof item.OutputGain === 'number' && Number.isFinite(item.OutputGain)) {
-            model.OutputGain = clampGain(item.OutputGain);
-          }
-          validated[key] = model;
+          stopPreview();
+          onChange(validated);
+          setGainDrafts({});
+          setPendingName('');
+          showStatus({
+            text: statusImportSuccess.value + Object.keys(validated).length,
+            kind: 'success',
+          });
+        } catch (err) {
+          showStatus({
+            text: err instanceof Error ? err.message : errorJsonRead.value,
+            kind: 'error',
+          });
         }
-        stopPreview();
-        onChange(validated);
-        setGainDrafts({});
-        setPendingName('');
-        showStatus({
-          text: statusImportSuccess.value + Object.keys(validated).length,
-          kind: 'success',
-        });
-      } catch (err) {
-        showStatus({
-          text: err instanceof Error ? err.message : errorJsonRead.value,
-          kind: 'error',
-        });
-      }
-    };
-    reader.onerror = () => showStatus({ text: errorFileRead.value, kind: 'error' });
-    reader.readAsText(file);
+      })
+      .catch(() => showStatus({ text: errorFileRead.value, kind: 'error' }));
   };
 
   /* --- Мутации таблицы --- */
   const handleAdd = () => {
     if (!addName) return;
-    onChange({ ...value, [addName]: { ModelPath: '' } });
+    onChange({ ...value, [addName]: { Model: '' } });
     setPendingName('');
   };
 
@@ -239,7 +248,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
 
   const handlePathChange = (name: string, path: string) => {
     if (!value[name]) return;
-    onChange({ ...value, [name]: { ...value[name], ModelPath: path } });
+    onChange({ ...value, [name]: { ...value[name], Model: path } });
   };
 
   const handleGainCommit = (name: string, raw: number) => {
@@ -289,17 +298,10 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
           <span className="count-chip">{entries.length}</span>
         </div>
         <div className="toolbar">
-          <input
-            ref={importRef}
-            type="file"
-            accept=".json,application/json"
-            onChange={handleImportChange}
-            className="hidden-input"
-          />
           <button type="button" onClick={() => onApplyConfig?.(value)} className="btn--outlined">
             <IconCheckmark />{applyTonesBtn}
           </button>
-          <button type="button" onClick={() => importRef.current?.click()} className="btn--tonal">
+          <button type="button" onClick={handleImportChange} className="btn--tonal">
             <IconUpload />{importJsonBtn}
           </button>
           <button type="button" onClick={handleExport} className="btn--outlined">

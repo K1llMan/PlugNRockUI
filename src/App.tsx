@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
 import Stage from './ui/Stage';
@@ -10,11 +10,11 @@ import { boot } from './core/session';
 import { openDropped, registerFileInput } from './core/files';
 import { inputLocked } from './core/store';
 import type { DroppedFile } from './types';
-import { initTauriDragBridge } from './ui/tauriDragBridge';
+import { initTauriDragBridge } from './core/tauri/tauriDragBridge';
 
-let booted = false;
 export default function App() {
   const { appName, dropSong, dropMessage } = useIntlayer("common");
+  const [ booted, setBooted ] = useState<boolean>(false);
 
   const locked = useUi((s) => s.locked);
   const title = useUi((s) => s.title);
@@ -32,24 +32,27 @@ export default function App() {
   useEffect(() => {
     if (booted)
       return;
-    booted = true;
-    void boot();
+    void boot()
+      .then(() => setBooted(true));
   }, []);
 
-  return <>
-    <Stage />
-    <Bar />
-    <div id="drop" className={drop ? 'show' : ''}>
-      <div>{dropSong}
-        <small>{dropMessage}</small>
+  if (booted)
+    return <>
+      <Stage />
+      <Bar />
+      <div id="drop" className={drop ? 'show' : ''}>
+        <div>{dropSong}
+          <small>{dropMessage}</small>
+        </div>
       </div>
-    </div>
-    <input id="filePick" ref={pick} type="file" multiple hidden
-      onChange={(e) => {
-        const f = [...(e.currentTarget.files || [])] as DroppedFile[];
-        if (f.length && !inputLocked())
-          void openDropped(f);
-      }
-      } />
-  </>;
+      <input id="filePick" ref={pick} type="file" multiple hidden
+        onChange={(e) => {
+          const f = [...(e.currentTarget.files || [])] as DroppedFile[];
+          if (f.length && !inputLocked())
+            void openDropped(f);
+        }
+        } />
+    </>;
+
+  return <></>
 }

@@ -3,10 +3,11 @@ import type { LoadedSong, SongMeta } from "../../../types";
 import { DdsDecoder } from "../formats/dds";
 import type { IFileProcessor, IFileSource } from "../interfaces";
 
-const AUDIO_RX = /\.(ogg|mp3|wav|flac|m4a|aac|opus|webm|wem)$/i;
-const IMAGE_RX = /\.(jpe?g|png|webp|gif|bmp|dds)$/i;
+const AUDIO_RX = /(ogg|mp3|wav|flac|m4a|aac|opus|webm|wem)$/i;
+const IMAGE_RX = /(jpe?g|png|webp|gif|bmp|dds)$/i;
 
 const COVER_RX = /^(cover|album|art|folder|front)\b/i;
+const AUDIO_NAME_RX = /^(audio|song|guitar|original|mix|full|track)\b/i;
 
 function convertWem(bytes: Uint8Array) {
   for (const v of ['aoTuV_603', 'standard']) {
@@ -101,8 +102,9 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SongM
       return { audio: fullStem, stems };
     }
 
-    const mainFile = audioFiles.find((f) => !/preview/i.test(this.stemOf(f.name)))
-      ?? audioFiles[0];
+    const mainFile = this.pickBest(
+        audioFiles.filter((f) => !/preview/i.test(this.stemOf(f.name))),
+        AUDIO_RX, AUDIO_NAME_RX) ?? audioFiles[0];
     return {
       audio: await this.processAudio(mainFile),
       stems: null,

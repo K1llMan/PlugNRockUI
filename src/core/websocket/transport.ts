@@ -4,7 +4,7 @@ export type ConnectionState = "disconnected" | "connecting" | "connected" | "err
 /* Модели данных */
 
 export interface NamModel {
-  ModelPath: string;
+  Model: string;
   OutputGain?: number;
 }
 

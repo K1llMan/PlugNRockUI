@@ -15,12 +15,13 @@ import { useShortcuts } from "../components/ShortcutsContext";
 import { ui, useUi } from "../core/store";
 import { combineClassNames } from "../core/util";
 import { LANE, type InstrumentType } from "../core/const";
-import { GUITAR_HOST } from "../core/session";
 import { setPref, type PrefKey } from "../core/prefs";
 import { TuningUtils } from "../core/tuningUtils";
 import { modifyPitch } from "../core/chart";
 import type { NamConfig, NamModel } from "../core/websocket/transport";
 import { GuitarTuner } from "../components/GuitarTuner";
+import { TauriContext } from "../core/tauri/tauriContext";
+import type { GuitarHostWsClient } from "../core/websocket/guitarHostWsClient";
 
 function Toggle({ label, k, onChange }: { label: string; k: PrefKey, onChange?: (value: boolean) => void }) {
   const v = useUi((s) => (s as unknown as Record<string, boolean>)[k]);
@@ -31,10 +32,10 @@ function Toggle({ label, k, onChange }: { label: string; k: PrefKey, onChange?: 
   }} />;
 }
 
-function RenderDriverSelect({ selected }: { selected: string }) {
+function RenderDriverSelect({ host, selected }: { host: GuitarHostWsClient, selected: string }) {
   const { driverTitle } = useIntlayer("options");
 
-  let opt = GUITAR_HOST.drivers.map((d: string) => ({ value: d, name: d }));
+  let opt = host.drivers.map((d: string) => ({ value: d, name: d }));
 
   return <div className="row">
     <label>{driverTitle}</label>
@@ -43,9 +44,9 @@ function RenderDriverSelect({ selected }: { selected: string }) {
       selectedOption={selected}
       onChange={(value) => {
         setPref('driver', value);
-        GUITAR_HOST.stop();
-        GUITAR_HOST.init(value);
-        GUITAR_HOST.start();
+        host.stop();
+        host.init(value);
+        host.start();
       }}
     />
   </div>;
@@ -70,7 +71,7 @@ function RenderTuningSelect({ type, selected }: { type: InstrumentType, selected
   </div>;
 }
 
-function MainGuitarControls() {
+function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
   const {
     autoPitchTitle, guitarVolumeTitle, guitarVolumeBalanceTitle
   } = useIntlayer("options");
@@ -82,7 +83,7 @@ function MainGuitarControls() {
 
   return <div className='mainGuitarControls'>
     <div className='col'>
-      <RenderDriverSelect selected={s.driver} />
+      <RenderDriverSelect host={host} selected={s.driver} />
       <InstrumentSwitcher value={s.guitarType} onChange={(value) => {
         ui.set({ guitarType: value, guitarTuning: 0 });
         modifyPitch();
@@ -90,10 +91,10 @@ function MainGuitarControls() {
       <RenderTuningSelect type={s.guitarType} selected={s.guitarTuning} />
       <Toggle label={autoPitchTitle} k="autoPitch" onChange={(_) => modifyPitch()} />
       <div className="row">
-        <label>Pitch<span className="rv">{GUITAR_HOST.pitch}</span></label>
+        <label>Pitch<span className="rv">{host.pitch}</span></label>
         <Slider disabled={s.autoPitch} min={-12} max={12} value={s.pitch} changeValue={(v) => {
           ui.set({ pitch: v });
-          GUITAR_HOST.setPitch(v);
+          host.setPitch(v);
         }} />
       </div>
       <div className="row">
@@ -113,34 +114,39 @@ function MainGuitarControls() {
         colors={LANE}
         onToggle={(enable) => {
           ui.set({ enableTuner: enable });
-          GUITAR_HOST.enableTuner(enable);
+          host.enableTuner(enable);
         }}
       />
     </div>
   </div>;
 }
 
-function TonesContent() {
+function TonesContent({ host }: { host: GuitarHostWsClient }) {
   const [tones, setTones] = React.useState<NamConfig>({});
+  TauriContext.loadTonesConfig()
+    .then(t => setTones(t));
 
   return <div className="toneEditorContainer">
     <ToneEditor
       value={tones}
-      onChange={(c) => setTones(c)}
-      onApplyConfig={(c) => GUITAR_HOST.initNAM(c)}
+      onChange={(c) => {
+        TauriContext.saveTonesConfig(c)
+          .then(() => setTones(c));
+      }}
+      onApplyConfig={(c) => host.initNAM(c)}
       onPreview={(name: string, model: NamModel) => {
-        GUITAR_HOST.initNAM({ [name]: model });
-        GUITAR_HOST.setNAMEffect(name);
+        host.initNAM({ [name]: model });
+        host.setNAMEffect(name);
       }}
       onPreviewStop={() => {
-        GUITAR_HOST.initNAM(tones);
-        GUITAR_HOST.setNAMEffect(Object.keys(tones)?.[0] || '');
+        host.initNAM(tones);
+        host.setNAMEffect(Object.keys(tones)?.[0] || '');
       }}
     />
   </div>;
 }
 
-function GuitarControlsFlyout() {
+function GuitarControlsFlyout({ host }: { host: GuitarHostWsClient }) {
   const { guitarMainHeader, tonesHeader } = useIntlayer("options");
   const connected = ui.get().guitarHostConnected;
 
@@ -148,13 +154,13 @@ function GuitarControlsFlyout() {
     {
       id: 'main',
       label: guitarMainHeader,
-      content: <MainGuitarControls />,
+      content: <MainGuitarControls host={host} />,
       //disabledContent: !connected
     },
     {
       id: 'tones',
       label: tonesHeader,
-      content: <TonesContent />,
+      content: <TonesContent host={host}/>,
       //disabledContent: !connected
     },
   ];
@@ -164,7 +170,7 @@ function GuitarControlsFlyout() {
   </div>
 }
 
-function GuitarControlsComponent() {
+function GuitarControlsComponent({ host }: { host: GuitarHostWsClient }) {
   const { hostConnected, hostDisconnected } = useIntlayer("menu");
   const shortcuts = useShortcuts();
 
@@ -180,18 +186,19 @@ function GuitarControlsComponent() {
       <Tuning tuning={tuning} colors={LANE} />
     </div>
     <div className='pitchTone'>
-      Pitch: {GUITAR_HOST.pitch}
+      Pitch: {host.pitch}
     </div>
   </div>;
 }
 
 export default function GuitarOptions() {
+  const host = TauriContext.GuitarHost;
   const open = useUi((s) => s.guitarCfgOpen);
 
   return <FlyoutContainer
     show={open}
-    component={<GuitarControlsComponent />}
-    flyout={<GuitarControlsFlyout />}
+    component={<GuitarControlsComponent host={host} />}
+    flyout={<GuitarControlsFlyout host={host} />}
     onShowChange={(show) => ui.set({ guitarCfgOpen: show })}
   />
 }

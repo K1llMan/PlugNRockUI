@@ -60,7 +60,7 @@ export const ToneRow: React.FC<ToneRowProps> = ({
   const draftInvalid =
     gainDraft !== undefined && gainDraft.trim() !== '' &&
     !Number.isFinite(parseFloat(gainDraft.replace(',', '.')));
-  const { file, dir } = splitPath(model.ModelPath);
+  const { file, dir } = splitPath(model.Model);
 
   /** В Electron File.path содержит абсолютный путь; в браузере доступен только имя файла. */
   const openFile = async () => {
@@ -75,7 +75,8 @@ export const ToneRow: React.FC<ToneRowProps> = ({
       ]
     });
 
-    applyFile(path!);
+    // Тут возвращается имя файла вместо полного
+    applyFile(path!.split(/[/\\]/).pop() || '');
   }
 
   const applyFile = (path: string) => {
@@ -90,7 +91,7 @@ export const ToneRow: React.FC<ToneRowProps> = ({
     if (Number.isFinite(n)) onGainCommit(n);
   };
 
-  const previewTitle = !model.ModelPath
+  const previewTitle = !model.Model
     ? previewTitleNoModel.value
     : isPlaying
       ? previewTitleStop.value + name
@@ -119,7 +120,7 @@ export const ToneRow: React.FC<ToneRowProps> = ({
         e.preventDefault();
         dragDepth.current = 0;
         setDrag(false);
-        applyFile(e.dataTransfer.files?.[0].path);
+        applyFile(e.dataTransfer.files?.[0].name);
       }}
     >
       <div className="cell-idx">
@@ -141,12 +142,12 @@ export const ToneRow: React.FC<ToneRowProps> = ({
       <div className="cell-path">
         <button
           type="button"
-          className={`file-btn ${model.ModelPath ? '' : 'file-btn--empty'}`}
+          className={`file-btn ${model.Model ? '' : 'file-btn--empty'}`}
           onClick={openFile}
-          title={model.ModelPath || selectFileDialogTitle.value}
+          title={model.Model || selectFileDialogTitle.value}
         >
           <IconFolder />
-          {model.ModelPath ? (
+          {model.Model ? (
             <span className="file-text">
               <span className="file-name">{file}</span>
               {dir && <span className="file-dir">{dir}</span>}
@@ -187,7 +188,7 @@ export const ToneRow: React.FC<ToneRowProps> = ({
             type="button"
             className={`btn--preview ${isPlaying ? 'is-playing' : ''}`}
             onClick={onTogglePreview}
-            disabled={!model.ModelPath}
+            disabled={!model.Model}
             aria-pressed={isPlaying}
             title={previewTitle}
           >

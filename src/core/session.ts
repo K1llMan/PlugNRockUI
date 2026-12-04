@@ -1,7 +1,6 @@
-import { getIntlayer,  } from 'intlayer';
+import { getIntlayer } from 'intlayer';
 
 import type { Arrangement, SongPayload } from '../types';
-import { GuitarHostWsClient } from './websocket/guitarHostWsClient';
 import { STATE } from './state';
 import { ui, busy, idle, notice, showHint, lockInput } from './store';
 import { AUDIO, loadAudio, pause, play, seek, setWaiting } from './audio';
@@ -14,6 +13,7 @@ import { SYNTH } from './synth';
 import { loadPrefs } from './prefs';
 import { startWorker } from './files';
 import { loadStatics } from './files';
+import { TauriContext } from './tauri/tauriContext';
 
 export const LOCAL: {
   payload: SongPayload | null;
@@ -27,8 +27,6 @@ export const LOCAL: {
   audio: null,
   stems: null
 };
-
-export const GUITAR_HOST: GuitarHostWsClient = new GuitarHostWsClient();
 
 let firstSong = true;
 
@@ -138,27 +136,26 @@ export async function saveOffset() {
 }
 
 function initGuitarHostHandlers() {
+  const host = TauriContext.GuitarHost;
+
   // Соединение с гитарным хостом
-  GUITAR_HOST.connect();
-  GUITAR_HOST.on('open', () => {
+  host.connect();
+  host.on('open', () => {
     ui.set({ guitarHostConnected: true });
     console.log('Guitar host connected.');
     const s = ui.get();
 
     if (s.driver) {
-      GUITAR_HOST.init(s.driver)
-      GUITAR_HOST.start();
-      GUITAR_HOST.setVolume(s.guitarVolume);
-      GUITAR_HOST.setVolumeBalance(s.guitarVolumeBalance);
-      GUITAR_HOST.enableTuner(s.enableTuner);
-      GUITAR_HOST.onMessage('tuner', (f) => ui.set({ tuner: f }));
+      host.init(s.driver)
+      host.start();
+      host.setVolume(s.guitarVolume);
+      host.setVolumeBalance(s.guitarVolumeBalance);
+      host.enableTuner(s.enableTuner);
+      host.onMessage('tuner', (f) => ui.set({ tuner: f }));
     }
   });
 
-  GUITAR_HOST.on('message', (data) => {
-  });
-
-  GUITAR_HOST.on('close', () => {
+  host.on('close', () => {
     ui.set({ guitarHostConnected: false });
     console.log('Guitar host disconnected.');
   });
@@ -169,6 +166,8 @@ export async function boot() {
   try {
     await loadPrefs();
     busy(noticeMessages.starting);
+
+    await TauriContext.init();
     
     initGuitarHostHandlers();
 

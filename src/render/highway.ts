@@ -1,6 +1,6 @@
 import { CAM_EASE, FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
 import { G, STATE, type EngineState } from '../core/state';
-import { clamp, lerp, lowerBound, rgba, sstep, sustained, tint } from '../core/util';
+import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
 import { dpr, glow, rr } from './surface';
 import type { Pt } from './surface';
 import { fretMid, fretX, makeCam, neckAxes, project } from './camera';
@@ -11,7 +11,7 @@ import { anchorIdx } from '../core/chart';
 import type { ChordEv, RAnchor, RNote } from '../types';
 import type { GuitarHostWsClient } from '../core/websocket/guitarHostWsClient';
 import { NotesDetector } from '../core/noteDetector';
-import { GUITAR_HOST } from '../core/session';
+import { TauriContext } from '../core/tauri/tauriContext';
 
 /** Статическая конфигурация рендера: палитра и константы грифа. */
 export interface HighwayConfig {
@@ -923,7 +923,7 @@ let hw: Highway | null = null;
 
 /** Создаёт рендер для данного canvas (config/state по умолчанию — общие). */
 export function attachHighway(canvas: HTMLCanvasElement, config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG,
-  state: EngineState = STATE, guitarHost: GuitarHostWsClient = GUITAR_HOST): Highway {
+  state: EngineState = STATE, guitarHost: GuitarHostWsClient = TauriContext.GuitarHost): Highway {
   hw = new Highway(canvas, config, state, guitarHost);
   return hw;
 }

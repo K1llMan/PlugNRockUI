@@ -21,8 +21,12 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Guitars presets for automatic tuning select.
 
 ## Third-party code
-* ww2ogg-ts, a TypeScript port of ww2ogg by Adam Gashlin, under the BSD-3-Clause licence.
-* js-yaml 4.1.0, under the MIT licence.
+* [**@msgpack/msgpack**](https://github.com) 3.1.3, ISC
+* [**fast-xml-parser**](https://github.com) 5.12.1, MIT
+* [**fflate**](https://github.com) 0.8.3, MIT
+* [**intlayer**](https://github.com) 9.9.0, Apache-2.0
+* [**js-yaml**](https://github.com/nodeca/js-yaml) 5.5.0, MIT
+* [**ww2ogg-ts**](https://github.com/warths/ww2ogg-ts) 0.2.0, BSD-3-Clause
 
 ## AI Disclosure
 * Claude - original project.
