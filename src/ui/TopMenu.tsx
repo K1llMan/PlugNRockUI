@@ -67,18 +67,17 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
   const openFile = async () => {
     const path = await open({
       multiple: false,
-      directory: true,
+      directory: false,
       filters: [
         {
           name: 'Arrangements',
-          extensions: ['xml', 'feedpak', 'sloppak', 'json']
+          extensions: [ 'psarc', 'xml', 'feedpak', 'sloppak', 'json']
         }
       ]
     });
 
     
     const file = await FileAdapters.fromTauriPath(path!)
-
     const song = await CDLCProcessor.process(file);
 
     LOCAL.payload = song.payload; 

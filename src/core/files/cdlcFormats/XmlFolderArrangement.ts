@@ -1,4 +1,4 @@
-import type { Arrangement, Beat, LoadedSong, LyricLine, Section, SongMeta, SongPayload, } from "../../../types";
+import type { Arrangement, Beat, LoadedSong, LyricLine, Section, SongMeta, SongPayload, ToneDescription, } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import { XmlArrangement } from "./XmlArrangement";
 import type { IFileSource } from "../interfaces";
@@ -87,7 +87,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
             }
         }
 
-        const coverFile = this.findCoverFile(files);
+        const coverFile = await this.findCoverFile(files);
         return this.mergeMetadata(metas, entry.name, Boolean(coverFile));
     }
 
@@ -124,7 +124,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
             meta: song.payload.meta,
         }));
 
-        const coverFile = this.findCoverFile(files);
+        const coverFile = await this.findCoverFile(files);
         const mergedMeta = this.mergeMetadata(metaEntries, entry.name, Boolean(coverFile));
 
         let beats: Beat[] = [];
@@ -266,11 +266,12 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
 
             let tones = arr.tones;
             if (tones?.names && songTitle) {
-                const updatedNames: Record<string, { raw: string; real: string }> = {};
+                const updatedNames: Record<string, ToneDescription> = {};
                 for (const [k, v] of Object.entries(tones.names)) {
                     updatedNames[k] = {
                         raw: v.raw,
                         real: v.real || `${songTitle} - ${v.raw}`,
+                        descriptors: v.descriptors
                     };
                 }
                 tones = { ...tones, names: updatedNames };

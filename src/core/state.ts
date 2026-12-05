@@ -1,4 +1,4 @@
-import type { Arrangement, Beat, ChordEv, Hold, LyricBlock, LyricLine, PhraseBar, RAnchor, RHand, RNote, Section, SongMeta, SynEvent } from '../types';
+import type { Arrangement, Beat, ChordEv, Hold, LyricBlock, LyricLine, PhraseBar, RAnchor, RHand, RNote, Section, SongMeta, SynEvent, ToneDescription } from '../types';
 import { SCROLL_BASE, ZFAR } from './const';
 import { ui } from './store';
 
@@ -56,7 +56,7 @@ export interface EngineState {
   tones: { 
     base: string; 
     changes: { t: number; name: string }[];
-    names: Record<string, { raw: string; real: string }> 
+    names: Record<string, ToneDescription> 
   };
   fps: number; 
   bpm: number; 

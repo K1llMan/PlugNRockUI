@@ -1,3 +1,6 @@
+import { Buffer } from 'buffer';
+window.Buffer = window.Buffer || Buffer;
+
 import { useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { IntlayerProvider, useIntlayer } from 'react-intlayer';

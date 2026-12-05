@@ -111,7 +111,7 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
 
         const hasCover = typeof m.cover === "string" && m.cover.trim()
             ? Boolean(this.resolvePackageFile(m.cover, files, byBase))
-            : Boolean(this.findCoverFile([...files.values()]));
+            : Boolean(await this.findCoverFile([...files.values()]));
 
         return {
             title: typeof m.title === "string" && m.title.trim() ? m.title.trim() : fallbackTitle,
@@ -229,7 +229,7 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
             coverFile = this.resolvePackageFile(manifest.cover, files, byBase);
         }
         if (!coverFile) {
-            coverFile = this.findCoverFile(allFiles);
+            coverFile = await this.findCoverFile(allFiles);
         }
         if (coverFile) {
             coverUrl = await this.getCover(coverFile);

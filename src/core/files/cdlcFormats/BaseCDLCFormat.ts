@@ -6,8 +6,8 @@ import type { IFileProcessor, IFileSource } from "../interfaces";
 const AUDIO_RX = /(ogg|mp3|wav|flac|m4a|aac|opus|webm|wem)$/i;
 const IMAGE_RX = /(jpe?g|png|webp|gif|bmp|dds)$/i;
 
-const COVER_RX = /^(cover|album|art|folder|front)\b/i;
-const AUDIO_NAME_RX = /^(audio|song|guitar|original|mix|full|track)\b/i;
+const COVER_RX = /^(cover|album|art|folder|front)/i;
+const AUDIO_NAME_RX = /^(audio|song|guitar|original|mix|full|track|[\d]+)/i;
 
 function convertWem(bytes: Uint8Array) {
   for (const v of ['aoTuV_603', 'standard']) {
@@ -39,17 +39,37 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SongM
     this.processorType = type;
   }
 
-  protected pickBest(list: IFileSource[], rx: RegExp, good: RegExp) {
-    const c = list.filter((f) => rx.test(f.name) && !/preview/i.test(f.name));
+  async sortAsync<T, K>(
+    array: T[],
+    asyncKeyFn: (item: T) => Promise<K>,
+    compareFn: (a: K, b: K) => number
+  ): Promise<T[]> {
+    // 1. Параллельно вычисляем ключи сортировки для каждого элемента
+    const mapped = await Promise.all(
+      array.map(async (item) => ({
+        item,
+        key: await asyncKeyFn(item),
+      }))
+    );
 
-    const score = (f: IFileSource) => {
+    // 2. Выполняем стандартную синхронную сортировку по полученным ключам
+    mapped.sort((a, b) => compareFn(a.key, b.key));
+
+    // 3. Возвращаем исходные элементы в новом порядке
+    return mapped.map((entry) => entry.item);
+  }
+
+  protected async pickBest(list: IFileSource[], rx: RegExp, good: RegExp) {
+    const c = list.filter((f) => rx.test(f.name) && !/preview/i.test(f.name) && good.test(f.name));
+
+    const score = async (f: IFileSource) => {
       const b = f.name.replace(/\.[^.]+$/, '').toLowerCase();
-      return (good.test(b) ? 2 : 0) - (b.startsWith('_') ? 2 : 0);
-      //+ (await f.stat()).size / 1e12; 
+      return - (b.startsWith('_') ? 2 : 0)
+        + (await f.stat()).size / 1e12;
     };
 
-    c.sort((a, b) => score(b) - score(a));
-    return c[0] || null;
+    return await this.sortAsync(c, score, (a, b) => b - a)
+      .then(s => s[0] || null);
   }
 
   protected stemOf(fileName: string): string {
@@ -59,7 +79,7 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SongM
   };
 
   protected checkExtensions(entry: IFileSource, regex: RegExp) {
-    const extension = entry.name.split('.').at(-1)?.toLowerCase() || '';
+    const extension = entry.name?.split('.').at(-1)?.toLowerCase() || '';
 
     return regex.test(extension);
   }
@@ -73,14 +93,14 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SongM
 
   protected async processAudio(audio: IFileSource) {
     const bytes = await audio.readBytes();
-    return /\.web/.test(audio.name)
-      ? new Blob([convertWem(new Uint8Array(bytes))], { type: 'audio/ogg' })
+    return /\.wem/.test(audio.name)
+      ? new Blob([convertWem(bytes)], { type: 'audio/ogg' })
       : new Blob([bytes as Uint8Array<ArrayBuffer>], { type: getBlobType(audio) });
   }
 
   // ── Поиск обложки и аудиофайлов ───────────────────────────────────────────
 
-  protected findCoverFile(files: IFileSource[]): IFileSource | null {
+  protected findCoverFile(files: IFileSource[]): Promise<IFileSource | null> {
     return this.pickBest(files, IMAGE_RX, COVER_RX);
   }
 
@@ -102,9 +122,9 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SongM
       return { audio: fullStem, stems };
     }
 
-    const mainFile = this.pickBest(
-        audioFiles.filter((f) => !/preview/i.test(this.stemOf(f.name))),
-        AUDIO_RX, AUDIO_NAME_RX) ?? audioFiles[0];
+    const mainFile = await this.pickBest(
+      audioFiles.filter((f) => !/preview/i.test(this.stemOf(f.name))),
+      AUDIO_RX, AUDIO_NAME_RX) ?? audioFiles[0];
     return {
       audio: await this.processAudio(mainFile),
       stems: null,

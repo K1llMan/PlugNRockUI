@@ -2,7 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 
 import type { 
     Arrangement, Beat, ChordTemplate, LoadedSong, LyricLine, 
-    Section, SongMeta, SongPayload, WireChord, WireNote
+    Section, SongMeta, SongPayload, ToneDescription, WireChord, WireNote
 } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import type { IFileSource } from '../interfaces';
@@ -741,10 +741,10 @@ export class XmlArrangement extends BaseCDLCFormat {
 
         changes.sort((a, b) => a.t - b.t);
 
-        const names: Record<string, { raw: string; real: string }> = {};
+        const names: Record<string, ToneDescription> = {};
         const registerName = (key: string) => {
             if (key && !names[key]) {
-                names[key] = { raw: key, real: "" };
+                names[key] = { raw: key, real: "", descriptors: [] };
             }
         };
 
