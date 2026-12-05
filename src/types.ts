@@ -8,13 +8,14 @@ export interface WireNote {
 export interface WireChord { t: number; id: number; hd?: boolean; notes: WireNote[] }
 export interface ChordTemplate { name: string; displayName?: string; display_name?: string; arp?: boolean; fingers: number[]; frets: number[] }
 export interface ToneDescription { raw: string; real: string, descriptors?: string[] }
+export interface Tones { base?: string; changes?: { t: number; name: string }[]; names?: Record<string, ToneDescription> } 
 export interface Arrangement {
   id: string; name: string; tuning: number[]; capo: number;
   notes: WireNote[]; chords: WireChord[]; templates: ChordTemplate[];
   anchors: { time: number; fret: number; width: number }[];
   handshapes: { chord_id: number; start_time: number; end_time: number; arp?: boolean }[];
   phrases: { start_time: number; end_time: number; max_difficulty: number }[];
-  tones: { base?: string; changes?: { t: number; name: string }[]; names?: Record<string, ToneDescription> } | null;
+  tones: Tones | null;
 }
 export type Syllable = [number, number, string];
 export interface LyricLine { t: number; end: number; text: string; syl: Syllable[] }

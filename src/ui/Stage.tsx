@@ -173,7 +173,7 @@ function Hud() {
     <div id="hudToneRow" className={tone?.flash ? 'flash' : ''} style={{ display: tone ? '' : 'none' }}>
       <div className="k" id="hudToneK">{tone?.first ? toneStr : toneSwitch}</div>
       <div className="v tone" id="hudTone">{tone?.label}</div>
-      <div className="raw" id="hudRaw">{tone?.raw}</div>
+      <div className="raw" id="hudRaw">{tone?.descriptors?.at(0)}</div>
     </div>
     <div className="k">{noteSpeed}</div><div className="v" id="hudSpd">{speed}%</div>
   </div>;

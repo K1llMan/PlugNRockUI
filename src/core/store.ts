@@ -14,7 +14,7 @@ export interface UiState {
   autoScale: boolean; rscale: number; offMs: number; offMsg: string; tabView: boolean; tabRev: number; cfgOpen: boolean;
   msg: string; msgKind: 'busy' | 'plain' | 'hide'; hint: boolean; locked: boolean; dropActive: boolean;
   server: boolean; lyricError: string; secIdx: number; secName: string;
-  tone: { label: string; raw: string; flash: boolean; first: boolean } | null; 
+  tone: { label: string; raw: string; descriptors?: string[]; flash: boolean; first: boolean } | null; 
   locale: string; guitarCfgOpen: boolean; guitarHostConnected: boolean; driver: string; guitarType: InstrumentType; guitarTuning: number; 
   autoPitch: boolean; pitch: number; guitarVolume: number; guitarVolumeBalance: number; enableTuner: boolean; tuner: number;
 }

@@ -2,7 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 
 import type { 
     Arrangement, Beat, ChordTemplate, LoadedSong, LyricLine, 
-    Section, SongMeta, SongPayload, ToneDescription, WireChord, WireNote
+    Section, SongMeta, SongPayload, ToneDescription, Tones, WireChord, WireNote
 } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import type { IFileSource } from '../interfaces';
@@ -708,7 +708,7 @@ export class XmlArrangement extends BaseCDLCFormat {
 
     // ── Тоны из одиночного XML (tones.js + tonesForPage) ──────────────────────
 
-    private extractTones(song: any, arrName: string, songTitle: string): Arrangement["tones"] {
+    private extractTones(song: any, arrName: string, songTitle: string): Tones | null {
         if (NON_TONE_ARRANGEMENTS.has(arrName.trim().toLowerCase())) return null;
 
         const idName = new Map<number, string>();

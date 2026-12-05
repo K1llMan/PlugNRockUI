@@ -271,8 +271,8 @@ export function updateHud(time: number, tc: number) {
     if (key) {
       // Смена тона
       const nm = STATE.tones.names[key] || { raw: key, real: '' };
-      TauriContext.GuitarHost.setNAMEffect(nm.real.split(' ').at(-1) || '');
-      ui.set({ tone: { label: nm.real || nm.raw, raw: nm.raw, flash: true, first } });
+      TauriContext.GuitarHost.setNAMEffect(nm.descriptors?.at(0) || '');
+      ui.set({ tone: { label: nm.real || nm.raw, raw: nm.raw, descriptors: nm.descriptors, flash: true, first } });
       clearTimeout(flashTimer);
       flashTimer = window.setTimeout(() => { const t = ui.get().tone; if (t) ui.set({ tone: { ...t, flash: false } }); }, 3500);
     } 

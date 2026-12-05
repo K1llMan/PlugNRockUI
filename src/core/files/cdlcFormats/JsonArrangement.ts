@@ -1,6 +1,6 @@
 import type { 
     Arrangement, Beat, ChordTemplate, LoadedSong, LyricLine,
-    Section, SongMeta, SongPayload, WireChord, WireNote
+    Section, SongMeta, SongPayload, Tones, WireChord, WireNote
 } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import type { IFileSource } from '../interfaces';
@@ -42,7 +42,7 @@ export function toneRealName(defn: Record<string, any>, title: string): string {
     return title ? `${title}${sep}${words.join(" ")}` : words.join(" ");
 }
 
-export function tonesForPage(tones: unknown, title: string): Arrangement["tones"] {
+export function tonesForPage(tones: unknown, title: string): Tones | null {
     const out: {
         base: string;
         changes: { t: number; name: string }[];
