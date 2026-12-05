@@ -115,6 +115,48 @@ pub fn save_nam_config(
     Ok(())
 }
 
+/// Список файлов моделей
+#[tauri::command]
+fn get_files_in_dir(path: String, extensions: Option<Vec<String>>) -> Result<Vec<String>, String> {
+    let entries = fs::read_dir(&path)
+        .map_err(|e| format!("Не удалось прочитать директорию: {}", e))?;
+
+    // Подготавливаем расширения: приводим к нижнему регистру и убираем точку, если её передали
+    let allowed_exts: Option<Vec<String>> = extensions.map(|exts| {
+        exts.into_iter()
+            .map(|e| e.trim_start_matches('.').to_lowercase())
+            .collect()
+    });
+
+    let mut file_names = Vec::new();
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        
+        if path.is_file() {
+            // Проверяем расширение, если фильтр задан
+            let matches_filter = match &allowed_exts {
+                Some(exts) if !exts.is_empty() => {
+                    path.extension()
+                        .and_then(|ext| ext.to_str())
+                        .map(|ext_str| exts.contains(&ext_str.to_lowercase()))
+                        .unwrap_or(false)
+                }
+                // Если фильтр не передан или пуст — берем все файлы
+                _ => true,
+            };
+
+            if matches_filter {
+                if let Some(name) = entry.file_name().to_str() {
+                    file_names.push(name.to_string());
+                }
+            }
+        }
+    }
+
+    Ok(file_names)
+}
+
 /// Функция для регистрации всех команд модуля в билдере Tauri
 pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
@@ -122,5 +164,6 @@ pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         load_settings,
         load_nam_config,
         save_nam_config,
+        get_files_in_dir
     ])
 }

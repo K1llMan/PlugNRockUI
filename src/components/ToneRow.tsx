@@ -29,6 +29,7 @@ export const hasFiles = (e: React.DragEvent): boolean =>
 
 interface ToneRowProps {
   name: string;
+  models: string[];
   model: NamModel;
   index: number;
   options: string[];
@@ -44,7 +45,7 @@ interface ToneRowProps {
 }
 
 export const ToneRow: React.FC<ToneRowProps> = ({
-  name, model, index, options, gainDraft, isPlaying,
+  name, models, model, index, options, gainDraft, isPlaying,
   onRename, onPathChange, onGainCommit, onGainDraft, onDelete, onTogglePreview, onInvalidFile,
 }) => {
   const {
@@ -140,22 +141,12 @@ export const ToneRow: React.FC<ToneRowProps> = ({
       </div>
 
       <div className="cell-path">
-        <button
-          type="button"
-          className={`file-btn ${model.Model ? '' : 'file-btn--empty'}`}
-          onClick={openFile}
-          title={model.Model || selectFileDialogTitle.value}
-        >
-          <IconFolder />
-          {model.Model ? (
-            <span className="file-text">
-              <span className="file-name">{file}</span>
-              {dir && <span className="file-dir">{dir}</span>}
-            </span>
-          ) : (
-            <span className="file-placeholder">{filePlaceholder}</span>
-          )}
-        </button>
+        <Select
+          className={model.Model ? '' : 'model-empty'}
+          selectedOption={file}
+          options={models.map((n) => ({ name: n, value: n }))}
+          onChange={(value) => onPathChange(value)}
+        />
       </div>
 
       <div className="cell-gain">

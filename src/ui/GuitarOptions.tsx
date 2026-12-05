@@ -129,6 +129,7 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
   return <div className="toneEditorContainer">
     <ToneEditor
       value={tones}
+      models={TauriContext.Models}
       onChange={(c) => {
         TauriContext.saveTonesConfig(c)
           .then(() => setTones(c));

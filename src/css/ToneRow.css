@@ -40,7 +40,7 @@
     width: 172px;
 }
 
-.ToneEditor .cell-path {
+.ToneRow .cell-path {
     flex-grow: 1;
 }
 
@@ -85,4 +85,14 @@
 .ToneRow .drop .file-btn {
     border-color: var(--primary);
     border-style: dashed;
+}
+
+/* ---------- Ячейка файла ---------- */
+.ToneRow .model-empty {
+    border-style: dashed;
+    border-color: var(--status-warning);
+}
+
+.ToneRow .model-empty svg {
+    color: var(--status-warning);
 }

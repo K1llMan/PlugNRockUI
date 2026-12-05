@@ -17,7 +17,7 @@ export class WsClient {
   private state: ConnectionState = "disconnected";
 
   constructor(url?: string) {
-    this.url = url ?? this.resolveUrl();
+    this.url = this.resolveUrl(url);
   }
 
   /* ---------- Жизненный цикл соединения ---------- */
@@ -100,9 +100,15 @@ export class WsClient {
     this.emit("state", s);
   }
 
-  private resolveUrl(): string {
-    const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    return `${proto}//${location.host}/ws`;
+  private resolveUrl(url?: string): string {
+    const proto = (protocol: string) => protocol === "https:" ? "wss:" : "ws:";
+
+    if (url) {
+      const userUrl = new URL(url)
+      return `${proto(userUrl.protocol)}//${userUrl.host}/ws`;
+    }
+
+    return `${proto(location.protocol)}//${location.host}/ws`;
   }
 }
 

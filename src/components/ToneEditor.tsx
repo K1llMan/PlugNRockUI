@@ -30,6 +30,7 @@ interface Status {
 /* ---------- Основной компонент ---------- */
 interface ToneEditorProps {
   value: NamConfig;
+  models: string[];
   onChange: (updatedTones: NamConfig) => void;
   /** Необязательный свой список имён; по умолчанию DEFAULT_TONE_NAMES. */
   toneNames?: readonly string[];
@@ -42,7 +43,7 @@ interface ToneEditorProps {
 }
 
 export const ToneEditor: React.FC<ToneEditorProps> = ({
-  value, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig
+  value, models, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig
 }) => {
   const {
     tonesHeader, subtitle, applyTonesBtn, importJsonBtn, exportJsonBtn,
@@ -360,6 +361,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
                 <ToneRow
                   key={name}
                   name={name}
+                  models={models}
                   model={model}
                   index={i}
                   options={optionsFor(name)}
