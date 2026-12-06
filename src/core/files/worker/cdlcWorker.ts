@@ -1,4 +1,4 @@
-import type { LoadedSong } from '../../types';
+import type { LoadedSong } from '../../../types';
 import type { IFileSource } from '../interfaces';
 import { CDLCProcessor } from '../CDLCProcessor';
 import CdlcWorker from './cdlc.worker?worker&inline';

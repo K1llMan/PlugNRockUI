@@ -1,4 +1,4 @@
-import type { SongPayload } from '../../types';
+import type { SongPayload } from '../../../types';
 
 /** Сериализуемое описание узла файла или директории (без содержимого). */
 export interface NodeMeta {

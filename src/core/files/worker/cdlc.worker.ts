@@ -1,6 +1,6 @@
 import { Buffer } from 'buffer';
 
-import type { LoadedSong } from '../../types';
+import type { LoadedSong } from '../../../types';
 import { CDLCProcessor } from '../CDLCProcessor';
 import { clearRegisteredBlobs, collectRegisteredBlobs, installWorkerBlobRegistry } from './blobRegistry';
 import { MainIoBridge, WorkerProxySource } from './ProxySource';
