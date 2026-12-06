@@ -6,6 +6,71 @@ export interface DecodedDds {
   rgba: Uint8Array;
 }
 
+/**
+ * Кодирует RGBA-буфер в Blob.
+ * Использует OffscreenCanvas, если он доступен (контекст Web Worker),
+ * иначе — HTMLCanvasElement в основном потоке.
+ */
+async function rgbaToBlob(
+  width: number,
+  height: number,
+  rgba: Uint8Array,
+  mime: string,
+  quality: number
+): Promise<Blob> {
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Failed to acquire 2D canvas context');
+    }
+
+    const imgData = ctx.createImageData(width, height);
+    imgData.data.set(rgba);
+    ctx.putImageData(imgData, 0, 0);
+
+    return canvas.convertToBlob({ type: mime, quality });
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Failed to acquire 2D canvas context');
+  }
+
+  const imgData = ctx.createImageData(width, height);
+  imgData.data.set(rgba);
+  ctx.putImageData(imgData, 0, 0);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) {
+          resolve(blob);
+        } else {
+          reject(new Error('Failed to create Blob from canvas'));
+        }
+      },
+      mime,
+      quality
+    );
+  });
+}
+
+/** Кодирует Blob в Data URL (работает и в основном потоке, и в воркере). */
+async function blobToDataUrl(blob: Blob, mime: string): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
 export class DdsDecoder {
   /**
    * Читает FileSystemFileEntry и возвращает Data URL для тега <img>.
@@ -16,21 +81,8 @@ export class DdsDecoder {
     quality: number = 0.88
   ): Promise<string> {
     const { width, height, rgba } = await this.decodeEntry(entry);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Failed to acquire 2D canvas context');
-    }
-
-    const imgData = ctx.createImageData(width, height);
-    imgData.data.set(rgba);
-    ctx.putImageData(imgData, 0, 0);
-
-    return canvas.toDataURL(mime, quality);
+    const blob = await rgbaToBlob(width, height, rgba, mime, quality);
+    return blobToDataUrl(blob, mime);
   }
 
   /**
@@ -43,33 +95,8 @@ export class DdsDecoder {
     quality: number = 0.88
   ): Promise<string> {
     const { width, height, rgba } = await this.decodeEntry(entry);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      throw new Error('Failed to acquire 2D canvas context');
-    }
-
-    const imgData = ctx.createImageData(width, height);
-    imgData.data.set(rgba);
-    ctx.putImageData(imgData, 0, 0);
-
-    return new Promise((resolve, reject) => {
-      canvas.toBlob(
-        (blob) => {
-          if (blob) {
-            resolve(URL.createObjectURL(blob));
-          } else {
-            reject(new Error('Failed to create Blob from canvas'));
-          }
-        },
-        mime,
-        quality
-      );
-    });
+    const blob = await rgbaToBlob(width, height, rgba, mime, quality);
+    return URL.createObjectURL(blob);
   }
 
   /**

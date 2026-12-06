@@ -17,7 +17,7 @@ import '@/css/TopMenu.css';
 
 import { FileAdapters } from '../core/files/adapters';
 import { LOCAL, showSong } from '../core/session';
-import { CDLCProcessor } from '../core/files/CDLCProcessor';
+import { processCDLC } from '../core/files/worker/cdlcWorker';
 
 const appWindow = getCurrentWindow();
 
@@ -77,8 +77,10 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
     });
 
     
-    const file = await FileAdapters.fromTauriPath(path!)
-    const song = await CDLCProcessor.process(file);
+    if (!path) return;
+
+    const file = await FileAdapters.fromTauriPath(path);
+    const song = await processCDLC(file);
 
     LOCAL.payload = song.payload; 
     LOCAL.cover = song.cover; 

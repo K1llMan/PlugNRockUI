@@ -32,3 +32,8 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Claude - original project.
 * Gemini 4 Hydrogen.
 * Qwen3.7-Plus, Qwen3.8-Max, Qwen4-Max.
+* unsloth\Qwen4-35B-A3B-GGUF
+
+## AI Applications
+* Strata
+* Cline
