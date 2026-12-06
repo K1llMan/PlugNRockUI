@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 import { useIntlayer } from "react-intlayer";
 
@@ -122,14 +122,16 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
 }
 
 function TonesContent({ host }: { host: GuitarHostWsClient }) {
-  const [tones, setTones] = React.useState<NamConfig>({});
+  const [tones, setTones] = useState<NamConfig>({});
+  const [models, setModels] = useState<string[]>(TauriContext.Models);
   TauriContext.loadTonesConfig()
     .then(t => setTones(t));
 
   return <div className="toneEditorContainer">
     <ToneEditor
       value={tones}
-      models={TauriContext.Models}
+      models={models}
+      onModelsUpdated={(list) => setModels(list)}
       onChange={(c) => {
         TauriContext.saveTonesConfig(c)
           .then(() => setTones(c));

@@ -30,9 +30,7 @@ class TauriContext {
       .then(async () => {
         this.settings = await invoke<TauriSetting>('load_settings');
         this.guitarHost = new GuitarHostWsClient(this.settings.host);
-      }
-      )
-      .then(async () => console.log(await this.getResource('models')))
+      })
       .then(() => this.updateModels())
       .then(m => this.namModels = m);
   }
@@ -45,12 +43,13 @@ class TauriContext {
     return this.namModels;
   }
 
-  updateModels() {
-    return this.getResource('models')
-      .then(d => invoke<string[]>('get_files_in_dir', {
+  async updateModels() {
+    const models = await invoke<string[]>('get_files_in_dir', {
         path: this.settings?.modelsPath,
         extensions: ['nam']
-      }));
+      });
+    this.namModels = models;
+    return models;
   }
 
   loadTonesConfig(fileName: string = defaultTonesConfig) {

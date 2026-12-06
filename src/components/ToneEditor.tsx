@@ -1,4 +1,4 @@
-import { open, save } from '@tauri-apps/plugin-dialog';
+import { save } from '@tauri-apps/plugin-dialog';
 import { writeTextFile } from '@tauri-apps/plugin-fs';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -6,10 +6,10 @@ import { useIntlayer } from 'react-intlayer';
 
 import { clampGain, hasFiles, ToneRow } from './ToneRow';
 import { Select } from './Select';
-import { IconCheckmark, IconDownload, IconPick, IconPlus, IconUpload, IconWave } from '../ui/Icons';
+import { IconCheckmark, IconDownload, IconPick, IconPlus, IconRestart, IconWave } from '../ui/Icons';
 
 import type { NamConfig, NamModel } from '../core/websocket/transport';
-import { FileAdapters } from '../core/files/adapters';
+import { TauriContext } from '../core/tauri/tauriContext';
 
 import '@/css/ToneEditor.css';
 
@@ -40,18 +40,20 @@ interface ToneEditorProps {
   /** Остановка препрослушивания. Вызывается при Stop, смене строки, удалении и переименовании. */
   onPreviewStop?: (toneName: string, model: NamModel) => void;
   onApplyConfig?: (config: NamConfig) => void;
+  /** Вызывается после успешного обновления списка моделей (кнопка «Обновить модели»)
+      с актуальным списком из TauriContext.Models. */
+  onModelsUpdated?: (models: string[]) => void;
 }
 
 export const ToneEditor: React.FC<ToneEditorProps> = ({
-  value, models, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig
+  value, models, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig, onModelsUpdated
 }) => {
   const {
-    tonesHeader, subtitle, applyTonesBtn, importJsonBtn, exportJsonBtn,
+    tonesHeader, subtitle, applyTonesBtn, refreshModelsBtn, exportJsonBtn,
     tableColName, tableColPath, tableColGain, emptyTitle,
     emptyHint, addBtn, dragAndDropHint, missingModelsCount, availableNamesCount,
-    undoAction, statusExportSuccess, statusImportSuccess, statusToneDeleted, statusToneRestored,
-    errorPreviewStart, errorInvalidJsonFormat, errorPresetNotObject, errorPresetMissingPath,
-    errorJsonRead, errorFileRead, errorToneAlreadyExists, errorInvalidFileExtension,
+    undoAction, statusExportSuccess, statusModelsUpdated, statusToneDeleted, statusToneRestored,
+    errorPreviewStart, errorModelsUpdate, errorToneAlreadyExists, errorInvalidFileExtension,
   } = useIntlayer('toneEditor');
 
   const names = toneNames ?? DEFAULT_TONE_NAMES;
@@ -155,7 +157,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     });
   };
 
-  /* --- Экспорт / импорт JSON --- */
+  /* --- Экспорт JSON --- */
   const handleExport = async () => {
     const filePath = await save({
       filters: [{ name: 'NAM Tones', extensions: ['json'] }],
@@ -169,58 +171,18 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     }
   };
 
-  const handleImportChange = async () => {
-    const path = await open({
-      multiple: false,
-      directory: false,
-      filters: [
-        {
-          name: 'NAM Tones',
-          extensions: ['json'],
-        }
-      ]
-    });
-
-    if (!path) return;
-    await FileAdapters.fromTauriPath(path!)
-      .then(f => f.readText())
-      .then(t => {
-        try {
-          const parsed = JSON.parse(t ?? '');
-          if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-            throw new Error(errorInvalidJsonFormat.value);
-          }
-          const validated: NamConfig = {};
-          for (const [key, val] of Object.entries(parsed)) {
-            if (val === null || typeof val !== 'object' || Array.isArray(val)) {
-              throw new Error(key + errorPresetNotObject.value);
-            }
-            const item = val as Record<string, unknown>;
-            if (typeof item.ModelPath !== 'string') {
-              throw new Error(key + errorPresetMissingPath.value);
-            }
-            const model: NamModel = { Model: item.ModelPath };
-            if (typeof item.OutputGain === 'number' && Number.isFinite(item.OutputGain)) {
-              model.OutputGain = clampGain(item.OutputGain);
-            }
-            validated[key] = model;
-          }
-          stopPreview();
-          onChange(validated);
-          setGainDrafts({});
-          setPendingName('');
-          showStatus({
-            text: statusImportSuccess.value + Object.keys(validated).length,
-            kind: 'success',
-          });
-        } catch (err) {
-          showStatus({
-            text: err instanceof Error ? err.message : errorJsonRead.value,
-            kind: 'error',
-          });
-        }
-      })
-      .catch(() => showStatus({ text: errorFileRead.value, kind: 'error' }));
+  /* --- Обновление списка моделей из каталога --- */
+  const handleRefreshModels = async () => {
+    try {
+      const list = await TauriContext.updateModels();
+      onModelsUpdated?.(list);
+      showStatus({
+        text: `${statusModelsUpdated.value} (${list.length})`,
+        kind: 'success',
+      });
+    } catch {
+      showStatus({ text: errorModelsUpdate.value, kind: 'error' });
+    }
   };
 
   /* --- Мутации таблицы --- */
@@ -302,8 +264,8 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
           <button type="button" onClick={() => onApplyConfig?.(value)} className="btn--outlined">
             <IconCheckmark />{applyTonesBtn}
           </button>
-          <button type="button" onClick={handleImportChange} className="btn--tonal">
-            <IconUpload />{importJsonBtn}
+          <button type="button" onClick={handleRefreshModels} className="btn--outlined">
+            <IconRestart />{refreshModelsBtn}
           </button>
           <button type="button" onClick={handleExport} className="btn--outlined">
             <IconDownload />{exportJsonBtn}

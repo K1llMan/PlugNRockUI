@@ -136,15 +136,6 @@
     background-color: color-mix(in srgb, var(--on-primary, #ffffff) 10%, var(--primary, #6750a4));
 }
 
-.ToneEditor .btn--tonal {
-    background-color: var(--secondary-container, #e8def8);
-    color: var(--on-secondary-container, #1d192b);
-}
-
-.ToneEditor .btn--tonal:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--on-secondary-container, #1d192b) 8%, var(--secondary-container, #e8def8));
-}
-
 .ToneEditor .btn--outlined {
     background-color: transparent;
     color: var(--primary, #6750a4);
