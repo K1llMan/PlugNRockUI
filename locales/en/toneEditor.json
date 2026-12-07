@@ -10,7 +10,6 @@
   "emptyTitle": "Tone list is empty",
   "emptyHint": "Select a tone from the list below and click 'Add'",
   "addBtn": "Add",
-  "dragAndDropHint": "You can drag and drop a .nam file directly onto a row",
   "missingModelsCount": "Without model: ",
   "availableNamesCount": "Available names: ",
   "undoAction": "Undo",

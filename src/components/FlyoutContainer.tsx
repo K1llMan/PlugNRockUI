@@ -1,100 +1,151 @@
-import React, { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { combineClassNames } from '../core/util';
 
 import '@/css/FlyoutContainer.css';
 
+export type FlyoutAlign = 'left' | 'center' | 'right';
+
 export interface FlyoutContainerProps extends React.HTMLAttributes<HTMLDivElement> {
     show?: boolean,
     component?: ReactNode,
     flyout?: ReactNode,
+    align?: FlyoutAlign,
     onShowChange?: (show: boolean) => void
 }
 
 const FLYOUT_OPEN_EVENT = 'flyout:open';
 
-export const FlyoutContainer: React.FC<FlyoutContainerProps> = ({ show, component, flyout, onShowChange, ...props }) => {
-    const [showOptions, setShowOptions] = useState(false);
+export const FlyoutContainer: React.FC<FlyoutContainerProps> = ({ 
+    show, 
+    component, 
+    flyout, 
+    align = 'left', 
+    onShowChange, 
+    ...props 
+}) => {
+    const [showOptions, setShowOptions] = useState(Boolean(show));
     const id = useId();
 
     const rootRef = useRef<HTMLDivElement>(null);
-    const flyoutContainer = useRef<HTMLDivElement>();
+    const flyoutContainer = useRef<HTMLDivElement>(null);
+
+    const onShowChangeRef = useRef(onShowChange);
+    onShowChangeRef.current = onShowChange;
+
+    const handleVisibilityChange = useCallback((nextShow: boolean) => {
+        setShowOptions((prev) => {
+            if (prev !== nextShow) {
+                onShowChangeRef.current?.(nextShow);
+            }
+            return nextShow;
+        });
+    }, []);
+
+    const updatePosition = useCallback(() => {
+        const list = flyoutContainer.current;
+        if (!list) return;
+
+        const marginOffset = 8;
+        const parent = list.parentElement;
+        if (!parent) return;
+
+        // 1. Вычисляем базовую позицию по горизонтали в зависимости от align
+        let left = parent.offsetLeft;
+
+        if (align === 'center') {
+            left = parent.offsetLeft + (parent.offsetWidth - list.offsetWidth) / 2;
+        } else if (align === 'right') {
+            left = parent.offsetLeft + parent.offsetWidth - list.offsetWidth;
+        }
+
+        // 2. Корректируем, чтобы flyout не выходил за правый и левый края экрана
+        if (left + list.offsetWidth > document.body.offsetWidth - marginOffset) {
+            left = document.body.offsetWidth - list.offsetWidth - marginOffset;
+        }
+        if (left < marginOffset) {
+            left = marginOffset;
+        }
+
+        const maxHeight = 200;
+        let top = parent.offsetTop + parent.offsetHeight + marginOffset;
+        if (top + list.offsetHeight > document.body.offsetHeight) {
+            top = parent.offsetTop - (Math.min(list.offsetHeight, maxHeight) + marginOffset);
+        }
+
+        list.style.left = `${left}px`;
+        list.style.top = `${top}px`;
+    }, [align]);
 
     useEffect(() => {
         if (!showOptions) return;
 
         const handleClickOutside = (event: MouseEvent) => {
             if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
-                setShowOptions(false);
+                handleVisibilityChange(false);
             }
         };
 
         document.addEventListener('mousedown', handleClickOutside);
         return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, [showOptions]);
+    }, [showOptions, handleVisibilityChange]);
 
     useEffect(() => {
-        // Слушаем открытие других окон
         const handleOtherOpen = (e: Event) => {
             const customEvent = e as CustomEvent<string>;
-            if (customEvent.detail !== id)
-                setShowOptions(false);
+            if (customEvent.detail !== id) {
+                handleVisibilityChange(false);
+            }
         };
 
         window.addEventListener(FLYOUT_OPEN_EVENT, handleOtherOpen);
         return () => window.removeEventListener(FLYOUT_OPEN_EVENT, handleOtherOpen);
-    }, [id]);
+    }, [id, handleVisibilityChange]);
 
     useEffect(() => {
-        onShowChange?.(showOptions);
-
-        // Если открываем текущее окно — сообщаем остальным, чтобы закрылись
-        if (showOptions)
+        if (showOptions) {
             window.dispatchEvent(new CustomEvent(FLYOUT_OPEN_EVENT, { detail: id }));
+        }
 
-        let list: HTMLDivElement | undefined = flyoutContainer.current;
-        if (list == null)
-            return;
+        const list = flyoutContainer.current;
+        if (!list) return;
 
         if (showOptions) {
-            let marginOffset = 8;
-
-            let parent: HTMLElement | null = list.parentElement;
-
-            if (parent == null)
-                return;
-
-            let left = parent.offsetLeft;
-            if (left + list.offsetWidth > document.body.offsetWidth)
-                left = document.body.offsetWidth - list.offsetWidth - marginOffset;
-
-            let maxHeight = 200;
-            let top = parent.offsetTop + parent.offsetHeight + marginOffset;
-            if (top + list.offsetHeight > document.body.offsetHeight)
-                top = parent.offsetTop - (Math.min(list.offsetHeight, maxHeight) + marginOffset);
-
-            list.style.left = `${left}px`;
-            list.style.top = `${top}px`;
+            updatePosition();
+        } else {
+            list.style.top = '0';
         }
-        else
-            list.style.top = `0`;
 
         list.style.visibility = showOptions ? 'visible' : 'hidden';
-    }, [showOptions]);
+    }, [showOptions, id, updatePosition]);
 
     useEffect(() => {
-        setShowOptions(show || false);
-    }, [show])
+        if (!showOptions) return;
 
-    return <div
-        ref={rootRef}
-        className={combineClassNames(['FlyoutContainer', props.className || ''])}
-    >
-        <div className={combineClassNames(['child', showOptions ? 'active' : ''])} onClick={(e) => setShowOptions(!showOptions)}>
-            {component}
+        window.addEventListener('resize', updatePosition);
+        return () => window.removeEventListener('resize', updatePosition);
+    }, [showOptions, updatePosition]);
+
+    useEffect(() => {
+        if (show !== undefined) {
+            setShowOptions(show);
+        }
+    }, [show]);
+
+    return (
+        <div
+            ref={rootRef}
+            className={combineClassNames(['FlyoutContainer', props.className || ''])}
+        >
+            <div
+                className={combineClassNames(['child', showOptions ? 'active' : ''])}
+                onClick={() => handleVisibilityChange(!showOptions)}
+            >
+                {component}
+            </div>
+            <div ref={flyoutContainer} className='flyout'>
+                {flyout}
+            </div>
         </div>
-        <div ref={flyoutContainer} className='flyout'>
-            {flyout}
-        </div>
-    </div>
-}
+    );
+};

@@ -1,0 +1,74 @@
+.Pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--outline-variant);
+    flex-wrap: wrap;
+}
+
+.Pagination .page-size {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--on-surface-variant);
+}
+
+.Pagination .range {
+    margin-left: 8px;
+    color: var(--on-surface-variant);
+}
+
+.Pagination .controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.Pagination .ellipsis {
+    padding: 0 4px;
+    color: var(--on-surface-variant);
+    user-select: none;
+}
+
+.Pagination .btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--on-surface);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.Pagination .btn svg {
+    width: 24px;
+    height: 24px;
+}
+
+.Pagination .btn:hover:not(:disabled):not(.active) {
+    background-color: rgba(226, 226, 233, 0.08);
+}
+
+.Pagination .btn.active {
+    background-color: var(--primary);
+    color: var(--on-primary);
+    font-weight: 600;
+}
+
+.Pagination .btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+.Pagination .nav {
+    font-size: 15px;
+}

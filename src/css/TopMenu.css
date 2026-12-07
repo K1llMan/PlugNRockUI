@@ -1,7 +1,7 @@
 .TopMenu {
     display: flex;
 
-    height: 50px;
+    height: 42px;
 
     align-items: center;
     
@@ -15,9 +15,9 @@
 
 .TopMenu .guitarControls {
     display: flex;
-    flex-flow: column;
+    align-items: center;
 
-    padding: 0 4px;
+    padding: 0 8px;
 }
 
 .TopMenu .guitarControls .child > * {
@@ -33,15 +33,22 @@
     margin-left: 4px;
 }
 
+.TopMenu .guitarControls .tuning .pitchTone {
+    margin-left: 4px;
+}
+
 .TopMenu .guitarControls .flyout {
     width: 700px;
+}
+
+.TopMenu .Search {
+    justify-self: center;
+    margin: auto;
 }
 
 .TopMenu .rightControls {
     display: flex;
     height: 100%;
-    
-    margin-left: auto;
 }
 
 .TopMenu .rightControls > * {

@@ -24,12 +24,6 @@ export default defineConfig({
     viteSingleFile(),
     viteStaticCopy({
       targets: [
-        {
-          // Берём всё содержимое папки web
-          src: 'web/**/*',
-          // Копируем в папку dist/web (укажите '.', если нужно в корень dist)
-          dest: '.'
-        },
         { src: 'src/assets/inlays', dest: '.', rename: { stripBase: 1 } }
       ]
     })    

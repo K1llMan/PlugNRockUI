@@ -43,4 +43,3 @@ export interface PhraseBar { t0: number; t1: number; lv: number; w?: number }
 export interface LyricBlock { lines: LyricLine[]; show: number; end: number; gone: number; adv: number[]; k?: number }
 export interface SynEvent { t: number; n: RNote; m: number; k: number; o: number }
 export interface LoadedSong { payload: SongPayload; cover: string; audio: Blob | null; stems: Map<string, Blob> | null }
-export type DroppedFile = File & { relPath?: string };

@@ -32,6 +32,14 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             action: () => { ui.set({ cfgOpen: !ui.get().cfgOpen }) }
         },
         {
+            id: 'search',
+            category: '',
+            title: commandTitles.search,
+            defaultKey: KeyboardKey.KeyS,
+            when: undefined,
+            action: () => { ui.set({ searchOpen: !ui.get().searchOpen }) }
+        },
+        {
             id: 'guitarOptions',
             category: '',
             title: commandTitles.guitarOptions,

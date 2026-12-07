@@ -51,7 +51,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   const {
     tonesHeader, subtitle, applyTonesBtn, refreshModelsBtn, exportJsonBtn,
     tableColName, tableColPath, tableColGain, emptyTitle,
-    emptyHint, addBtn, dragAndDropHint, missingModelsCount, availableNamesCount,
+    emptyHint, addBtn, missingModelsCount, availableNamesCount,
     undoAction, statusExportSuccess, statusModelsUpdated, statusToneDeleted, statusToneRestored,
     errorPreviewStart, errorModelsUpdate, errorToneAlreadyExists, errorInvalidFileExtension,
   } = useIntlayer('toneEditor');
@@ -363,7 +363,6 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
           </button>
         </div>
         <div className="footer-meta">
-          <span className="meta-hint">{dragAndDropHint}</span>
           {missingCount > 0 && (
             <span className="meta-warn">{missingModelsCount}{missingCount}</span>
           )}

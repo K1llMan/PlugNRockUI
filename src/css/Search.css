@@ -1,0 +1,259 @@
+.Search {
+    --lead-bg: #5c2b14;
+    --lead-fg: #ffdbcc;
+    --rhythm-bg: #144d2a;
+    --rhythm-fg: #b7f3c8;
+    --bass-bg: #0842a0;
+    --bass-fg: #d3e3fd;
+    --vocals-bg: #523f00;
+    --vocals-fg: #ffe088;
+
+    display: flex;
+    height: 100%;
+    align-items: center;
+    font-family: 'Roboto', system-ui, -apple-system, sans-serif;
+}
+
+.Search .input-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background-color: var(--surface-container);
+    border: 1px solid var(--outline-variant);
+    border-radius: 6px;
+    padding: 0 16px;
+    width: 340px;
+    transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.Search .input-wrapper:hover {
+    background-color: var(--surface-container-highest);
+}
+
+.Search .input-wrapper:focus-within {
+    background-color: var(--surface-container-highest);
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+}
+
+.search-icon {
+    display: flex;
+    width: 18px;
+    height: 18px;
+    align-items: center;
+    color: var(--on-surface-variant);
+    user-select: none;
+}
+
+.search-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--on-surface);
+    font-size: 14px;
+    line-height: 20px;
+    letter-spacing: 0.25px;
+}
+
+.search-input::placeholder {
+    color: var(--on-surface-variant);
+}
+
+.search-clear-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    color: var(--on-surface-variant);
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.search-clear-btn:hover {
+    background-color: rgba(226, 226, 233, 0.08);
+    color: var(--on-surface);
+}
+
+/* MD3 Menu / Dialog Surface for Flyout */
+.container {
+    display: flex;
+    flex-direction: column;
+    width: 1200px;
+    max-width: 95vw;
+    background-color: var(--surface-container);
+    color: var(--on-surface);
+    font-size: 13px;
+    overflow: hidden;
+}
+
+/* Filter Bar */
+.Search .filters {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--outline-variant);
+    flex-wrap: wrap;
+}
+
+.Search .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.Search .filter-group label {
+    color: var(--on-surface-variant);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.4px;
+}
+
+/* MD3 Filter Chips */
+.Search .arr-toggles {
+    display: flex;
+    gap: 6px;
+}
+
+.filter-chip {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--outline);
+    background-color: transparent;
+    color: var(--on-surface-variant);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.1px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.filter-chip:hover {
+    background-color: rgba(226, 226, 233, 0.08);
+    color: var(--on-surface);
+}
+
+.filter-chip.selected {
+    background-color: var(--secondary-container);
+    color: var(--on-secondary-container);
+    border-color: transparent;
+}
+
+.Search .results-count {
+    margin-left: auto;
+    color: var(--on-surface-variant);
+    font-size: 12px;
+}
+
+.Search .results-count strong {
+    color: var(--primary);
+    font-weight: 600;
+}
+
+/* Flex Table Header */
+.Search .container > .header {
+    display: flex;
+    align-items: center;
+    background-color: var(--surface-container-high);
+    border-bottom: 1px solid var(--outline-variant);
+    font-weight: 500;
+    font-size: 12px;
+    letter-spacing: 0.4px;
+    color: var(--on-surface-variant);
+    padding: 10px 16px;
+    user-select: none;
+}
+
+/* Flex Table Body */
+.Search .container > .body {
+    display: flex;
+    flex-grow: 1;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.Search .row {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--outline-variant);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.Search .row:last-child {
+    border-bottom: none;
+}
+
+.Search .row:hover {
+    background-color: var(--surface-container-highest);
+}
+
+.Search .empty {
+    padding: 32px 16px;
+    text-align: center;
+    color: var(--on-surface-variant);
+    font-size: 14px;
+}
+
+/* Flex Columns */
+.Search .cell {
+    padding: 0 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.Search .cell.sortable {
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+.Search .cell.sortable:hover {
+    color: var(--primary);
+}
+
+.Search .sort-icon {
+    font-size: 10px;
+    margin-left: 4px;
+}
+
+.Search .sort-icon.inactive {
+    opacity: 0.4;
+}
+
+.Search .sort-icon.active {
+    color: var(--primary);
+}
+
+.Search .col-artist   { flex: 2; width: 120px; font-weight: 500; color: var(--on-surface); }
+.Search .col-title    { flex: 2.5; width: 140px; color: var(--primary); font-weight: 500; }
+.Search .col-album    { flex: 2; width: 120px; color: var(--on-surface-variant); }
+.Search .col-year    { flex: 0.6; width: 65px; text-align: center; color: var(--on-surface-variant); }
+.Search .col-duration { flex: 1.3; width: 65px; text-align: center; color: var(--on-surface-variant); }
+.Search .col-tuning   { flex: 1.1; width: 65px; color: var(--on-surface); }
+.Search .col-updated  { flex: 1.1; width: 85px; color: var(--on-surface-variant); }
+.Search .col-arr      { flex: 1.3; width: 105px; display: flex; gap: 4px; justify-content: flex-end; }
+
+/* MD3 Tonal Arrangement Badges */
+.arr-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.arr-L { background-color: var(--lead-bg); color: var(--lead-fg); }
+.arr-R { background-color: var(--rhythm-bg); color: var(--rhythm-fg); }
+.arr-B { background-color: var(--bass-bg); color: var(--bass-fg); }
+.arr-V { background-color: var(--vocals-bg); color: var(--vocals-fg); }

@@ -10,7 +10,6 @@
   "emptyTitle": "Список тонов пуст",
   "emptyHint": "Выберите тон из списка ниже и нажмите 'Добавить'",
   "addBtn": "Добавить",
-  "dragAndDropHint": "Файл .nam можно перетащить прямо на строку",
   "missingModelsCount": "Без модели: ",
   "availableNamesCount": "Доступно имён: ",
   "undoAction": "Отменить",

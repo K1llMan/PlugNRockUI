@@ -118,6 +118,13 @@ pub fn save_nam_config(
 /// Список файлов моделей
 #[tauri::command]
 fn get_files_in_dir(path: String, extensions: Option<Vec<String>>) -> Result<Vec<String>, String> {
+    let dir_path = Path::new(&path);
+
+    // Если директория не существует (или это не директория), возвращаем пустой массив
+    if !dir_path.is_dir() {
+        return Ok(Vec::new());
+    }
+
     let entries = fs::read_dir(&path)
         .map_err(|e| format!("Не удалось прочитать директорию: {}", e))?;
 

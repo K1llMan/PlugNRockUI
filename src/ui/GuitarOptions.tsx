@@ -122,10 +122,8 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
 }
 
 function TonesContent({ host }: { host: GuitarHostWsClient }) {
-  const [tones, setTones] = useState<NamConfig>({});
+  const [tones, setTones] = useState<NamConfig>(TauriContext.NAMConfig);
   const [models, setModels] = useState<string[]>(TauriContext.Models);
-  TauriContext.loadTonesConfig()
-    .then(t => setTones(t));
 
   return <div className="toneEditorContainer">
     <ToneEditor
@@ -163,7 +161,7 @@ function GuitarControlsFlyout({ host }: { host: GuitarHostWsClient }) {
     {
       id: 'tones',
       label: tonesHeader,
-      content: <TonesContent host={host}/>,
+      content: <TonesContent host={host} />,
       //disabledContent: !connected
     },
   ];
@@ -180,16 +178,16 @@ function GuitarControlsComponent({ host }: { host: GuitarHostWsClient }) {
   const s = useUi((x) => x);
   const tuning = TuningUtils.tuning(s.guitarType, s.guitarTuning);
 
-  return <div className='guitarControls stack' title={shortcuts.tooltip('guitarOptions')}>
+  return <div className='guitarControls' title={shortcuts.tooltip('guitarOptions')}>
     <div className='tuning'>
       <div
         className={combineClassNames(['status', 'hostStatus', s.guitarHostConnected ? 'connected' : 'disconnected'])}
         title={s.guitarHostConnected ? hostConnected : hostDisconnected}>
       </div>
       <Tuning tuning={tuning} colors={LANE} />
-    </div>
-    <div className='pitchTone'>
-      Pitch: {host.pitch}
+      <div className='pitchTone'>
+        Pitch: {host.pitch}
+      </div>
     </div>
   </div>;
 }

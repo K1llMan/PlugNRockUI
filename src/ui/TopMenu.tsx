@@ -1,4 +1,3 @@
-import { open } from '@tauri-apps/plugin-dialog';
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import React, { useEffect, useState } from 'react';
@@ -7,17 +6,14 @@ import { useIntlayer, useLocale } from 'react-intlayer';
 
 import Options from './Options';
 import GuitarOptions from './GuitarOptions';
+import { Search } from "../components/Search";
 import { IconClose, IconMaximize, IconMinimize, IconRestore } from "./Icons";
 
 import { setPref } from '../core/prefs';
-import { useUi } from '../core/store';
+import { ui, useUi } from '../core/store';
 import { Select } from '../components/Select';
 
 import '@/css/TopMenu.css';
-
-import { FileAdapters } from '../core/files/adapters';
-import { LOCAL, showSong } from '../core/session';
-import { processCDLC } from '../core/files/worker/cdlcWorker';
 
 const appWindow = getCurrentWindow();
 
@@ -64,40 +60,17 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
 
   const s = useUi((x) => x);
 
-  const openFile = async () => {
-    const path = await open({
-      multiple: false,
-      directory: false,
-      filters: [
-        {
-          name: 'Arrangements',
-          extensions: [ 'psarc', 'xml', 'feedpak', 'sloppak', 'json']
-        }
-      ]
-    });
-
-    
-    if (!path) return;
-
-    const file = await FileAdapters.fromTauriPath(path);
-    const song = await processCDLC(file);
-
-    LOCAL.payload = song.payload; 
-    LOCAL.cover = song.cover; 
-    LOCAL.audio = song.audio; 
-    LOCAL.stems = song.stems;
-    await showSong();
-  }
-
   return (
     <div className="TopMenu" data-tauri-drag-region>
       <GuitarOptions />
-
+      <Search
+        show={s.searchOpen}
+        onShowChange={(show) => ui.set({ searchOpen: show })}
+      />
       <div className='rightControls'>
         <div className='lang'>
           <LocaleSelector locale={s.locale} />
         </div>
-        <button onClick={openFile}>test</button>
         <Options />
         <div className="titlebar-controls">
           <button

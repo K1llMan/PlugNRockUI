@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
 
 import { GuitarHostWsClient } from '../websocket/guitarHostWsClient';
-import type { TauriSetting } from './interfaces';
+import type { TauriSetting as TauriSettings } from './interfaces';
 import type { NamConfig } from '../websocket/transport';
 
 const defaultTonesConfig = "tones.json";
@@ -12,8 +12,9 @@ const defaultTonesConfig = "tones.json";
  */
 class TauriContext {
   private portableDir: string = '';
-  private settings: TauriSetting | null = null;
+  private settings: TauriSettings | null = null;
   private guitarHost: GuitarHostWsClient | null = null;
+  private namConfig: NamConfig = {};
   private namModels: string[] = [];
 
   constructor() {
@@ -23,16 +24,28 @@ class TauriContext {
     return join(this.portableDir, dir);
   }
 
+  private initGuitarHost() {
+    this.guitarHost = new GuitarHostWsClient(this.settings!.host);
+    this.guitarHost.on('open', () => {
+      this.guitarHost?.initNAM(this.namConfig)
+    });
+  }
+
   async init() {
     await invoke<string>('get_portable_path')
       .then(dir => this.portableDir = dir)
-      .then(() => invoke<TauriSetting>('load_settings'))
-      .then(async () => {
-        this.settings = await invoke<TauriSetting>('load_settings');
-        this.guitarHost = new GuitarHostWsClient(this.settings.host);
-      })
-      .then(() => this.updateModels())
-      .then(m => this.namModels = m);
+      .then(async () => this.settings = await invoke<TauriSettings>('load_settings'))
+      .then(async () => this.namConfig = await this.loadTonesConfig())
+      .then(() => this.initGuitarHost())
+      .then(async () => this.namModels = await this.updateModels())
+      .then(() => {
+        console.log('Tauri context initialized.');
+        /*
+        console.log(this.settings);
+        console.log(this.namConfig);
+        console.log(this.Models);
+        */
+      });
   }
 
   get GuitarHost() {
@@ -42,12 +55,16 @@ class TauriContext {
   get Models() {
     return this.namModels;
   }
+  get NAMConfig() {
+    return this.namConfig;
+  }
 
   async updateModels() {
     const models = await invoke<string[]>('get_files_in_dir', {
-        path: this.settings?.modelsPath,
-        extensions: ['nam']
-      });
+      path: this.settings?.modelsPath,
+      extensions: ['nam']
+    });
+
     this.namModels = models;
     return models;
   }

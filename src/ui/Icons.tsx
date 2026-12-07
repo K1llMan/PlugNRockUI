@@ -30,6 +30,11 @@ import IconMinimize from '@/assets/minimize.svg?react';
 import IconMaximize from '@/assets/maximize.svg?react';
 import IconRestore from '@/assets/restore.svg?react';
 import IconClose from '@/assets/close.svg?react';
+import IconSearch from '@/assets/search.svg?react';
+import IconChevronDoubleLeft from '@/assets/chevron-double-left.svg?react';
+import IconChevronDoubleRight from '@/assets/chevron-double-right.svg?react';
+import IconChevronLeft from '@/assets/chevron-left.svg?react';
+import IconChevronRight from '@/assets/chevron-right.svg?react';
 
 export const IconMute = ({ on }: { on: boolean }) => on ? <IconVolumeOff /> : <IconVolumeOn />;
 
@@ -38,5 +43,6 @@ export {
     IconPlay, IconPause, IconStop, IconRestart, IconPrev, IconNext, IconSpeed, IconLoop,
     IconClick, IconSynth, IconTab, IconOpen, IconGear, IconGuitar, IconHeadstock, IconStem, IconDrop,
     IconFolder, IconTrash, IconUpload, IconDownload, IconWave, IconPick, IconPlus,
-    IconMinimize, IconMaximize, IconRestore, IconClose
+    IconMinimize, IconMaximize, IconRestore, IconClose, IconSearch,
+    IconChevronDoubleLeft, IconChevronDoubleRight, IconChevronLeft, IconChevronRight
 }

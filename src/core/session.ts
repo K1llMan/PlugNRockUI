@@ -11,8 +11,6 @@ import { resize } from '../render/surface';
 import { startFrames } from './frame';
 import { SYNTH } from './synth';
 import { loadPrefs } from './prefs';
-import { startWorker } from './files';
-import { loadStatics } from './files';
 import { TauriContext } from './tauri/tauriContext';
 
 export const LOCAL: {
@@ -175,9 +173,6 @@ export async function boot() {
     resize();
     startFrames();
 
-    startWorker().then((w) => {
-      if (!w) return loadStatics();
-    }).catch(() => { /* откроем в странице */ });
     idle();
     ui.set({ title: 'Play Song', artist: 'no song open' });
     showHint(true);

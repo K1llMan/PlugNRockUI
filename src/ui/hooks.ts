@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
-import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { STATE } from '../core/state';
 import { ui, inputLocked } from '../core/store';
 import { unlockAudio } from '../core/audio';
 import { savePrefs } from '../core/prefs';
 import { clamp } from '../core/util';
-import { openDropped, readTree } from '../core/files';
-import type { DroppedFile } from '../types';
+import { processSource } from '../core/files';
+import { FileAdapters } from '../core/files/adapters';
+import type { TauriFile } from '../core/tauri/tauriDragBridge';
 
 export function useGlobalInput() {
   useEffect(() => {
@@ -44,30 +44,60 @@ export function useGlobalInput() {
     let depth = 0;
     const has = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
     const enter = (e: DragEvent) => {
-      if (!has(e)) 
-        return; 
-      e.preventDefault(); 
-      if (inputLocked()) 
-        return; 
-      depth++; 
-      ui.set({ dropActive: true }); 
+      if (!has(e))
+        return;
+      e.preventDefault();
+      if (inputLocked())
+        return;
+      depth++;
+      ui.set({ dropActive: true });
     };
     const over = (e: DragEvent) => { if (!has(e)) return; e.preventDefault(); e.dataTransfer!.dropEffect = inputLocked() ? 'none' : 'copy'; };
     const leave = (e: DragEvent) => { if (!has(e)) return; if (--depth <= 0) { depth = 0; ui.set({ dropActive: false }); } };
-    const drop = (e: DragEvent) => {
+    const drop = async (e: DragEvent) => {
       if (!has(e)) return;
-      e.preventDefault(); depth = 0; ui.set({ dropActive: false });
+      e.preventDefault();
+      depth = 0;
+      ui.set({ dropActive: false });
       if (inputLocked()) return;
-      const ents = [...(e.dataTransfer!.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean) as FileSystemEntry[];
-      if (ents.some((x) => x.isDirectory)) { readTree(ents).then((l) => { if (l.length) void openDropped(l); }); return; }
-      const files = [...(e.dataTransfer!.files || [])] as DroppedFile[];
-      if (files.length)
-        void openDropped(files);
+
+      if (!e.dataTransfer?.files || e.dataTransfer?.files.length == 0)
+        return;
+
+      let processPath;
+
+      // Один элемент
+      if (e.dataTransfer?.files.length == 1)
+        processPath = (e.dataTransfer?.files[0] as TauriFile).path;
+      else {
+        // Множество элементов
+        const getPath = (fileName: string) => {
+          const lastSlashIndex = Math.max(
+            fileName.lastIndexOf('/'),
+            fileName.lastIndexOf('\\')
+          );
+
+          return lastSlashIndex === -1 ? '' : fileName.substring(0, lastSlashIndex);
+        }
+
+        const paths = new Set([...e.dataTransfer?.files || []]
+          .map((v) => getPath((v as TauriFile).path))
+        );
+
+        // Не смогли определить единый путь
+        if (paths.size > 1)
+          return;
+
+        processPath = paths.values().next().value;
+      }
+
+      if (processPath)
+        processSource(await FileAdapters.fromTauriPath(processPath));
     };
 
-    window.addEventListener('dragenter', enter); 
+    window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);
-    window.addEventListener('dragleave', leave); 
+    window.addEventListener('dragleave', leave);
     window.addEventListener('drop', drop);
 
     return () => {
