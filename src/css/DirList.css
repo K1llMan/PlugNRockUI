@@ -1,0 +1,172 @@
+/* DirList — основная кнопка с общим обработчиком и меню по наведению со списком папок.
+   Цвета — токены Material Design 3. */
+
+.DirList {
+    display: inline-flex;
+    padding: 4px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 8px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.DirList *,
+.DirList *::before,
+.DirList *::after {
+    box-sizing: border-box;
+}
+
+/* Подсветка при перетаскивании папки на компонент */
+.DirList.drop {
+    border-color: var(--primary);
+    background-color: var(--surface-container-high);
+}
+
+.DirList svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* ---------- Панель инструментов ---------- */
+.DirList .toolbar {
+    display: inline-flex;
+    align-items: stretch;
+    gap: 4px;
+}
+
+.DirList .toolbar button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 32px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.DirList .toolbar .btn--main {
+    width: 32px;
+    padding: 0;
+    background-color: var(--primary);
+    color: var(--on-primary);
+}
+
+.DirList .btn--main:hover:not(:disabled) {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.DirList .btn--main:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+.DirList .btn--arrow {
+    width: 32px;
+    padding: 0;
+    border: 1px solid var(--outline-variant);
+    color: var(--on-surface-variant);
+}
+
+.DirList .btn--arrow:hover,
+.DirList .btn--arrow.on {
+    background-color: var(--surface-container-high);
+    color: var(--on-surface);
+}
+
+.DirList .btn--arrow svg {
+    transition: transform 0.15s ease;
+}
+
+.DirList .btn--arrow.on svg {
+    transform: rotate(180deg);
+}
+
+/* ---------- Меню по наведению ---------- */
+.DirList .menu-wrap {
+    position: relative;
+}
+
+.DirList .menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 280px;
+    max-width: 380px;
+    max-height: 280px;
+    overflow-y: auto;
+    padding: 6px;
+    border: 1px solid var(--outline-variant);
+    border-radius: 8px;
+    background-color: var(--surface-container-high);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.DirList .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
+.DirList .menu-item .path {
+    flex: 1;
+    min-width: 0;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* Хвост пути виден целиком, многоточие — спереди */
+    direction: rtl;
+    text-align: left;
+}
+
+.DirList .menu-item button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    flex: none;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--on-surface-variant);
+    cursor: pointer;
+}
+
+.DirList .menu-item button:hover {
+    background-color: var(--surface-container-highest);
+    color: var(--on-surface);
+}
+
+.DirList .btn--delete:hover {
+    color: var(--error);
+}
+
+/* ---------- Пункт «Добавить» ---------- */
+.DirList .menu-add {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--primary);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.DirList .menu-add:hover {
+    background-color: var(--surface-container-highest);
+}

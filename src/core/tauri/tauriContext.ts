@@ -60,6 +60,10 @@ class TauriContext {
     return this.namConfig;
   }
 
+  get Settings() {
+    return this.settings;
+  }
+
   async updateModels() {
     const models = await invoke<string[]>('get_files_in_dir', {
       path: this.settings?.modelsPath,

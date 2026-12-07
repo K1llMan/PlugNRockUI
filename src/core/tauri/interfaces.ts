@@ -3,6 +3,7 @@ import type { SongMeta } from '../../types';
 export interface TauriSettings {
     host: string;
     modelsPath: string;
+    songPaths: string[];
 }
 
 /// Параметры поискового запроса к локальной БД (фильтрация, сортировка, пагинация)
