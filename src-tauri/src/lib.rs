@@ -1,4 +1,5 @@
 mod commands;
+mod db;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -47,7 +48,12 @@ pub fn run() {
             let portable_dir = get_portable_dir().expect("Ошибка получения пути");
 
             // Сохраняем путь в управляемое состояние (State)
-            app.manage(PortablePath(portable_dir));
+            app.manage(PortablePath(portable_dir.clone()));
+
+            // Инициализируем локальную базу данных метаданных поиска
+            let db_path = portable_dir.join("search.db");
+            let db_conn = db::init_db(&db_path).expect("Ошибка инициализации локальной базы данных");
+            app.manage(db::DbState(Mutex::new(db_conn)));
 
             // Важно: не забудьте зарегистрировать BackendProcess в State,
             // так как он используется ниже при спавне и при выходе

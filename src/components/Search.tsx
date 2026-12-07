@@ -3,256 +3,62 @@ import { useIntlayer } from 'react-intlayer';
 
 import { FlyoutContainer } from './FlyoutContainer';
 import { Pagination } from './Pagination';
-import { Select } from './Select';
 import { IconClose, IconSearch } from '../ui/Icons';
+import { TauriContext } from '../core/tauri/tauriContext';
+import type { SongMeta } from '../types';
 
 import '@/css/Search.css';
 
-export interface SongItem {
-    id: string;
-    artist: string;
-    title: string;
-    album: string;
-    year: number;
-    duration: string;
-    durationSec: number;
-    tuning: string;
-    version: string;
-    added: string;
-    updated: string;
-    arrangements: ('L' | 'R' | 'B' | 'V')[];
-    platforms: ('PC' | 'Mac' | 'PS3' | 'Xbox')[];
-}
-
-const MOCK_SONGS: SongItem[] = [
-    {
-        id: '1',
-        artist: 'Funeral For A Friend',
-        title: "This Year's Most Open Heartbreak",
-        album: 'Seven Ways to Scream Your Name',
-        year: 2000,
-        duration: '2:54',
-        durationSec: 174,
-        tuning: 'Eb Drop Db',
-        version: '1',
-        added: '2023-09-03',
-        updated: '2023-09-03',
-        arrangements: ['L', 'R', 'B', 'V'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '2',
-        artist: 'Der Weg Einer Freiheit',
-        title: 'Am Rande der Dunkelheit',
-        album: 'Noktvrn',
-        year: 2001,
-        duration: '8:18',
-        durationSec: 498,
-        tuning: 'Eb Standard',
-        version: '1.1',
-        added: '2023-08-06',
-        updated: '2023-09-03',
-        arrangements: ['L', 'R', 'B'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '3',
-        artist: 'Scorpions',
-        title: 'Pictured Life',
-        album: 'Virgin Killer',
-        year: 2010,
-        duration: '3:23',
-        durationSec: 203,
-        tuning: 'E Standard',
-        version: '1',
-        added: '2023-09-03',
-        updated: '2023-09-03',
-        arrangements: ['L', 'R', 'B', 'V'],
-        platforms: ['PC', 'Mac', 'PS3']
-    },
-    {
-        id: '4',
-        artist: 'Machine Head',
-        title: 'SLAUGHTER THE MARTYR',
-        album: 'ØF KINGDØM AND CRØWN',
-        year: 1967,
-        duration: '10:28',
-        durationSec: 628,
-        tuning: 'C# Drop B',
-        version: '1.3',
-        added: '2023-03-14',
-        updated: '2023-09-03',
-        arrangements: ['L', 'R', 'B', 'V'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '5',
-        artist: 'King Gnu',
-        title: 'SPECIALZ',
-        album: 'SPECIALZ (Single)',
-        year: 2000,
-        duration: '3:59',
-        durationSec: 239,
-        tuning: 'E Standard',
-        version: '1',
-        added: '2023-09-03',
-        updated: '2023-09-03',
-        arrangements: ['L', 'R', 'B', 'V'],
-        platforms: ['PC']
-    },
-    {
-        id: '6',
-        artist: 'Weezer',
-        title: 'Anonymous',
-        album: 'Everything Will Be Alright In The End',
-        year: 2000,
-        duration: '3:19',
-        durationSec: 199,
-        tuning: 'Eb Standard',
-        version: '1',
-        added: '2023-09-03',
-        updated: '2023-09-03',
-        arrangements: ['L', 'R', 'B'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '7',
-        artist: 'Deicide',
-        title: 'Seal The Tomb Below',
-        album: 'Overtures of Blasphemy',
-        year: 2000,
-        duration: '2:57',
-        durationSec: 177,
-        tuning: 'C# Standard',
-        version: '2',
-        added: '2023-03-24',
-        updated: '2023-09-03',
-        arrangements: ['L', 'R', 'B'],
-        platforms: ['PC']
-    },
-    {
-        id: '8',
-        artist: 'Nickelback',
-        title: "Savin' Me",
-        album: 'All The Right Reasons',
-        year: 2000,
-        duration: '3:42',
-        durationSec: 222,
-        tuning: 'C Standard',
-        version: '1',
-        added: '2023-09-03',
-        updated: '2023-09-03',
-        arrangements: ['L', 'R', 'B', 'V'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '9',
-        artist: 'Necrophagist',
-        title: 'Fermented Offal Discharge',
-        album: 'Onset of Putrefaction',
-        year: 2000,
-        duration: '4:59',
-        durationSec: 299,
-        tuning: 'D Standard',
-        version: '3',
-        added: '2023-08-20',
-        updated: '2023-09-03',
-        arrangements: ['L', 'B'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '10',
-        artist: 'Omoi',
-        title: 'Greenlights Serenade',
-        album: 'Hatsune Miku Magical Mirai 2018',
-        year: 2000,
-        duration: '4:15',
-        durationSec: 255,
-        tuning: 'E Standard',
-        version: '1.1',
-        added: '2023-09-02',
-        updated: '2023-09-02',
-        arrangements: ['L', 'R', 'B', 'V'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '11',
-        artist: 'Militarie Gun',
-        title: "Ain't No Flowers",
-        album: 'All Roads Lead To The Gun',
-        year: 2000,
-        duration: '2:03',
-        durationSec: 123,
-        tuning: 'E Standard',
-        version: '1',
-        added: '2023-09-02',
-        updated: '2023-09-02',
-        arrangements: ['L', 'R', 'B'],
-        platforms: ['PC']
-    },
-    {
-        id: '12',
-        artist: 'Dying Wish',
-        title: 'Lost In The Fall',
-        album: 'Symptoms Of Survival',
-        year: 2000,
-        duration: '4:04',
-        durationSec: 244,
-        tuning: 'C Drop Bb',
-        version: '1',
-        added: '2023-09-02',
-        updated: '2023-09-02',
-        arrangements: ['L', 'R', 'B'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '13',
-        artist: 'Big Star',
-        title: 'The Ballad of El Goodo',
-        album: '#1 Record',
-        year: 2000,
-        duration: '4:28',
-        durationSec: 268,
-        tuning: 'E Standard',
-        version: '1',
-        added: '2023-09-02',
-        updated: '2023-09-02',
-        arrangements: ['L', 'R', 'B', 'V'],
-        platforms: ['PC', 'Mac']
-    },
-    {
-        id: '14',
-        artist: 'Utsu-P',
-        title: 'RRRRafflesia',
-        album: 'HAPPYPILLS',
-        year: 2000,
-        duration: '3:14',
-        durationSec: 194,
-        tuning: 'Eb Standard',
-        version: '2',
-        added: '2022-10-21',
-        updated: '2023-09-02',
-        arrangements: ['L', 'R', 'B', 'V'],
-        platforms: ['PC']
-    }
+// Компактное представление мок-данных: [артист, название, альбом, год, длительность (сек), обложка]
+const MOCK_RAW: [string, string, string, number, number, boolean][] = [
+    ['Funeral For A Friend', "This Year's Most Open Heartbreak", 'Seven Ways to Scream Your Name', 2000, 174, true],
+    ['Der Weg Einer Freiheit', 'Am Rande der Dunkelheit', 'Noktvrn', 2001, 498, false],
+    ['Scorpions', 'Pictured Life', 'Virgin Killer', 2010, 203, false],
+    ['Machine Head', 'SLAUGHTER THE MARTYR', 'ØF KINGDØM AND CRØWN', 1967, 628, true],
+    ['King Gnu', 'SPECIALZ', 'SPECIALZ (Single)', 2000, 239, false],
+    ['Weezer', 'Anonymous', 'Everything Will Be Alright In The End', 2000, 199, false],
+    ['Deicide', 'Seal The Tomb Below', 'Overtures of Blasphemy', 2000, 177, false],
+    ['Nickelback', "Savin' Me", 'All The Right Reasons', 2000, 222, true],
+    ['Necrophagist', 'Fermented Offal Discharge', 'Onset of Putrefaction', 2000, 299, false],
+    ['Omoi', 'Greenlights Serenade', 'Hatsune Miku Magical Mirai 2018', 2000, 255, true],
+    ['Militarie Gun', "Ain't No Flowers", 'All Roads Lead To The Gun', 2000, 123, false],
+    ['Dying Wish', 'Lost In The Fall', 'Symptoms Of Survival', 2000, 244, true],
+    ['Big Star', 'The Ballad of El Goodo', '#1 Record', 2000, 268, false],
+    ['Utsu-P', 'RRRRafflesia', 'HAPPYPILLS', 2000, 194, false],
 ];
 
-type SortField = 'artist' | 'title' | 'album' | 'year' | 'durationSec' | 'tuning' | 'updated';
+const MOCK_SONGS: SongMeta[] = MOCK_RAW.map(([artist, title, album, year, duration, cover]) => ({
+    title,
+    artist,
+    album,
+    year,
+    duration,
+    cover,
+    pack: `${artist} - ${title}`.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''),
+    note_offset_ms: 0,
+}));
+
+const formatDuration = (sec: number) => {
+    const s = Math.max(0, Math.round(sec));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+type SortField = 'artist' | 'title' | 'album' | 'year' | 'duration';
 type SortOrder = 'asc' | 'desc';
 
 export interface SearchProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onSelect'> {
     show?: boolean;
     onShowChange?: (show: boolean) => void;
-    items?: SongItem[];
+    items?: SongMeta[];
     initialPageSize?: number;
     pageSizeOptions?: number[];
-    onSelectSong?: (song: SongItem) => void;
+    onSelectSong?: (song: SongMeta) => void;
 }
 
 export const Search: React.FC<SearchProps> = ({
     show,
     onShowChange,
-    items = MOCK_SONGS,
+    items: itemsProp,
     initialPageSize = 10,
     pageSizeOptions = [10, 25, 50, 100],
     onSelectSong,
@@ -260,21 +66,44 @@ export const Search: React.FC<SearchProps> = ({
     ...inputProps
 }) => {
     const {
-        searchPlaceholder, clearTitle, tuningLabel, allTunings,arrangementsLabel,
-        allArrangements, foundLabel, colArtist, colTitle, colAlbum, colYear, colDuration,
-        colTuning, colUpdated,colArrangements, emptyResults
+        searchPlaceholder, clearTitle, foundLabel,
+        colArtist, colTitle, colAlbum, colYear, colDuration, emptyResults
     } = useIntlayer('search');
 
     const [internalShow, setInternalShow] = useState(Boolean(show));
     const [query, setQuery] = useState('');
-    const [selectedTuning, setSelectedTuning] = useState<string>('ALL');
-    const [selectedArr, setSelectedArr] = useState<string>('ALL');
 
-    const [sortField, setSortField] = useState<SortField>('updated');
-    const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+    const [sortField, setSortField] = useState<SortField>('title');
+    const [sortOrder, setSortOrder] = useState<SortOrder>('asc');
 
     const [currentPage, setCurrentPage] = useState<number>(1);
     const [pageSize, setPageSize] = useState<number>(initialPageSize);
+
+    // Режим БД: null — загрузка, true — данные из БД, false — fallback на моки
+    const [dbMode, setDbMode] = useState<boolean | null>(null);
+    const [dbResult, setDbResult] = useState<{ items: SongMeta[]; total: number }>({ items: [], total: 0 });
+
+    // При монтировании проверяем, есть ли данные в локальной БД
+    useEffect(() => {
+        if (itemsProp !== undefined) return;
+        let cancelled = false;
+        TauriContext.searchSongs({ page: 1, pageSize: 1, sortField: 'title', sortOrder: 'asc' })
+            .then((res) => {
+                if (cancelled) return;
+                // Если база пуста — используем моковые данные как fallback
+                setDbMode(res.total > 0);
+            })
+            .catch((err) => {
+                console.warn('Не удалось загрузить метаданные поиска из БД:', err);
+                if (!cancelled) setDbMode(false);
+            });
+        return () => { cancelled = true; };
+    }, [itemsProp]);
+
+    const dbActive = dbMode === true;
+
+    // Локальный источник данных (проп или моки) — используется, когда БД недоступна или пуста
+    const localItems = itemsProp ?? MOCK_SONGS;
 
     const tableBodyRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -298,26 +127,18 @@ export const Search: React.FC<SearchProps> = ({
         setCurrentPage(1);
     };
 
-    const availableTunings = useMemo(() => {
-        const set = new Set(items.map((item) => item.tuning));
-        return ['ALL', ...Array.from(set)];
-    }, [items]);
-
-    // Фильтрация и сортировка всего набора данных
+    // Фильтрация и сортировка локального набора данных (fallback-режим)
     const filteredAndSortedItems = useMemo(() => {
         const lowerQuery = query.trim().toLowerCase();
 
-        const filtered = items.filter((item) => {
+        const filtered = localItems.filter((item) => {
             const matchesQuery =
                 !lowerQuery ||
                 item.artist.toLowerCase().includes(lowerQuery) ||
                 item.title.toLowerCase().includes(lowerQuery) ||
                 item.album.toLowerCase().includes(lowerQuery);
 
-            const matchesTuning = selectedTuning === 'ALL' || item.tuning === selectedTuning;
-            const matchesArr = selectedArr === 'ALL' || item.arrangements.includes(selectedArr as any);
-
-            return matchesQuery && matchesTuning && matchesArr;
+            return matchesQuery;
         });
 
         return [...filtered].sort((a, b) => {
@@ -331,22 +152,44 @@ export const Search: React.FC<SearchProps> = ({
                 ? String(valA).localeCompare(String(valB))
                 : String(valB).localeCompare(String(valA));
         });
-    }, [items, query, selectedTuning, selectedArr, sortField, sortOrder]);
+    }, [localItems, query, sortField, sortOrder]);
 
     // Расчёт параметров пагинации
-    const totalItems = filteredAndSortedItems.length;
+    const totalItems = dbActive ? dbResult.total : filteredAndSortedItems.length;
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     const safeCurrentPage = Math.min(currentPage, totalPages);
 
+    // Поиск с пагинацией на стороне БД (режим БД), с debounce 250 мс
+    useEffect(() => {
+        if (!dbActive) return;
+        let cancelled = false;
+        const timer = setTimeout(() => {
+            TauriContext.searchSongs({
+                query: query.trim() || undefined,
+                sortField,
+                sortOrder,
+                page: safeCurrentPage,
+                pageSize,
+            })
+                .then((res) => {
+                    if (cancelled) return;
+                    setDbResult({ items: res.items, total: res.total });
+                })
+                .catch((err) => console.warn('Ошибка поиска:', err));
+        }, 250);
+        return () => { cancelled = true; clearTimeout(timer); };
+    }, [dbActive, query, sortField, sortOrder, safeCurrentPage, pageSize]);
+
     const paginatedItems = useMemo(() => {
+        if (dbActive) return dbResult.items;
         const startIndex = (safeCurrentPage - 1) * pageSize;
         return filteredAndSortedItems.slice(startIndex, startIndex + pageSize);
-    }, [filteredAndSortedItems, safeCurrentPage, pageSize]);
+    }, [dbActive, dbResult.items, filteredAndSortedItems, safeCurrentPage, pageSize]);
 
     // Сброс на первую страницу при изменении фильтров
     useEffect(() => {
         setCurrentPage(1);
-    }, [query, selectedTuning, selectedArr, pageSize]);
+    }, [query, pageSize]);
 
     // Прокрутка тела таблицы вверх при переключении страницы
     const handlePageChange = (page: number) => {
@@ -404,36 +247,8 @@ export const Search: React.FC<SearchProps> = ({
 
     const searchFlyout = (
         <div className="container">
-            {/* Панель фильтров */}
+            {/* Панель результатов */}
             <div className="filters">
-                <div className="filter-group">
-                    <label htmlFor="tuning-select">{tuningLabel}</label>
-                    <Select 
-                        selectedOption={selectedTuning}
-                        options={availableTunings.map((t) => ({
-                            value: t,
-                            name: t === 'ALL' ? allTunings : t
-                        }))}
-                        onChange={(value) => setSelectedTuning(value)}
-                    />
-                </div>
-
-                <div className="filter-group">
-                    <label>{arrangementsLabel}</label>
-                    <div className="arr-toggles">
-                        {(['ALL', 'L', 'R', 'B', 'V'] as const).map((arr) => (
-                            <button
-                                key={arr}
-                                type="button"
-                                className={`filter-chip ${selectedArr === arr ? 'selected' : ''}`}
-                                onClick={() => setSelectedArr(arr)}
-                            >
-                                {arr === 'ALL' ? allArrangements : arr}
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
                 <div className="results-count">
                     {foundLabel} <strong>{totalItems.toLocaleString()}</strong>
                 </div>
@@ -453,16 +268,9 @@ export const Search: React.FC<SearchProps> = ({
                 <div className="cell col-year sortable" onClick={() => handleSort('year')}>
                     {colYear} {renderSortIndicator('year')}
                 </div>                
-                <div className="cell col-duration sortable" onClick={() => handleSort('durationSec')}>
-                    {colDuration} {renderSortIndicator('durationSec')}
+                <div className="cell col-duration sortable" onClick={() => handleSort('duration')}>
+                    {colDuration} {renderSortIndicator('duration')}
                 </div>
-                <div className="cell col-tuning sortable" onClick={() => handleSort('tuning')}>
-                    {colTuning} {renderSortIndicator('tuning')}
-                </div>
-                <div className="cell col-updated sortable" onClick={() => handleSort('updated')}>
-                    {colUpdated} {renderSortIndicator('updated')}
-                </div>
-                <div className="cell col-arr">{colArrangements}</div>
             </div>
 
             {/* Тело Flex-таблицы */}
@@ -472,7 +280,7 @@ export const Search: React.FC<SearchProps> = ({
                 ) : (
                     paginatedItems.map((song) => (
                         <div
-                            key={song.id}
+                            key={song.pack}
                             className="row"
                             role="row"
                             onClick={() => {
@@ -492,17 +300,7 @@ export const Search: React.FC<SearchProps> = ({
                             <div className="cell col-year" title={song.year.toString()}>
                                 {song.year}
                             </div>                            
-                            <div className="cell col-duration">{song.duration}</div>
-                            <div className="cell col-tuning">{song.tuning}</div>
-
-                            <div className="cell col-updated">{song.updated}</div>
-                            <div className="cell col-arr">
-                                {song.arrangements.map((arr) => (
-                                    <span key={arr} className={`arr-badge arr-${arr}`}>
-                                        {arr}
-                                    </span>
-                                ))}
-                            </div>
+                            <div className="cell col-duration">{formatDuration(song.duration)}</div>
                         </div>
                     ))
                 )}
