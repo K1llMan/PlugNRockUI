@@ -1,4 +1,4 @@
-import type { SongMeta } from '../../types';
+import type { SearchMeta } from '../../types';
 
 export interface TauriSettings {
     host: string;
@@ -15,9 +15,9 @@ export interface SearchQueryParams {
     pageSize?: number;
 }
 
-/// Страница результатов поиска из локальной БД (элементы — SongMeta из src/types.ts)
+/// Страница результатов поиска из локальной БД (элементы — SearchMeta из src/types.ts)
 export interface SearchPageResult {
-    items: SongMeta[];
+    items: SearchMeta[];
     total: number;
     page: number;
     pageSize: number;

@@ -1,7 +1,9 @@
 import { convertWwiseRiffToOgg, getPackedCodebooks, type CodebooksVariant } from "ww2ogg-ts";
-import type { LoadedSong, SongMeta } from "../../../types";
+
 import { DdsDecoder } from "../formats/dds";
+
 import type { IFileProcessor, IFileSource } from "../interfaces";
+import type { Arrangement, LoadedSong, Lyrics, SearchMeta, SongMeta } from "../../../types";
 
 const AUDIO_RX = /(ogg|mp3|wav|flac|m4a|aac|opus|webm|wem)$/i;
 const IMAGE_RX = /(jpe?g|png|webp|gif|bmp|dds)$/i;
@@ -32,7 +34,7 @@ function getBlobType(audio: IFileSource) {
         : "audio/ogg";
 }
 
-export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SongMeta> {
+export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SearchMeta> {
   private processorType: string = '';
 
   constructor(type: string) {
@@ -136,6 +138,54 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SongM
       && this.checkExtensions(entry, extension);
   }
 
+  private async getSearchId(meta: SongMeta) {
+    // 1. Собираем значимые поля и нормализуем их
+    const rawParts = [
+      meta.artist,
+      meta.title,
+      meta.album,
+      meta.path,
+      this.type,
+    ].map(part => (part || '').trim().toLowerCase());
+
+    // 2. Объединяем через разделитель, который редко встречается в названиях
+    const dataString = rawParts.join('|');
+
+    // 3. Вычисляем SHA-256 хеш
+    const encoder = new TextEncoder();
+    const data = encoder.encode(dataString);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+
+    // 4. Переводим в hex-строку (64 символа) или обрезаем до 16-32 символов
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+
+    return hashHex.slice(0, 24);
+  }
+
+  protected getSearchArrangements(arrs: Arrangement[], lyrics: Lyrics | null): { arrangements: string, tuning: string } {
+    // Сборка аранжировок в строку из нулей и единиц в порядке Lead, Rhythm, Bass, Vocals
+    return {
+      arrangements: [
+
+        Number(lyrics)
+      ].join(),
+      // Заглушка, должен браться из первой доступной аранжировки
+      tuning: 'E Standard'
+    }
+  }
+
+  protected async fillCommonSearchMeta(fileSource: IFileSource, meta: SongMeta, cover: IFileSource | null)
+    : Promise<Omit<SearchMeta, "tuning" | "arrangements">> {
+    return {
+      ...meta,
+      id: await this.getSearchId(meta),
+      type: this.type,
+      coverImage: meta.cover ? await this.getCover(cover!) : undefined,
+      updated: new Date((await fileSource.stat()).lastModified || 0)
+    }
+  }
+
   get type() {
     return this.processorType
   }
@@ -143,7 +193,7 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, SongM
   supports(entry: IFileSource): boolean | Promise<boolean> {
     throw new Error("Method not implemented.");
   }
-  extractMetadata(entry: IFileSource): Promise<SongMeta> {
+  extractMetadata(entry: IFileSource): Promise<SearchMeta> {
     throw new Error("Method not implemented.");
   }
   process(entry: IFileSource): Promise<LoadedSong> {

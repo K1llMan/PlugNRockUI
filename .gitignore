@@ -9,3 +9,4 @@ src-tauri/target/*
 src-tauri/gen/*
 src-tauri/binaries/*
 src-tauri/portable_data/
+TODO.*

@@ -11,14 +11,70 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Automatic pitch shifting from selected tuning.
 * Guitar tuner.
 * Tauri as desktop app.
+* Automatic tone switch for standart tones set.
 * More to go...
 
 ## Ideas
 * NAM tones collection editing and applying to standart tones set or individual for song.
-* Automatic tone switch for standart tones set.
 * Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals)
 * Song caching and searching.
 * Guitars presets for automatic tuning select.
+* Guitar Pro format.
+
+## Building from Source
+
+### Prerequisites
+
+Make sure you have the following tools and SDKs installed on your system:
+
+* **[Git](https://git-scm.com)**
+* **[Node.js](https://nodejs.org)** (`>= 20.x`) & **[Yarn](https://yarnpkg.com)**
+* **[Rust & Cargo](https://rust-lang.org)** (latest stable)
+* **[.NET 10 SDK](https://microsoft.com)**
+* **Tauri System Dependencies:** Follow the official [Tauri Prerequisites Guide](https://tauri.app) for your OS (WebView2 on Windows, Xcode Command Line Tools on macOS, or `webkit2gtk` / `build-essential` on Linux).
+
+Tested on `Node.js 26.13.0`, .`Net 10`, `Rust 1.92`.
+
+### Build Steps
+
+1. **Clone the guitar host repository:**
+   ```bash
+   git clone https://github.com/K1llMan/PlugNRockGuitarHost.git
+   cd PlugNRockGuitarHost
+   ```
+
+2. **Build guitar host app:**
+    ```bash
+    dotnet publish -c Release 
+    ```
+
+3. **Clone the ui repository:**
+   ```bash
+   git clone https://github.com/K1llMan/PlugNRockUI.git
+   cd PlugNRockUI
+   ```
+
+4. **Copy guitar host sidecar artifact to src-tauri/binaries.**
+   > [!IMPORTANT]
+   > Tauri requires external sidecar binaries to include the target triple suffix (e.g., `PlugNRockGuitarHost-x86_64-pc-windows-msvc.exe`). Make sure the output binary matches the name defined in `tauri.conf.json`.
+
+5. **Compile sources:**
+   ```bash
+   yarn tauri build
+   ```   
+
+The compiled installer and executable will be located in:
+`src-tauri/target/release/bundle/`    
+
+### Development Mode
+
+To run the application locally with hot-reload:
+
+```bash
+yarn tauri dev
+```
+
+Portable directory mapped to `src-tauri/portable_data`, `vite` proxies web socket connection to `ws://localhost:5000` by default.
 
 ## Third-party code
 * [**@msgpack/msgpack**](https://github.com) 3.1.3, ISC
@@ -32,7 +88,7 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Claude - original project.
 * Gemini 4 Hydrogen.
 * Qwen3.7-Plus, Qwen3.8-Max, Qwen4-Max.
-* unsloth\Qwen4-35B-A3B-GGUF
+* unsloth\Qwen4-35B-A3B-UD-Q4_K_XL.
 
 ## AI Applications
 * Strata

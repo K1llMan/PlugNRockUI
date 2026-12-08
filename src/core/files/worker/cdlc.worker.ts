@@ -35,6 +35,8 @@ async function runProcess(msg: ProcessRequest): Promise<void> {
   const root = new WorkerProxySource(msg.root, bridge);
 
   try {
+    console.log(await CDLCProcessor.extractMetadataBatch([root]));
+
     const song: LoadedSong = await CDLCProcessor.process(root);
     const result: WorkerSongResult = {
       payload: song.payload,

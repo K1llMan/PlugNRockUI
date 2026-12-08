@@ -1,4 +1,6 @@
-import type { Arrangement, Beat, LoadedSong, LyricLine, Section, SongMeta, SongPayload, ToneDescription, } from "../../../types";
+import type { 
+    Arrangement, Beat, LoadedSong, Lyrics, SearchMeta, Section, SongMeta, SongPayload, ToneDescription, 
+} from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import { XmlArrangement } from "./XmlArrangement";
 import type { IFileSource } from "../interfaces";
@@ -59,7 +61,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
         return false;
     }
 
-    async extractMetadata(entry: IFileSource): Promise<SongMeta> {
+    async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
         if (!entry.isDirectory) {
             throw new Error("XmlFolderArrangement expects a directory entry");
         }
@@ -88,7 +90,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
         }
 
         const coverFile = await this.findCoverFile(files);
-        return this.mergeMetadata(metas, entry.name, Boolean(coverFile));
+        return this.mergeMetadata(metas, entry.fullPath, Boolean(coverFile));
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {
@@ -125,11 +127,11 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
         }));
 
         const coverFile = await this.findCoverFile(files);
-        const mergedMeta = this.mergeMetadata(metaEntries, entry.name, Boolean(coverFile));
+        const mergedMeta = this.mergeMetadata(metaEntries, entry.fullPath, Boolean(coverFile));
 
         let beats: Beat[] = [];
         let sections: Section[] = [];
-        let lyrics: { lines: LyricLine[]; source?: string; error?: string } = {
+        let lyrics: Lyrics = {
             lines: [],
             source: "",
         };
@@ -185,7 +187,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
 
     private mergeMetadata(
         items: Array<{ file: IFileSource; meta: SongMeta }>,
-        folderName: string,
+        path: string,
         hasCover: boolean
     ): SongMeta {
         let title = "";
@@ -221,7 +223,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
 
         if (!title) {
             const firstNonEmpty = items.find((i) => Boolean(i.meta.title))?.meta.title;
-            title = firstNonEmpty || folderName;
+            title = firstNonEmpty || path;
         }
 
         return {
@@ -230,7 +232,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
             album,
             year,
             duration,
-            pack: folderName,
+            path: path,
             cover: hasCover,
             note_offset_ms: noteOffsetMs,
         };

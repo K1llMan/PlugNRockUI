@@ -38,7 +38,7 @@ class TauriContext {
       .then(async () => this.settings = await invoke<TauriSettings>('load_settings'))
       .then(async () => this.namConfig = await this.loadTonesConfig())
       .then(() => this.initGuitarHost())
-      .then(async () => this.namModels = await this.updateModels())
+      .then(() => this.updateModels())
       .then(() => {
         console.log('Tauri context initialized.');
         /*

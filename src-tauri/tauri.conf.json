@@ -1,8 +1,9 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "plugnrock",
+  "productName": "PlugNRock",
   "version": "0.1.0",
   "identifier": "com.plugnrock.dev",
+  "mainBinaryName": "PlugNRock",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",

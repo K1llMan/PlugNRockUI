@@ -1,6 +1,6 @@
 import { load as loadYaml } from 'js-yaml';
 
-import type { Arrangement, Beat, LoadedSong, LyricLine, Section, SongMeta, SongPayload } from "../../../types";
+import type { Arrangement, Beat, LoadedSong, LyricLine, Lyrics, SearchMeta, Section, SongMeta, SongPayload } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import { JsonArrangement } from "./JsonArrangement";
 import type { IFileSource } from '../interfaces';
@@ -24,14 +24,14 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
 
     protected abstract collectPackageSources(entry: IFileSource): Promise<PackageScanResult>;
 
-    async extractMetadata(entry: IFileSource): Promise<SongMeta> {
+    async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
         const { files, byBase, manifest } = await this.collectPackageSources(entry);
-        return this.buildMetaFromSources(manifest, files, byBase, entry.name);
+        return this.buildMetaFromSources(manifest, files, byBase, entry.fullPath);
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {
         const { allFiles, files, byBase, manifest } = await this.collectPackageSources(entry);
-        return this.assembleSongFromSources(allFiles, files, byBase, manifest, entry.name);
+        return this.assembleSongFromSources(allFiles, files, byBase, manifest, entry.fullPath);
     }
 
     protected indexEntries(
@@ -94,9 +94,9 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
         manifest: Record<string, any> | null,
         files: Map<string, IFileSource>,
         byBase: Map<string, IFileSource | null>,
-        packageName: string
+        path: string
     ): Promise<SongMeta> {
-        const fallbackTitle = packageName.replace(/\.[^.]+$/, "");
+        const fallbackTitle = path.replace(/\.[^.]+$/, "");
         const m = manifest || {};
 
         let duration = r3(Number(m.duration) || 0);
@@ -119,7 +119,7 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
             album: typeof m.album === "string" ? m.album.trim() : "",
             year: Number(m.year) || 0,
             duration,
-            pack: packageName,
+            path: path,
             cover: hasCover,
             note_offset_ms: Number(m.note_offset_ms) || 0,
         };
@@ -130,14 +130,14 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
         files: Map<string, IFileSource>,
         byBase: Map<string, IFileSource | null>,
         manifest: Record<string, any> | null,
-        packageName: string
+        path: string
     ): Promise<LoadedSong> {
-        const meta = await this.buildMetaFromSources(manifest, files, byBase, packageName);
+        const meta = await this.buildMetaFromSources(manifest, files, byBase, path);
 
         const arrangements: Arrangement[] = [];
         let beats: Beat[] = [];
         let sections: Section[] = [];
-        let lyrics: { lines: LyricLine[]; source?: string; error?: string } = {
+        let lyrics: Lyrics = {
             lines: [],
             source: typeof manifest?.lyrics_source === "string" ? manifest.lyrics_source : "",
         };
@@ -203,7 +203,7 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
         }
 
         if (!arrangements.length) {
-            throw new Error(`No playable arrangements found in ${packageName}`);
+            throw new Error(`No playable arrangements found in ${path}`);
         }
 
         if (typeof manifest?.lyrics === "string" && manifest.lyrics.trim()) {

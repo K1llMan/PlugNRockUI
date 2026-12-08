@@ -1,4 +1,4 @@
-import type { Arrangement, Beat, LoadedSong, LyricLine, Section, SongMeta, SongPayload, ToneDescription, Tones, } from "../../../types";
+import type { Arrangement, Beat, LoadedSong, LyricLine, Lyrics, SearchMeta, Section, SongMeta, SongPayload, ToneDescription, Tones, } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import { XmlArrangement } from "./XmlArrangement";
 import { Psarc } from "../formats/psarc";
@@ -60,7 +60,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
     return this.isFile(entry, /^psarc$/i);
   }
 
-  async extractMetadata(entry: IFileSource): Promise<SongMeta> {
+  async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
     if (!this.supports(entry)) {
       throw new Error("PsarcArrangement expects a .psarc file");
     }
@@ -70,6 +70,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
     const coverFile = await this.findCoverFile(files);
     const fallbackTitle = this.stemOf(entry.name);
 
+    let meta: SongMeta | null = null;
     // 1. Сначала пробуем извлечь метаданные из XML внутри архива
     const xmlFiles = files.filter((f) => this.checkExtensions(f, /^xml$/i));
     if (xmlFiles.length > 0) {
@@ -83,7 +84,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
         }
       }
       if (xmlMetas.length > 0) {
-        return this.mergeXmlMetadata(xmlMetas, fallbackTitle, Boolean(coverFile));
+        meta = this.mergeXmlMetadata(xmlMetas, fallbackTitle, Boolean(coverFile));
       }
     }
 
@@ -103,13 +104,20 @@ export class PsarcArrangement extends BaseCDLCFormat {
       }
     }
 
-    return this.buildMetaFromManifest(
+    meta = this.buildMetaFromManifest(
       metaAttrs,
       mdDuration,
       fallbackTitle,
-      entry.name,
+      entry.fullPath,
       Boolean(coverFile)
     );
+
+    let commonSearchMeta = await this.fillCommonSearchMeta(entry, meta, coverFile);
+
+    return {
+      ...commonSearchMeta,
+      ...this.getSearchArrangements([], null)
+    }
   }
 
   async process(entry: IFileSource): Promise<LoadedSong> {
@@ -127,7 +135,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
     let mergedMeta: SongMeta | null = null;
     let beats: Beat[] = [];
     let sections: Section[] = [];
-    let lyrics: { lines: LyricLine[]; source?: string; error?: string } = {
+    let lyrics: Lyrics = {
       lines: [],
       source: "",
     };
@@ -240,7 +248,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
         primaryAttrs,
         mdDuration,
         fallbackTitle,
-        entry.name,
+        entry.fullPath,
         Boolean(coverFile)
       );
     }
@@ -434,7 +442,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
     attrs: ManifestAttributes,
     fallbackDuration: number,
     fallbackTitle: string,
-    packName: string,
+    path: string,
     hasCover: boolean
   ): SongMeta {
     const title = String(attrs.SongName ?? "").trim() || fallbackTitle;
@@ -451,7 +459,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
       album,
       year,
       duration,
-      pack: packName,
+      path: path,
       cover: hasCover,
       note_offset_ms: 0.0,
     };
@@ -541,7 +549,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
 
   private async extractLyricsFromVocalSng(
     files: IFileSource[]
-  ): Promise<{ lines: LyricLine[]; source?: string; error?: string } | null> {
+  ): Promise<Lyrics | null> {
     const vocalSng = files.find((f) => {
       if (!this.checkExtensions(f, /^sng$/i)) return false;
       const stem = this.stemOf(f.name);
@@ -667,7 +675,7 @@ export class PsarcArrangement extends BaseCDLCFormat {
       album,
       year,
       duration,
-      pack: archiveFallbackTitle,
+      path: archiveFallbackTitle,
       cover: hasCover,
       note_offset_ms: noteOffsetMs,
     };

@@ -7,7 +7,7 @@ import { IconClose, IconSearch } from '../ui/Icons';
 import { DirList } from './DirList';
 
 import { TauriContext } from '../core/tauri/tauriContext';
-import type { SongMeta } from '../types';
+import type { SearchMeta } from '../types';
 
 import '@/css/Search.css';
 
@@ -29,15 +29,21 @@ const MOCK_RAW: [string, string, string, number, number, boolean][] = [
   ['Utsu-P', 'RRRRafflesia', 'HAPPYPILLS', 2000, 194, false],
 ];
 
-const MOCK_SONGS: SongMeta[] = MOCK_RAW.map(([artist, title, album, year, duration, cover]) => ({
+const MOCK_SONGS: SearchMeta[] = MOCK_RAW.map(([artist, title, album, year, duration, cover], i) => ({
   title,
   artist,
   album,
   year,
   duration,
   cover,
-  pack: `${artist} - ${title}`.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''),
+  path: `${artist} - ${title}`.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''),
   note_offset_ms: 0,
+  id: `aaa${i}`,
+  type: 'mock',
+  coverImage: '',
+  tuning: 'E Standard',
+  arrangements: '1010',
+  updated: new Date()
 }));
 
 const formatDuration = (sec: number) => {
@@ -51,10 +57,10 @@ type SortOrder = 'asc' | 'desc';
 export interface SearchProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onSelect'> {
   show?: boolean;
   onShowChange?: (show: boolean) => void;
-  items?: SongMeta[];
+  items?: SearchMeta[];
   initialPageSize?: number;
   pageSizeOptions?: number[];
-  onSelectSong?: (song: SongMeta) => void;
+  onSelectSong?: (song: SearchMeta) => void;
 }
 
 export const Search: React.FC<SearchProps> = ({
@@ -69,7 +75,7 @@ export const Search: React.FC<SearchProps> = ({
 }) => {
   const {
     titleRefresh, searchPlaceholder, clearTitle, foundLabel,
-    colArtist, colTitle, colAlbum, colYear, colDuration, emptyResults
+    colCover, colArtist, colTitle, colAlbum, colYear, colDuration, emptyResults
   } = useIntlayer('search');
 
   const [internalShow, setInternalShow] = useState(Boolean(show));
@@ -83,7 +89,7 @@ export const Search: React.FC<SearchProps> = ({
 
   // Режим БД: null — загрузка, true — данные из БД, false — fallback на моки
   const [dbMode, setDbMode] = useState<boolean | null>(null);
-  const [dbResult, setDbResult] = useState<{ items: SongMeta[]; total: number }>({ items: [], total: 0 });
+  const [dbResult, setDbResult] = useState<{ items: SearchMeta[]; total: number }>({ items: [], total: 0 });
 
   // При монтировании проверяем, есть ли данные в локальной БД
   useEffect(() => {
@@ -255,11 +261,11 @@ export const Search: React.FC<SearchProps> = ({
       <div className="filters">
         <DirList
           paths={dirs}
-          onChange={d => { 
+          onChange={d => {
             setDirs(d);
             if (TauriContext.Settings) {
               TauriContext.Settings.songPaths = d;
-              
+
             }
           }}
           applyAllTitle={titleRefresh}
@@ -274,6 +280,9 @@ export const Search: React.FC<SearchProps> = ({
 
       {/* Шапка Flex-таблицы */}
       <div className="header" role="row">
+        <div className="cell col-cover">
+          {colCover}
+        </div>
         <div className="cell col-artist sortable" onClick={() => handleSort('artist')}>
           {colArtist} {renderSortIndicator('artist')}
         </div>
@@ -298,7 +307,7 @@ export const Search: React.FC<SearchProps> = ({
         ) : (
           paginatedItems.map((song) => (
             <div
-              key={song.pack}
+              key={song.id}
               className="row"
               role="row"
               onClick={() => {
@@ -306,6 +315,11 @@ export const Search: React.FC<SearchProps> = ({
                 handleShowChange(false);
               }}
             >
+              <div className="cell col-cover" title={song.title}>
+                <div className='cover'>
+                  {song.cover && song.coverImage ? <img src={song.coverImage} alt="" /> : <div className="ph">NO ART</div>}
+                </div>
+              </div>
               <div className="cell col-artist" title={song.artist}>
                 {song.artist}
               </div>

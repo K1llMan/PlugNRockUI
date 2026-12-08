@@ -2,7 +2,8 @@ import { XMLParser } from 'fast-xml-parser';
 
 import type { 
     Arrangement, Beat, ChordTemplate, LoadedSong, LyricLine, 
-    Section, SongMeta, SongPayload, ToneDescription, Tones, WireChord, WireNote
+    Lyrics, SearchMeta, Section, SongMeta, SongPayload, ToneDescription, 
+    Tones, WireChord, WireNote
 } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import type { IFileSource } from '../interfaces';
@@ -183,14 +184,14 @@ export class XmlArrangement extends BaseCDLCFormat {
         return this.isFile(entry, /^xml$/i);
     }
 
-    async extractMetadata(entry: IFileSource): Promise<SongMeta> {
+    async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
         const xml = await this.parse(entry);
-        return this.buildMeta(xml, entry.name);
+        return this.buildMeta(xml, entry.fullPath);
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {
         const xml = await this.parse(entry);
-        const meta = this.buildMeta(xml, entry.name);
+        const meta = this.buildMeta(xml, entry.fullPath);
 
         if (xml?.vocals && !xml?.song) {
             const lyrics = this.parseVocals(xml.vocals);
@@ -245,9 +246,9 @@ export class XmlArrangement extends BaseCDLCFormat {
 
     // ── Метаданные (loadSong) ─────────────────────────────────────────────────
 
-    private buildMeta(jObj: any, fileName: string): SongMeta {
+    private buildMeta(jObj: any, path: string): SongMeta {
         const song = jObj?.song || {};
-        const fallbackTitle = fileName.replace(/\.[^.]+$/, "");
+        const fallbackTitle = path.replace(/\.[^.]+$/, "");
 
         const title = textOf(song.title) || fallbackTitle;
         const artist = textOf(song.artistName);
@@ -263,7 +264,7 @@ export class XmlArrangement extends BaseCDLCFormat {
             album,
             year,
             duration,
-            pack: fileName,
+            path: path,
             cover: false,
             note_offset_ms: 0.0,
         };
@@ -756,7 +757,7 @@ export class XmlArrangement extends BaseCDLCFormat {
 
     // ── Вокал / лирика (<vocals> XML) ─────────────────────────────────────────
 
-    private parseVocals(vocalsEl: any): { lines: LyricLine[]; source?: string; error?: string } {
+    private parseVocals(vocalsEl: any): Lyrics {
         const rawVocals = asArray(vocalsEl?.vocal);
         if (!rawVocals.length) return { lines: [], source: "" };
 

@@ -19,13 +19,14 @@ export interface Arrangement {
 }
 export type Syllable = [number, number, string];
 export interface LyricLine { t: number; end: number; text: string; syl: Syllable[] }
-export interface SongMeta { title: string; artist: string; album: string; year: number; duration: number; pack: string; cover: boolean; note_offset_ms: number }
+export interface Lyrics { lines: LyricLine[]; source?: string; error?: string }
+export interface SongMeta { title: string; artist: string; album: string; year: number; duration: number; path: string; cover: boolean; note_offset_ms: number }
 export interface SongPayload {
   meta: SongMeta; 
   arrangements: Arrangement[]; 
   beats: Beat[]; 
   sections: Section[];
-  lyrics: { lines: LyricLine[]; source?: string; error?: string }; 
+  lyrics: Lyrics; 
   stems: { id: string; file: string }[];
 }
 export interface RNote {
@@ -43,3 +44,12 @@ export interface PhraseBar { t0: number; t1: number; lv: number; w?: number }
 export interface LyricBlock { lines: LyricLine[]; show: number; end: number; gone: number; adv: number[]; k?: number }
 export interface SynEvent { t: number; n: RNote; m: number; k: number; o: number }
 export interface LoadedSong { payload: SongPayload; cover: string; audio: Blob | null; stems: Map<string, Blob> | null }
+
+export interface SearchMeta extends SongMeta {
+  id: string;
+  type: string;
+  coverImage?: string;
+  tuning: string;
+  arrangements: string;
+  updated: Date | null;
+}

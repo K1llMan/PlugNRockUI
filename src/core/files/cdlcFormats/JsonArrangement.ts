@@ -1,6 +1,6 @@
 import type { 
     Arrangement, Beat, ChordTemplate, LoadedSong, LyricLine,
-    Section, SongMeta, SongPayload, Tones, WireChord, WireNote
+    SearchMeta, Section, SongMeta, SongPayload, Tones, WireChord, WireNote
 } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
 import type { IFileSource } from '../interfaces';
@@ -211,11 +211,11 @@ export class JsonArrangement extends BaseCDLCFormat {
         return r3(maxT);
     }
 
-    private buildMeta(data: unknown, fileName: string): SongMeta {
-        const stem = this.stemOf(fileName);
+    private buildMeta(data: unknown, path: string): SongMeta {
+        const stem = this.stemOf(path);
         const prettyStem = stem.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
-        let title = prettyStem || fileName;
+        let title = prettyStem || path;
         let artist = "";
         let album = "";
         let year = 0;
@@ -236,7 +236,7 @@ export class JsonArrangement extends BaseCDLCFormat {
             album,
             year,
             duration: this.estimateDuration(data),
-            pack: fileName,
+            path: path,
             cover: false,
             note_offset_ms: 0.0,
         };
@@ -252,14 +252,14 @@ export class JsonArrangement extends BaseCDLCFormat {
         }
     }
 
-    async extractMetadata(entry: IFileSource): Promise<SongMeta> {
+    async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
         const data = await this.parseJson(entry);
-        return this.buildMeta(data, entry.name);
+        return this.buildMeta(data, entry.fullPath);
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {
         const data = await this.parseJson(entry);
-        const meta = this.buildMeta(data, entry.name);
+        const meta = this.buildMeta(data, entry.fullPath);
 
         // Ветка файла токенов вокала (массив [{ t, d, w }])
         if (isLyricsTokensArray(data)) {

@@ -232,6 +232,26 @@
     color: var(--primary);
 }
 
+.Search .cover {
+    display: flex;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    background-color: var(--surface-container-low);
+    border: 1px solid var(--outline-variant);
+    align-items: center;
+    border-radius: 4px;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.Search .cover .ph {
+    color: var(--on-surface);
+    font-size: 8px;
+    letter-spacing: .08em
+}
+
+.Search .col-cover   { display: flex; flex: 0.5; width: 52px; justify-content: center; }
 .Search .col-artist   { flex: 2; width: 120px; font-weight: 500; color: var(--on-surface); }
 .Search .col-title    { flex: 2.5; width: 140px; color: var(--primary); font-weight: 500; }
 .Search .col-album    { flex: 2; width: 120px; color: var(--on-surface-variant); }

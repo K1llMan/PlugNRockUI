@@ -5,20 +5,28 @@ use std::sync::Mutex;
 use tauri::State;
 
 /// Запись метаданных поиска (карточка песни).
-/// Соответствует интерфейсу `SongMeta` из src/types.ts на фронтенде.
+/// Соответствует интерфейсу `SearchMeta` из src/types.ts на фронтенде.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
-pub struct SongMeta {
+pub struct SearchMeta {
+    pub id: String,
+    #[serde(rename = "type")]
+    pub item_type: String,
     pub title: String,
     pub artist: String,
     pub album: String,
     pub year: i32,
     pub duration: f64,
-    pub pack: String,
+    pub path: String,
     pub cover: bool,
+    pub cover_image: Option<String>,
+    pub tuning: String,
+    pub arrangements: String,
     // В интерфейсе фронтенда поле называется note_offset_ms (snake_case)
     #[serde(rename = "note_offset_ms")]
     pub note_offset_ms: f64,
+    // Date в JS сериализуется в ISO-строку или null
+    pub updated: Option<String>,
 }
 
 /// Управляемое состояние приложения: соединение с локальной SQLite базой
@@ -26,46 +34,30 @@ pub struct DbState(pub Mutex<Connection>);
 
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS search_songs (
-    pack           TEXT PRIMARY KEY NOT NULL,
+    id             TEXT PRIMARY KEY NOT NULL,
+    type           TEXT NOT NULL,
     title          TEXT NOT NULL,
     artist         TEXT NOT NULL,
     album          TEXT NOT NULL,
     year           INTEGER NOT NULL,
     duration       REAL NOT NULL,
+    path           TEXT NOT NULL,
     cover          INTEGER NOT NULL,
-    note_offset_ms REAL NOT NULL
+    cover_image    TEXT,
+    tuning         TEXT NOT NULL,
+    arrangements   TEXT NOT NULL,
+    note_offset_ms REAL NOT NULL,
+    updated        TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_search_songs_title ON search_songs(title);
+CREATE INDEX IF NOT EXISTS idx_search_songs_artist ON search_songs(artist);
+CREATE INDEX IF NOT EXISTS idx_search_songs_type ON search_songs(type);
 "#;
 
 /// Открывает (при необходимости создавая) локальную базу и инициализирует схему
 pub fn init_db(path: &Path) -> Result<Connection, String> {
     let conn = Connection::open(path)
         .map_err(|e| format!("Не удалось открыть базу данных {}: {}", path.display(), e))?;
-
-    // Авто-миграция: удаляем таблицу старой схемы (предыдущий формат метаданных поиска)
-    let table_exists: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'search_songs'",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(|e| format!("Ошибка проверки схемы базы данных: {}", e))?;
-
-    if table_exists > 0 {
-        let has_pack: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM pragma_table_info('search_songs') WHERE name = 'pack'",
-                [],
-                |row| row.get(0),
-            )
-            .map_err(|e| format!("Ошибка проверки схемы базы данных: {}", e))?;
-
-        if has_pack == 0 {
-            conn.execute_batch("DROP TABLE search_songs;")
-                .map_err(|e| format!("Ошибка миграции старой схемы базы данных: {}", e))?;
-        }
-    }
 
     conn.execute_batch(SCHEMA)
         .map_err(|e| format!("Ошибка инициализации схемы базы данных: {}", e))?;
@@ -74,10 +66,10 @@ pub fn init_db(path: &Path) -> Result<Connection, String> {
 }
 
 /// Сохраняет (upsert) список метаданных поиска, сформированных на интерфейсе.
-/// Ключом записи выступает поле `pack`.
+/// Ключом записи выступает поле `id`.
 #[tauri::command]
 pub fn save_search_songs(
-    songs: Vec<SongMeta>,
+    songs: Vec<SearchMeta>,
     state: State<'_, DbState>,
 ) -> Result<(), String> {
     let mut conn = state
@@ -93,21 +85,27 @@ pub fn save_search_songs(
         let mut stmt = tx
             .prepare_cached(
                 "INSERT OR REPLACE INTO search_songs
-                    (pack, title, artist, album, year, duration, cover, note_offset_ms)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    (id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             )
             .map_err(|e| format!("Ошибка подготовки запроса: {}", e))?;
 
         for song in &songs {
             stmt.execute(params![
-                song.pack,
+                song.id,
+                song.item_type,
                 song.title,
                 song.artist,
                 song.album,
                 song.year,
                 song.duration,
+                song.path,
                 song.cover,
+                song.cover_image,
+                song.tuning,
+                song.arrangements,
                 song.note_offset_ms,
+                song.updated,
             ])
             .map_err(|e| format!("Ошибка записи песни '{}': {}", song.title, e))?;
         }
@@ -121,7 +119,7 @@ pub fn save_search_songs(
 
 /// Возвращает все сохранённые метаданные поиска (сортировка по названию)
 #[tauri::command]
-pub fn get_search_songs(state: State<'_, DbState>) -> Result<Vec<SongMeta>, String> {
+pub fn get_search_songs(state: State<'_, DbState>) -> Result<Vec<SearchMeta>, String> {
     let conn = state
         .0
         .lock()
@@ -129,7 +127,7 @@ pub fn get_search_songs(state: State<'_, DbState>) -> Result<Vec<SongMeta>, Stri
 
     let mut stmt = conn
         .prepare(
-            "SELECT pack, title, artist, album, year, duration, cover, note_offset_ms
+            "SELECT id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated
              FROM search_songs
              ORDER BY title",
         )
@@ -138,21 +136,21 @@ pub fn get_search_songs(state: State<'_, DbState>) -> Result<Vec<SongMeta>, Stri
     let songs = stmt
         .query_map([], row_to_song)
         .map_err(|e| format!("Ошибка чтения данных: {}", e))?
-        .collect::<Result<Vec<SongMeta>, _>>()
+        .collect::<Result<Vec<SearchMeta>, _>>()
         .map_err(|e| format!("Ошибка маппинга записей: {}", e))?;
 
     Ok(songs)
 }
 
-/// Удаляет одну запись метаданных поиска по идентификатору пакета
+/// Удаляет одну запись метаданных поиска по идентификатору `id`
 #[tauri::command]
-pub fn delete_search_song(pack: String, state: State<'_, DbState>) -> Result<(), String> {
+pub fn delete_search_song(id: String, state: State<'_, DbState>) -> Result<(), String> {
     let conn = state
         .0
         .lock()
         .map_err(|e| format!("Ошибка блокировки базы данных: {}", e))?;
 
-    conn.execute("DELETE FROM search_songs WHERE pack = ?1", params![pack])
+    conn.execute("DELETE FROM search_songs WHERE id = ?1", params![id])
         .map_err(|e| format!("Ошибка удаления записи: {}", e))?;
 
     Ok(())
@@ -171,13 +169,17 @@ pub fn clear_search_songs(state: State<'_, DbState>) -> Result<(), String> {
 
     Ok(())
 }
+
 /// Параметры поиска с пагинацией и сортировкой
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchQuery {
-    /// Строка поиска (исполнитель / название / альбом)
+    /// Строка поиска (исполнитель / название / альбом / строй / аранжировки)
     pub query: Option<String>,
-    /// Поле сортировки (artist|title|album|year|duration)
+    /// Фильтр по типу записи
+    #[serde(rename = "type")]
+    pub item_type: Option<String>,
+    /// Поле сортировки (artist|title|album|year|duration|type|tuning|updated)
     pub sort_field: Option<String>,
     /// Направление сортировки (asc|desc)
     pub sort_order: Option<String>,
@@ -191,7 +193,7 @@ pub struct SearchQuery {
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPage {
-    pub items: Vec<SongMeta>,
+    pub items: Vec<SearchMeta>,
     pub total: i64,
     pub page: u32,
     pub page_size: u32,
@@ -206,23 +208,32 @@ fn sort_column(field: Option<&str>) -> &'static str {
         Some("album") => "album",
         Some("year") => "year",
         Some("duration") => "duration",
+        Some("type") => "type",
+        Some("tuning") => "tuning",
+        Some("updated") => "updated",
         _ => "title",
     }
 }
 
-const SELECT_SONGS: &str = "SELECT pack, title, artist, album, year, duration, cover, note_offset_ms
+const SELECT_SONGS: &str = "SELECT id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated
         FROM search_songs";
 
-fn row_to_song(row: &Row<'_>) -> Result<SongMeta, rusqlite::Error> {
-    Ok(SongMeta {
-        pack: row.get("pack")?,
+fn row_to_song(row: &Row<'_>) -> Result<SearchMeta, rusqlite::Error> {
+    Ok(SearchMeta {
+        id: row.get("id")?,
+        item_type: row.get("type")?,
         title: row.get("title")?,
         artist: row.get("artist")?,
         album: row.get("album")?,
         year: row.get("year")?,
         duration: row.get("duration")?,
+        path: row.get("path")?,
         cover: row.get("cover")?,
+        cover_image: row.get("cover_image")?,
+        tuning: row.get("tuning")?,
+        arrangements: row.get("arrangements")?,
         note_offset_ms: row.get("note_offset_ms")?,
+        updated: row.get("updated")?,
     })
 }
 
@@ -247,9 +258,15 @@ pub fn search_songs(
 
     if let Some(q) = params.query.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
         conditions.push(format!(
-            "(LOWER(artist) LIKE ?{idx} OR LOWER(title) LIKE ?{idx} OR LOWER(album) LIKE ?{idx})"
+            "(LOWER(artist) LIKE ?{idx} OR LOWER(title) LIKE ?{idx} OR LOWER(album) LIKE ?{idx} OR LOWER(tuning) LIKE ?{idx} OR LOWER(arrangements) LIKE ?{idx})"
         ));
         values.push(Box::new(format!("%{}%", q.to_lowercase())));
+        idx += 1;
+    }
+
+    if let Some(t) = params.item_type.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+        conditions.push(format!("type = ?{idx}"));
+        values.push(Box::new(t.to_string()));
         idx += 1;
     }
 
@@ -302,7 +319,7 @@ pub fn search_songs(
             row_to_song,
         )
         .map_err(|e| format!("Ошибка чтения данных: {}", e))?
-        .collect::<Result<Vec<SongMeta>, _>>()
+        .collect::<Result<Vec<SearchMeta>, _>>()
         .map_err(|e| format!("Ошибка маппинга записей: {}", e))?;
 
     Ok(SearchPage {

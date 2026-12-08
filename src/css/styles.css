@@ -826,7 +826,7 @@ body.locked {
 }
 
 #cover .ph {
-    color: #2f3742;
+    color: var(--on-surface);
     font-size: 8px;
     letter-spacing: .08em
 }
