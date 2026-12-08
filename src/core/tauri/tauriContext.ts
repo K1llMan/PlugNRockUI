@@ -2,9 +2,9 @@ import { invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
 
 import { GuitarHostWsClient } from '../websocket/guitarHostWsClient';
-import type { TauriSettings, SearchQueryParams, SearchPageResult } from './interfaces';
-import type { SearchMeta } from '../../types';
+import type { TauriSettings } from './interfaces';
 import type { NamConfig } from '../websocket/transport';
+import { TauriDB } from './tauriDB';
 
 const defaultTonesConfig = "tones.json";
 
@@ -17,6 +17,7 @@ class TauriContext {
   private guitarHost: GuitarHostWsClient | null = null;
   private namConfig: NamConfig = {};
   private namModels: string[] = [];
+  private db: TauriDB = new TauriDB();
 
   constructor() {
   }
@@ -64,6 +65,10 @@ class TauriContext {
     return this.settings;
   }
 
+  get DB() {
+    return this.db;
+  }
+
   async updateModels() {
     const models = await invoke<string[]>('get_files_in_dir', {
       path: this.settings?.modelsPath,
@@ -82,37 +87,10 @@ class TauriContext {
     await invoke('save_nam_config', { fileName, config });
   }
 
-  // --- Локальная БД метаданных поиска ---
-
-  /// Загружает все сохранённые метаданные поиска
-  loadSearchSongs() {
-    return invoke<SearchMeta[]>('get_search_songs');
-  }
-
-  /// Сохраняет (upsert) метаданные поиска, сформированные на интерфейсе.
-  /// Ключом записи выступает поле id.
-  async saveSearchSongs(songs: SearchMeta[]) {
-    await invoke('save_search_songs', { songs });
-  }
-
-  /// Удаляет одну запись метаданных поиска по идентификатору записи (id)
-  async deleteSearchSong(id: string) {
-    await invoke('delete_search_song', { id: id });
-  }
-
-  /// Полностью очищает таблицу метаданных поиска
-  async clearSearchSongs() {
-    await invoke('clear_search_songs');
-  }
-
-  /// Поиск с фильтрацией, сортировкой и пагинацией на стороне БД
-  searchSongs(params: SearchQueryParams) {
-    return invoke<SearchPageResult>('search_songs', { params });
-  }
-
-  /// Список уникальных строев, присутствующих в локальной БД
-  getTunings() {
-    return invoke<string[]>('get_tunings');
+  /// Сохраняет текущие настройки на диск (settings.json)
+  async saveSettings() {
+    if (!this.settings) return;
+    await invoke('save_settings', { settings: this.settings });
   }
 }
 

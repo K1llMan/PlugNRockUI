@@ -99,6 +99,7 @@
 
 .Search .filter-group {
     display: flex;
+    width: 200px;
     align-items: center;
     gap: 10px;
 }

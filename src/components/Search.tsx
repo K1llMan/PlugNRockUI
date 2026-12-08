@@ -109,7 +109,7 @@ export const Search: React.FC<SearchProps> = ({
   useEffect(() => {
     if (itemsProp !== undefined) return;
     let cancelled = false;
-    TauriContext.searchSongs({ page: 1, pageSize: 1, sortField: 'title', sortOrder: 'asc' })
+    TauriContext.DB.searchSongs({ page: 1, pageSize: 1, sortField: 'title', sortOrder: 'asc' })
       .then((res) => {
         if (cancelled) return;
         // Если база пуста — используем моковые данные как fallback
@@ -135,7 +135,7 @@ export const Search: React.FC<SearchProps> = ({
   // Список уникальных строев загружаем из локальной БД
   useEffect(() => {
     let cancelled = false;
-    TauriContext.getTunings()
+    TauriContext.DB.getTunings()
       .then((list) => { if (!cancelled) setTunings(list); })
       .catch((err) => console.warn('Не удалось загрузить список строев:', err));
     return () => { cancelled = true; };
@@ -211,7 +211,7 @@ export const Search: React.FC<SearchProps> = ({
     if (!dbActive) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      TauriContext.searchSongs({
+      TauriContext.DB.searchSongs({
         query: query.trim() || undefined,
         sortField,
         sortOrder,
@@ -258,7 +258,7 @@ export const Search: React.FC<SearchProps> = ({
     return <span className="sort-icon active">{sortOrder === 'asc' ? '▲' : '▼'}</span>;
   };
 
-  const [dirs, setDirs] = useState<string[]>(TauriContext.Settings?.songPaths || []);
+  const [dirs, setDirs] = useState<string[]>(TauriContext.Settings?.songsPaths || []);
 
   const searchInput = (
     <div
@@ -305,8 +305,9 @@ export const Search: React.FC<SearchProps> = ({
           onChange={d => {
             setDirs(d);
             if (TauriContext.Settings) {
-              TauriContext.Settings.songPaths = d;
-
+              TauriContext.Settings.songsPaths = d;
+              TauriContext.saveSettings()
+                .catch((err) => console.warn('Не удалось сохранить настройки:', err));
             }
           }}
           applyAllTitle={titleRefresh}

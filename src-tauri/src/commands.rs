@@ -10,6 +10,9 @@ use tauri::{Builder, Runtime, State};
 pub struct AppSettings {
     pub host: Option<String>,
     pub models_path: String,
+    /// Список выбранных в интерфейсе директорий с песнями (отсутствует в старых settings.json)
+    #[serde(default)]
+    pub songs_paths: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -17,6 +20,7 @@ impl Default for AppSettings {
         Self {
             host: None,
             models_path: ".".to_string(),
+            songs_paths: Vec::new(),
         }
     }
 }
@@ -71,6 +75,20 @@ pub fn load_settings(state: State<'_, PortablePath>) -> Result<AppSettings, Stri
         .map_err(|e| format!("Ошибка парсинга settings.json: {}", e))?;
 
     Ok(settings)
+}
+
+/// Сохраняет настройки в settings.json в portable-директории
+#[tauri::command]
+pub fn save_settings(settings: AppSettings, state: State<'_, PortablePath>) -> Result<(), String> {
+    let settings_path = state.0.join("settings.json");
+
+    let json = serde_json::to_string_pretty(&settings)
+        .map_err(|e| format!("Ошибка сериализации настроек: {}", e))?;
+
+    fs::write(&settings_path, json)
+        .map_err(|e| format!("Ошибка записи файла settings.json: {}", e))?;
+
+    Ok(())
 }
 
 /// Загружает NamConfig из указанного файла внутри поддиректории `configs`
@@ -169,6 +187,7 @@ pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         get_portable_path,
         load_settings,
+        save_settings,
         load_nam_config,
         save_nam_config,
         get_files_in_dir,
