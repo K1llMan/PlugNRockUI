@@ -186,7 +186,26 @@ export class XmlArrangement extends BaseCDLCFormat {
 
     async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
         const xml = await this.parse(entry);
-        return this.buildMeta(xml, entry.fullPath);
+        const meta = this.buildMeta(xml, entry.fullPath);
+
+        // Аранжировка и лирика для кэша поиска: без разбора нот и аккордов
+        const arrs: Arrangement[] = [];
+        let lyrics: Lyrics | null = null;
+        const song = xml?.song;
+        if (song) {
+            const rawArrName = textOf(song.arrangement);
+            if (!NON_TONE_ARRANGEMENTS.has(rawArrName.toLowerCase())) {
+                arrs.push(this.makeSearchArrangement(
+                    this.resolveArrangementName(rawArrName, entry.name),
+                    this.parseTuning(song)
+                ));
+            }
+        } else if (xml?.vocals) {
+            lyrics = this.parseVocals(xml.vocals);
+        }
+
+        const common = await this.fillCommonSearchMeta(entry, meta, null);
+        return { ...common, ...this.getSearchArrangements(arrs, lyrics) };
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {
@@ -312,12 +331,7 @@ export class XmlArrangement extends BaseCDLCFormat {
         return name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "arr";
     }
 
-    private parseArrangement(song: any, fileName: string, songTitle: string, topOnly = true): Arrangement {
-        const rawArrName = textOf(song.arrangement);
-        const arrName = this.resolveArrangementName(rawArrName, fileName);
-        const id = this.makeArrangementId(arrName);
-
-        // Tuning
+    private parseTuning(song: any): number[] {
         const tuning = [0, 0, 0, 0, 0, 0];
         const tunEl = song.tuning;
         if (tunEl && typeof tunEl === "object") {
@@ -328,6 +342,16 @@ export class XmlArrangement extends BaseCDLCFormat {
                 i++;
             }
         }
+        return tuning;
+    }
+
+    private parseArrangement(song: any, fileName: string, songTitle: string, topOnly = true): Arrangement {
+        const rawArrName = textOf(song.arrangement);
+        const arrName = this.resolveArrangementName(rawArrName, fileName);
+        const id = this.makeArrangementId(arrName);
+
+        // Tuning
+        const tuning = this.parseTuning(song);
 
         // Capo
         let capo = 0;

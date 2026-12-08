@@ -71,14 +71,22 @@ export class PsarcArrangement extends BaseCDLCFormat {
     const fallbackTitle = this.stemOf(entry.name);
 
     let meta: SongMeta | null = null;
+    // Кэш поиска из XML: маска партий и строй (SNG-файлы могут быть битыми)
+    const xmlParts: Array<{ arrangements: string; tuning: string }> = [];
+    // Аранжировки из SNG для кэша поиска
+    const searchArrs: Arrangement[] = [];
+    const seenKeys = new Set<string>();
+
     // 1. Сначала пробуем извлечь метаданные из XML внутри архива
     const xmlFiles = files.filter((f) => this.checkExtensions(f, /^xml$/i));
     if (xmlFiles.length > 0) {
       const xmlMetas: Array<{ file: IFileSource; meta: SongMeta }> = [];
       for (const file of xmlFiles) {
         try {
-          const meta = await this.xmlProcessor.extractMetadata(file);
-          xmlMetas.push({ file, meta });
+          const info = await this.xmlProcessor.extractMetadata(file);
+          xmlMetas.push({ file, meta: info });
+          // Из XML извлекаем партию и строй: SNG-файлы могут быть битыми
+          xmlParts.push({ arrangements: info.arrangements, tuning: info.tuning });
         } catch {
           // Пропускаем невалидные XML
         }
@@ -93,14 +101,24 @@ export class PsarcArrangement extends BaseCDLCFormat {
     const metaAttrs = this.pickPrimaryManifestAttrs(manifests);
     const sngFiles = this.filterArrangementSngFiles(files);
 
+    // Читаем SNG-файлы аранжировок: из первого удачного чтения берём
+    // длительность, из каждого — имя партии и строй для кэша поиска
     let mdDuration = 0;
-    if (sngFiles.length > 0) {
+    for (const sngEntry of sngFiles) {
       try {
-        const sng = new Sng(sngFiles[0]);
-        const rec = await sng.read();
-        mdDuration = rec.MetaData.SongLength || 0;
+        const rec = await new Sng(sngEntry).read();
+        if (!mdDuration) mdDuration = rec.MetaData.SongLength || 0;
+
+        const attrs = this.getArrangementManifest(manifests, sngEntry.name);
+        const arrName = attrs.ArrangementName || this.nameFromStem(this.stemOf(sngEntry.name));
+        const arr = this.makeSearchArrangement(arrName, rec.MetaData.Tuning);
+        const key = this.arrangementDedupeKey(arr.name, arr.tuning);
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          searchArrs.push(arr);
+        }
       } catch {
-        // Игнорируем ошибку чтения длительности из первого SNG
+        // Пропускаем битые SNG-файлы
       }
     }
 
@@ -114,10 +132,18 @@ export class PsarcArrangement extends BaseCDLCFormat {
 
     let commonSearchMeta = await this.fillCommonSearchMeta(entry, meta, coverFile);
 
+    // Лирика нужна только для бита Vocals в маске партий
+    const lyrics = await this.extractLyricsFromVocalSng(files);
+
+    // Маску партий и строй объединяем из XML и SNG (при равной партии XML приоритетнее)
+    const sngSearch = this.getSearchArrangements(searchArrs, lyrics);
+    const { arrangements, tuning } = this.combineSearchParts([...xmlParts, sngSearch]);
+
     return {
       ...commonSearchMeta,
-      ...this.getSearchArrangements([], null)
-    }
+      arrangements,
+      tuning,
+    };
   }
 
   async process(entry: IFileSource): Promise<LoadedSong> {

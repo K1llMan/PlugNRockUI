@@ -1,5 +1,5 @@
 import type { 
-    Arrangement, Beat, ChordTemplate, LoadedSong, LyricLine,
+    Arrangement, Beat, ChordTemplate, LoadedSong, LyricLine, Lyrics,
     SearchMeta, Section, SongMeta, SongPayload, Tones, WireChord, WireNote
 } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
@@ -254,7 +254,27 @@ export class JsonArrangement extends BaseCDLCFormat {
 
     async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
         const data = await this.parseJson(entry);
-        return this.buildMeta(data, entry.fullPath);
+        const meta = this.buildMeta(data, entry.fullPath);
+
+        // Аранжировка и лирика для кэша поиска
+        const arrs: Arrangement[] = [];
+        let lyrics: Lyrics | null = null;
+
+        if (isLyricsTokensArray(data)) {
+            const lines = lyricsFromTokens(data);
+            if (lines.length) lyrics = { lines, source: "json" };
+        } else if (isArrangementJsonObject(data)) {
+            const stem = this.stemOf(entry.name);
+            const fromFile = stem.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+            const arrName = (typeof data.name === "string" && data.name.trim())
+                ? data.name.trim()
+                : (fromFile || "Arrangement");
+            const tuning = Array.isArray(data.tuning) ? data.tuning.map(Number) : undefined;
+            arrs.push(this.makeSearchArrangement(arrName, tuning));
+        }
+
+        const common = await this.fillCommonSearchMeta(entry, meta, null);
+        return { ...common, ...this.getSearchArrangements(arrs, lyrics) };
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {

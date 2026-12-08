@@ -79,7 +79,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
             throw new Error("No XML files found in directory");
         }
 
-        const metas: Array<{ file: IFileSource; meta: SongMeta }> = [];
+        const metas: Array<{ file: IFileSource; meta: SearchMeta }> = [];
         for (const file of xmlFiles) {
             try {
                 const meta = await this.xmlProcessor.extractMetadata(file);
@@ -90,7 +90,12 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
         }
 
         const coverFile = await this.findCoverFile(files);
-        return this.mergeMetadata(metas, entry.fullPath, Boolean(coverFile));
+        const merged = this.mergeMetadata(metas, entry.fullPath, Boolean(coverFile));
+        const { arrangements, tuning } = this.combineSearchParts(
+            metas.map(({ meta }) => ({ arrangements: meta.arrangements, tuning: meta.tuning }))
+        );
+        const common = await this.fillCommonSearchMeta(entry, merged, coverFile);
+        return { ...common, arrangements, tuning };
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {

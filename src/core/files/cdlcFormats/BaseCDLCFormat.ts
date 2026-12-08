@@ -4,6 +4,8 @@ import { DdsDecoder } from "../formats/dds";
 
 import type { IFileProcessor, IFileSource } from "../interfaces";
 import type { Arrangement, LoadedSong, Lyrics, SearchMeta, SongMeta } from "../../../types";
+import { GuitarTuning, TuningUtils } from "../../tuningUtils";
+import type { InstrumentType } from "../../const";
 
 const AUDIO_RX = /(ogg|mp3|wav|flac|m4a|aac|opus|webm|wem)$/i;
 const IMAGE_RX = /(jpe?g|png|webp|gif|bmp|dds)$/i;
@@ -164,15 +166,73 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, Searc
   }
 
   protected getSearchArrangements(arrs: Arrangement[], lyrics: Lyrics | null): { arrangements: string, tuning: string } {
-    // Сборка аранжировок в строку из нулей и единиц в порядке Lead, Rhythm, Bass, Vocals
-    return {
-      arrangements: [
+    // Партии определяем по названию (и id) аранжировки: Lead (включая Combo), Rhythm, Bass
+    const findPart = (rx: RegExp) => arrs.find((a) => rx.test(a.name) || rx.test(a.id));
 
-        Number(lyrics)
-      ].join(),
-      // Заглушка, должен браться из первой доступной аранжировки
-      tuning: 'E Standard'
+    const lead = findPart(/lead|combo/i);
+    const rhythm = findPart(/rhythm/i);
+    const bass = findPart(/bass/i);
+    const vocals = Boolean(lyrics?.lines.length);
+
+    // Сборка аранжировок в строку из нулей и единиц в порядке Lead, Rhythm, Bass, Vocals
+    const arrangements = [lead, rhythm, bass, vocals]
+      .map((part) => (part ? '1' : '0'))
+      .join('');
+
+    // Название строя берём из первой аранжировки в указанном порядке (Lead → Rhythm → Bass)
+    const first = lead ?? rhythm ?? bass;
+
+    let tuning = '';
+    if (first) {
+      // Четыре струны соответствуют басу, иначе — гитаре (та же логика, что в GuitarTuning)
+      const type: InstrumentType = first.tuning.length === 4 ? 'bass' : 'guitar';
+      const match = TuningUtils.tunings(type)
+        .find((t) => t.tuning.join(',') === first.tuning.join(','));
+      // Если строй не встречается в готовом списке, называем его по логике GuitarTuning
+      tuning = match?.name ?? new GuitarTuning(first.tuning).name;
     }
+
+    return { arrangements, tuning };
+  }
+
+  // Упрощённая аранжировка для кэша поиска: нужны только имя, id и строй
+  protected makeSearchArrangement(name: string, tuning: number[] | undefined): Arrangement {
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "arr";
+    return {
+      id,
+      name,
+      tuning: tuning && tuning.length ? [...tuning] : [0, 0, 0, 0, 0, 0],
+      capo: 0,
+      notes: [],
+      chords: [],
+      templates: [],
+      anchors: [],
+      handshapes: [],
+      phrases: [],
+      tones: null,
+    };
+  }
+
+  // Объединяет результаты кэша поиска по частям: маска партий (OR) и строй
+  // от партии с высшим приоритетом (Lead → Rhythm → Bass)
+  protected combineSearchParts(parts: Array<{ arrangements: string; tuning: string }>): { arrangements: string; tuning: string } {
+    const mask = ['0', '0', '0', '0'];
+    let tuning = '';
+    let prio = 99;
+    for (const p of parts) {
+      for (let i = 0; i < 4; i++) {
+        if (p.arrangements[i] === '1') mask[i] = '1';
+      }
+      const partPrio = p.arrangements[0] === '1' ? 0
+        : p.arrangements[1] === '1' ? 1
+        : p.arrangements[2] === '1' ? 2
+        : 3;
+      if (p.tuning && partPrio < prio) {
+        prio = partPrio;
+        tuning = p.tuning;
+      }
+    }
+    return { arrangements: mask.join(''), tuning };
   }
 
   protected async fillCommonSearchMeta(fileSource: IFileSource, meta: SongMeta, cover: IFileSource | null)

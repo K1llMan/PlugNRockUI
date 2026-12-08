@@ -2,7 +2,7 @@ import { load as loadYaml } from 'js-yaml';
 
 import type { Arrangement, Beat, LoadedSong, LyricLine, Lyrics, SearchMeta, Section, SongMeta, SongPayload } from "../../../types";
 import { BaseCDLCFormat } from "./BaseCDLCFormat";
-import { JsonArrangement } from "./JsonArrangement";
+import { isArrangementJsonObject, isLyricsTokensArray, lyricsFromTokens, JsonArrangement } from "./JsonArrangement";
 import type { IFileSource } from '../interfaces';
 
 const LYRIC_LINE_RE = /^\s*\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/;
@@ -26,7 +26,92 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
 
     async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
         const { files, byBase, manifest } = await this.collectPackageSources(entry);
-        return this.buildMetaFromSources(manifest, files, byBase, entry.fullPath);
+        const meta = await this.buildMetaFromSources(manifest, files, byBase, entry.fullPath);
+
+        // Источники аранжировок: из манифеста (с переопределением имени/строя) или все JSON-файлы
+        const sources: Array<{ file: IFileSource; name?: string; tuning?: number[] }> = [];
+        if (manifest && Array.isArray(manifest.arrangements) && manifest.arrangements.length) {
+            for (const item of manifest.arrangements) {
+                if (!item || typeof item.file !== "string") continue;
+                const fileSource = this.resolvePackageFile(item.file, files, byBase);
+                if (!fileSource) continue;
+                sources.push({
+                    file: fileSource,
+                    name: typeof item.name === "string" && item.name.trim() ? item.name.trim() : undefined,
+                    tuning: Array.isArray(item.tuning) && item.tuning.length ? item.tuning.map(Number) : undefined,
+                });
+            }
+        } else {
+            for (const fileSource of files.values()) {
+                if (this.isFile(fileSource, /^json$/i)) sources.push({ file: fileSource });
+            }
+        }
+
+        const searchArrs: Arrangement[] = [];
+        let lyrics: Lyrics | null = null;
+        for (const src of sources) {
+            const info = await this.readJsonArrangement(src.file);
+            if (!info) continue;
+            if (info.lyrics) {
+                if (!lyrics) lyrics = info.lyrics;
+                continue;
+            }
+            searchArrs.push(this.makeSearchArrangement(
+                src.name || info.name,
+                src.tuning && src.tuning.length ? src.tuning : info.tuning
+            ));
+        }
+
+        // Лирика из манифеста (json или txt), если ещё не найдена
+        if (!lyrics && typeof manifest?.lyrics === "string" && manifest.lyrics.trim()) {
+            const lyricFile = this.resolvePackageFile(manifest.lyrics, files, byBase);
+            if (lyricFile) {
+                if (this.isFile(lyricFile, /^json$/i)) {
+                    const info = await this.readJsonArrangement(lyricFile);
+                    if (info?.lyrics) lyrics = info.lyrics;
+                } else {
+                    const lines = this.lyricsFromText(await lyricFile.readText());
+                    if (lines.length) lyrics = { lines, source: "txt" };
+                }
+            }
+        }
+
+        let coverFile: IFileSource | null = null;
+        if (typeof manifest?.cover === "string" && manifest.cover.trim()) {
+            coverFile = this.resolvePackageFile(manifest.cover, files, byBase);
+        } else {
+            coverFile = await this.findCoverFile([...files.values()]);
+        }
+
+        const common = await this.fillCommonSearchMeta(entry, meta, coverFile);
+        return { ...common, ...this.getSearchArrangements(searchArrs, lyrics) };
+    }
+
+    // Лёгкое чтение имени/строя/лирики из JSON-файла аранжировки (без разбора нот)
+    private async readJsonArrangement(fileSource: IFileSource): Promise<{
+        name: string;
+        tuning: number[] | undefined;
+        lyrics: Lyrics | null;
+    } | null> {
+        let data: unknown;
+        try {
+            data = JSON.parse(await fileSource.readText());
+        } catch {
+            return null;
+        }
+        if (isLyricsTokensArray(data)) {
+            const lines = lyricsFromTokens(data);
+            if (!lines.length) return null;
+            return { name: "", tuning: undefined, lyrics: { lines, source: "json" } };
+        }
+        if (isArrangementJsonObject(data)) {
+            const stem = this.stemOf(fileSource.name);
+            const pretty = stem.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+            const name = typeof data.name === "string" && data.name.trim() ? data.name.trim() : (pretty || "Arrangement");
+            const tuning = Array.isArray(data.tuning) ? data.tuning.map(Number) : undefined;
+            return { name, tuning, lyrics: null };
+        }
+        return null;
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {
