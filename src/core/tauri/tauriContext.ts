@@ -3,7 +3,7 @@ import { join } from '@tauri-apps/api/path';
 
 import { GuitarHostWsClient } from '../websocket/guitarHostWsClient';
 import type { TauriSettings, SearchQueryParams, SearchPageResult } from './interfaces';
-import type { SongMeta } from '../../types';
+import type { SearchMeta } from '../../types';
 import type { NamConfig } from '../websocket/transport';
 
 const defaultTonesConfig = "tones.json";
@@ -86,18 +86,18 @@ class TauriContext {
 
   /// Загружает все сохранённые метаданные поиска
   loadSearchSongs() {
-    return invoke<SongMeta[]>('get_search_songs');
+    return invoke<SearchMeta[]>('get_search_songs');
   }
 
   /// Сохраняет (upsert) метаданные поиска, сформированные на интерфейсе.
-  /// Ключом записи выступает поле pack.
-  async saveSearchSongs(songs: SongMeta[]) {
+  /// Ключом записи выступает поле id.
+  async saveSearchSongs(songs: SearchMeta[]) {
     await invoke('save_search_songs', { songs });
   }
 
-  /// Удаляет одну запись метаданных поиска по идентификатору пакета
-  async deleteSearchSong(pack: string) {
-    await invoke('delete_search_song', { pack });
+  /// Удаляет одну запись метаданных поиска по идентификатору записи (id)
+  async deleteSearchSong(id: string) {
+    await invoke('delete_search_song', { id: id });
   }
 
   /// Полностью очищает таблицу метаданных поиска
@@ -108,6 +108,11 @@ class TauriContext {
   /// Поиск с фильтрацией, сортировкой и пагинацией на стороне БД
   searchSongs(params: SearchQueryParams) {
     return invoke<SearchPageResult>('search_songs', { params });
+  }
+
+  /// Список уникальных строев, присутствующих в локальной БД
+  getTunings() {
+    return invoke<string[]>('get_tunings');
   }
 }
 

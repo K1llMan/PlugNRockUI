@@ -182,7 +182,7 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, Searc
       id: await this.getSearchId(meta),
       type: this.type,
       coverImage: meta.cover ? await this.getCover(cover!) : undefined,
-      updated: new Date((await fileSource.stat()).lastModified || 0)
+      updated: new Date((await fileSource.stat()).lastModified || 0).toISOString()
     }
   }
 

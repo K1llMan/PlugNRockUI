@@ -1,12 +1,8 @@
 .Search {
-    --lead-bg: #5c2b14;
-    --lead-fg: #ffdbcc;
-    --rhythm-bg: #144d2a;
-    --rhythm-fg: #b7f3c8;
-    --bass-bg: #0842a0;
-    --bass-fg: #d3e3fd;
-    --vocals-bg: #523f00;
-    --vocals-fg: #ffe088;
+    --lead-c: #f2a33c;
+    --rhythm-c: #43d787;
+    --bass-c: #35c4e8;
+    --vocals-c: #9aa5f9;
 
     display: flex;
     height: 100%;
@@ -118,6 +114,63 @@
 .Search .arr-toggles {
     display: flex;
     gap: 6px;
+}
+
+/* Выпадающий список строев */
+.Search .filter-select {
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid var(--outline);
+    background-color: transparent;
+    color: var(--on-surface);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.Search .filter-select:hover {
+    background-color: rgba(226, 226, 233, 0.08);
+}
+
+.Search .filter-select:focus {
+    border-color: var(--primary);
+    outline: none;
+}
+
+/* Кружки-чекбоксы партий: включённый — цветной как в таблице, выключенный — серый */
+.arr-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid var(--outline);
+    background-color: transparent;
+    color: var(--on-surface-variant);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.arr-toggle svg {
+    width: 13px;
+    height: 13px;
+}
+
+.arr-toggle:not(.on):hover {
+    border-color: var(--on-surface-variant);
+    color: var(--on-surface);
+}
+
+.arr-toggle.on {
+    border-color: currentColor;
+    background-color: color-mix(in srgb, currentColor 16%, transparent);
 }
 
 .filter-chip {
@@ -252,28 +305,48 @@
 }
 
 .Search .col-cover   { display: flex; flex: 0.5; width: 52px; justify-content: center; }
-.Search .col-artist   { flex: 2; width: 120px; font-weight: 500; color: var(--on-surface); }
-.Search .col-title    { flex: 2.5; width: 140px; color: var(--primary); font-weight: 500; }
+.Search .col-artist   { flex: 1.8; width: 120px; font-weight: 500; color: var(--on-surface); }
+.Search .col-title    { flex: 2.2; width: 140px; color: var(--primary); font-weight: 500; }
 .Search .col-album    { flex: 2; width: 120px; color: var(--on-surface-variant); }
 .Search .col-year    { flex: 0.6; width: 65px; text-align: center; color: var(--on-surface-variant); }
 .Search .col-duration { flex: 1.3; width: 65px; text-align: center; color: var(--on-surface-variant); }
 .Search .col-tuning   { flex: 1.1; width: 65px; color: var(--on-surface); }
 .Search .col-updated  { flex: 1.1; width: 85px; color: var(--on-surface-variant); }
-.Search .col-arr      { flex: 1.3; width: 105px; display: flex; gap: 4px; justify-content: flex-end; }
+.Search .col-arr      { flex: 1.4; width: 110px; display: flex; align-items: center; gap: 4px; justify-content: flex-start; }
 
 /* MD3 Tonal Arrangement Badges */
 .arr-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
+    flex: none;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
+    border: 1px solid currentColor;
+    background-color: color-mix(in srgb, currentColor 16%, transparent);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 700;
 }
 
-.arr-L { background-color: var(--lead-bg); color: var(--lead-fg); }
-.arr-R { background-color: var(--rhythm-bg); color: var(--rhythm-fg); }
-.arr-B { background-color: var(--bass-bg); color: var(--bass-fg); }
-.arr-V { background-color: var(--vocals-bg); color: var(--vocals-fg); }
+.arr-badge svg {
+    width: 13px;
+    height: 13px;
+}
+
+.arr-L { color: var(--lead-c); }
+.arr-R { color: var(--rhythm-c); }
+.arr-B { color: var(--bass-c); }
+.arr-V { color: var(--vocals-c); }
+
+/* Заголовок колонки партий с иконкой стека */
+.Search .header .col-arr {
+    gap: 6px;
+    justify-content: flex-start;
+}
+
+.Search .header .col-arr svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+}

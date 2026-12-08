@@ -170,6 +170,27 @@ pub fn clear_search_songs(state: State<'_, DbState>) -> Result<(), String> {
     Ok(())
 }
 
+/// Возвращает список уникальных строев, присутствующих в базе
+#[tauri::command]
+pub fn get_tunings(state: State<'_, DbState>) -> Result<Vec<String>, String> {
+    let conn = state
+        .0
+        .lock()
+        .map_err(|e| format!("Ошибка блокировки базы данных: {}", e))?;
+
+    let mut stmt = conn
+        .prepare("SELECT DISTINCT tuning FROM search_songs ORDER BY tuning")
+        .map_err(|e| format!("Ошибка подготовки запроса: {}", e))?;
+
+    let tunings = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .map_err(|e| format!("Ошибка чтения данных: {}", e))?
+        .collect::<Result<Vec<String>, _>>()
+        .map_err(|e| format!("Ошибка маппинга записей: {}", e))?;
+
+    Ok(tunings)
+}
+
 /// Параметры поиска с пагинацией и сортировкой
 #[derive(Serialize, Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -179,6 +200,11 @@ pub struct SearchQuery {
     /// Фильтр по типу записи
     #[serde(rename = "type")]
     pub item_type: Option<String>,
+    /// Фильтр по строю (точное совпадение)
+    pub tuning: Option<String>,
+    /// Маска включённых партий (Lead, Rhythm, Bass, Vocals): песня подходит,
+    /// если имеет хотя бы одну из включённых партий
+    pub arrangements: Option<String>,
     /// Поле сортировки (artist|title|album|year|duration|type|tuning|updated)
     pub sort_field: Option<String>,
     /// Направление сортировки (asc|desc)
@@ -268,6 +294,32 @@ pub fn search_songs(
         conditions.push(format!("type = ?{idx}"));
         values.push(Box::new(t.to_string()));
         idx += 1;
+    }
+
+    if let Some(t) = params.tuning.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+        conditions.push(format!("tuning = ?{idx}"));
+        values.push(Box::new(t.to_string()));
+        idx += 1;
+    }
+
+    // Маска партий: песня подходит, если имеет хотя бы одну включённую партию
+    if let Some(mask) = params.arrangements.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+        let enabled: Vec<usize> = mask
+            .chars()
+            .enumerate()
+            .filter(|(_, c)| *c == '1')
+            .map(|(i, _)| i)
+            .collect();
+        if enabled.is_empty() {
+            // Ни одна партия не включена — совпадений нет
+            conditions.push("0 = 1".to_string());
+        } else if enabled.len() < 4 {
+            let parts: Vec<String> = enabled
+                .iter()
+                .map(|i| format!("substr(arrangements, {}, 1) = '1'", i + 1))
+                .collect();
+            conditions.push(format!("({})", parts.join(" OR ")));
+        }
     }
 
     let where_sql = if conditions.is_empty() {

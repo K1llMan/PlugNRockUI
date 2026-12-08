@@ -13,6 +13,10 @@ export interface SearchQueryParams {
     sortOrder?: 'asc' | 'desc';
     page?: number;
     pageSize?: number;
+    /// Фильтр по строю (точное совпадение)
+    tuning?: string;
+    /// Маска включённых партий (Lead, Rhythm, Bass, Vocals)
+    arrangements?: string;
 }
 
 /// Страница результатов поиска из локальной БД (элементы — SearchMeta из src/types.ts)

@@ -51,5 +51,5 @@ export interface SearchMeta extends SongMeta {
   coverImage?: string;
   tuning: string;
   arrangements: string;
-  updated: Date | null;
+  updated: string | null; // ISO-строка: Date сериализуется в строку при передаче в БД
 }

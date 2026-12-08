@@ -3,8 +3,9 @@ import { useIntlayer } from 'react-intlayer';
 
 import { FlyoutContainer } from './FlyoutContainer';
 import { Pagination } from './Pagination';
-import { IconClose, IconSearch } from '../ui/Icons';
+import { IconClose, IconMic, IconSearch } from '../ui/Icons';
 import { DirList } from './DirList';
+import { Select } from './Select';
 
 import { TauriContext } from '../core/tauri/tauriContext';
 import type { SearchMeta } from '../types';
@@ -42,8 +43,8 @@ const MOCK_SONGS: SearchMeta[] = MOCK_RAW.map(([artist, title, album, year, dura
   type: 'mock',
   coverImage: '',
   tuning: 'E Standard',
-  arrangements: '1010',
-  updated: new Date()
+  arrangements: '1001',
+  updated: new Date().toISOString()
 }));
 
 const formatDuration = (sec: number) => {
@@ -51,7 +52,18 @@ const formatDuration = (sec: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-type SortField = 'artist' | 'title' | 'album' | 'year' | 'duration';
+// Позиции строки arrangements в порядке Lead, Rhythm, Bass, Vocals
+const ARR_PARTS = [
+  { key: 'L', label: 'Lead' },
+  { key: 'R', label: 'Rhythm' },
+  { key: 'B', label: 'Bass' },
+  { key: 'V', label: 'Vocals' },
+] as const;
+
+const formatDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString() : '—';
+
+type SortField = 'artist' | 'title' | 'album' | 'year' | 'duration' | 'tuning' | 'updated';
 type SortOrder = 'asc' | 'desc';
 
 export interface SearchProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onSelect'> {
@@ -75,7 +87,9 @@ export const Search: React.FC<SearchProps> = ({
 }) => {
   const {
     titleRefresh, searchPlaceholder, clearTitle, foundLabel,
-    colCover, colArtist, colTitle, colAlbum, colYear, colDuration, emptyResults
+    colCover, colArtist, colTitle, colAlbum, colYear, colDuration,
+    colTuning, colArrangements, colUpdated, emptyResults,
+    tuningLabel, allTunings, arrangementsLabel
   } = useIntlayer('search');
 
   const [internalShow, setInternalShow] = useState(Boolean(show));
@@ -113,6 +127,26 @@ export const Search: React.FC<SearchProps> = ({
   // Локальный источник данных (проп или моки) — используется, когда БД недоступна или пуста
   const localItems = itemsProp ?? MOCK_SONGS;
 
+  // Фильтры:строй и включённые партии (маска в порядке Lead, Rhythm, Bass, Vocals)
+  const [tunings, setTunings] = useState<string[]>([]);
+  const [tuningFilter, setTuningFilter] = useState<string>('');
+  const [arrMask, setArrMask] = useState<string>('1111');
+
+  // Список уникальных строев загружаем из локальной БД
+  useEffect(() => {
+    let cancelled = false;
+    TauriContext.getTunings()
+      .then((list) => { if (!cancelled) setTunings(list); })
+      .catch((err) => console.warn('Не удалось загрузить список строев:', err));
+    return () => { cancelled = true; };
+  }, []);
+
+  // Варианты строев: из БД в режиме БД, из локальных данных в fallback-режиме
+  const tuningOptions = useMemo(() => {
+    const source = dbActive ? tunings : localItems.map((item) => item.tuning);
+    return Array.from(new Set(source)).sort((a, b) => a.localeCompare(b));
+  }, [dbActive, tunings, localItems]);
+
   const tableBodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -146,7 +180,12 @@ export const Search: React.FC<SearchProps> = ({
         item.title.toLowerCase().includes(lowerQuery) ||
         item.album.toLowerCase().includes(lowerQuery);
 
-      return matchesQuery;
+      const matchesTuning = !tuningFilter || item.tuning === tuningFilter;
+      // Песня подходит, если имеет хотя бы одну из включённых партий
+      const matchesArrangements =
+        ARR_PARTS.some((_, i) => arrMask[i] === '1' && item.arrangements[i] === '1');
+
+      return matchesQuery && matchesTuning && matchesArrangements;
     });
 
     return [...filtered].sort((a, b) => {
@@ -160,7 +199,7 @@ export const Search: React.FC<SearchProps> = ({
         ? String(valA).localeCompare(String(valB))
         : String(valB).localeCompare(String(valA));
     });
-  }, [localItems, query, sortField, sortOrder]);
+  }, [localItems, query, sortField, sortOrder, tuningFilter, arrMask]);
 
   // Расчёт параметров пагинации
   const totalItems = dbActive ? dbResult.total : filteredAndSortedItems.length;
@@ -178,6 +217,8 @@ export const Search: React.FC<SearchProps> = ({
         sortOrder,
         page: safeCurrentPage,
         pageSize,
+        tuning: tuningFilter || undefined,
+        arrangements: arrMask,
       })
         .then((res) => {
           if (cancelled) return;
@@ -186,7 +227,7 @@ export const Search: React.FC<SearchProps> = ({
         .catch((err) => console.warn('Ошибка поиска:', err));
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [dbActive, query, sortField, sortOrder, safeCurrentPage, pageSize]);
+  }, [dbActive, query, sortField, sortOrder, safeCurrentPage, pageSize, tuningFilter, arrMask]);
 
   const paginatedItems = useMemo(() => {
     if (dbActive) return dbResult.items;
@@ -197,7 +238,7 @@ export const Search: React.FC<SearchProps> = ({
   // Сброс на первую страницу при изменении фильтров
   useEffect(() => {
     setCurrentPage(1);
-  }, [query, pageSize]);
+  }, [query, pageSize, tuningFilter, arrMask]);
 
   // Прокрутка тела таблицы вверх при переключении страницы
   const handlePageChange = (page: number) => {
@@ -273,6 +314,40 @@ export const Search: React.FC<SearchProps> = ({
           onItemAction={(path) => { /* действие для одного пути */ }}
           onApplyAll={(paths) => paths.forEach((p) => { /* цикл по всем путям */ })}
         />
+        <div className="filter-group">
+          <label htmlFor="search-tuning-filter">{tuningLabel}</label>
+          <Select
+            selectedOption={tuningFilter}
+            options={[{ name: allTunings, value: '' }]
+              .concat(tuningOptions.map((t) => ({ name: t, value: t })))
+            }
+            onChange={(v) => setTuningFilter(v)}
+          />
+        </div>
+        <div className="filter-group">
+          <label>{arrangementsLabel}</label>
+          <div className="arr-toggles" role="group" aria-label={colArrangements}>
+            {ARR_PARTS.map((part, i) => {
+              const on = arrMask[i] === '1';
+              return (
+                <button
+                  key={part.key}
+                  type="button"
+                  className={`arr-toggle${on ? ` on arr-${part.key}` : ''}`}
+                  aria-pressed={on}
+                  title={part.label}
+                  onClick={() =>
+                    setArrMask((mask) =>
+                      mask.slice(0, i) + (on ? '0' : '1') + mask.slice(i + 1)
+                    )
+                  }
+                >
+                  {part.key === 'V' ? <IconMic /> : part.key}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="results-count">
           {foundLabel} <strong>{totalItems.toLocaleString()}</strong>
         </div>
@@ -297,6 +372,15 @@ export const Search: React.FC<SearchProps> = ({
         </div>
         <div className="cell col-duration sortable" onClick={() => handleSort('duration')}>
           {colDuration} {renderSortIndicator('duration')}
+        </div>
+        <div className="cell col-tuning sortable" onClick={() => handleSort('tuning')}>
+          {colTuning} {renderSortIndicator('tuning')}
+        </div>
+        <div className="cell col-arr">
+          {colArrangements}
+        </div>
+        <div className="cell col-updated sortable" onClick={() => handleSort('updated')}>
+          {colUpdated} {renderSortIndicator('updated')}
         </div>
       </div>
 
@@ -333,6 +417,21 @@ export const Search: React.FC<SearchProps> = ({
                 {song.year}
               </div>
               <div className="cell col-duration">{formatDuration(song.duration)}</div>
+              <div className="cell col-tuning" title={song.tuning}>
+                {song.tuning}
+              </div>
+              <div className="cell col-arr" title={song.arrangements}>
+                {ARR_PARTS.map((part, i) =>
+                  song.arrangements[i] === '1' ? (
+                    <span key={part.key} className={`arr-badge arr-${part.key}`} title={part.label}>
+                      {part.key === 'V' ? <IconMic /> : part.key}
+                    </span>
+                  ) : null
+                )}
+              </div>
+              <div className="cell col-updated" title={song.updated ?? ''}>
+                {formatDate(song.updated)}
+              </div>
             </div>
           ))
         )}
