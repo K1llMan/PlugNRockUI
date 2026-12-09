@@ -1,0 +1,39 @@
+{
+  "noSection": "No sections in this chart",
+
+  "noguitar": "No guitar",
+  "silence": "Silence",
+
+  "intro": "Intro",
+  "prechorus": "Pre-Chorus",
+  "chorus": "Chorus",
+  "postchorus": "Post-Chorus",
+  "preverse": "Pre-Verse",
+  "verse": "Verse",
+  "postvs": "Post-Verse",
+  "prebrdg": "Pre-Bridge",
+  "bridge": "Bridge",
+  "postbrdg": "Post-Bridge",
+  "outro": "Outro",
+
+  "interlude": "Interlude",
+  "breakdown": "Breakdown",
+  "buildup": "Buildup",
+  "ambient": "Ambient",
+  "fadein": "Fade In",
+  "fadeout": "Fade Out",
+
+  "modverse": "Modulated Verse",
+  "modchorus": "Modulated Chorus",
+  "modbridge": "Modulated Bridge",
+  "variation": "Variation",
+  "transition": "Transition",
+
+  "solo": "Solo",
+  "riff": "Riff",  
+
+  "hook": "Hook",
+  "melody": "Melody",
+  "head": "Head",
+  "vamp": "Vamp"
+}

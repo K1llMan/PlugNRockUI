@@ -6,5 +6,6 @@
     "minimize": "Minimize",
     "maximize": "Maximize",
     "restore": "Restore",
-    "close": "Close"    
+    "close": "Close",
+    "songSpeedHint": "Song speed 100%",
 }

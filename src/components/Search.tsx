@@ -7,45 +7,10 @@ import { IconClose, IconMic, IconSearch } from '../ui/Icons';
 import { DirList } from './DirList';
 import { Select } from './Select';
 
-import { TauriContext } from '../core/tauri/tauriContext';
+import type { TauriDB } from '../core/tauri/tauriDB';
 import type { SearchMeta } from '../types';
 
 import '@/css/Search.css';
-
-// Компактное представление мок-данных: [артист, название, альбом, год, длительность (сек), обложка]
-const MOCK_RAW: [string, string, string, number, number, boolean][] = [
-  ['Funeral For A Friend', "This Year's Most Open Heartbreak", 'Seven Ways to Scream Your Name', 2000, 174, true],
-  ['Der Weg Einer Freiheit', 'Am Rande der Dunkelheit', 'Noktvrn', 2001, 498, false],
-  ['Scorpions', 'Pictured Life', 'Virgin Killer', 2010, 203, false],
-  ['Machine Head', 'SLAUGHTER THE MARTYR', 'ØF KINGDØM AND CRØWN', 1967, 628, true],
-  ['King Gnu', 'SPECIALZ', 'SPECIALZ (Single)', 2000, 239, false],
-  ['Weezer', 'Anonymous', 'Everything Will Be Alright In The End', 2000, 199, false],
-  ['Deicide', 'Seal The Tomb Below', 'Overtures of Blasphemy', 2000, 177, false],
-  ['Nickelback', "Savin' Me", 'All The Right Reasons', 2000, 222, true],
-  ['Necrophagist', 'Fermented Offal Discharge', 'Onset of Putrefaction', 2000, 299, false],
-  ['Omoi', 'Greenlights Serenade', 'Hatsune Miku Magical Mirai 2018', 2000, 255, true],
-  ['Militarie Gun', "Ain't No Flowers", 'All Roads Lead To The Gun', 2000, 123, false],
-  ['Dying Wish', 'Lost In The Fall', 'Symptoms Of Survival', 2000, 244, true],
-  ['Big Star', 'The Ballad of El Goodo', '#1 Record', 2000, 268, false],
-  ['Utsu-P', 'RRRRafflesia', 'HAPPYPILLS', 2000, 194, false],
-];
-
-const MOCK_SONGS: SearchMeta[] = MOCK_RAW.map(([artist, title, album, year, duration, cover], i) => ({
-  title,
-  artist,
-  album,
-  year,
-  duration,
-  cover,
-  path: `${artist} - ${title}`.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''),
-  note_offset_ms: 0,
-  id: `aaa${i}`,
-  type: 'mock',
-  coverImage: '',
-  tuning: 'E Standard',
-  arrangements: '1001',
-  updated: new Date().toISOString()
-}));
 
 const formatDuration = (sec: number) => {
   const s = Math.max(0, Math.round(sec));
@@ -68,19 +33,29 @@ type SortOrder = 'asc' | 'desc';
 
 export interface SearchProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onSelect'> {
   show?: boolean;
-  onShowChange?: (show: boolean) => void;
   items?: SearchMeta[];
   initialPageSize?: number;
   pageSizeOptions?: number[];
+  initialDirs?: string[];
+  db?: TauriDB;
+  debounce?: number;
+  onShowChange?: (show: boolean) => void;
+  onChangeDirs?: (dirs: string[]) => Promise<void>;
+  onUpdate?: (path: string) => Promise<void>;
   onSelectSong?: (song: SearchMeta) => void;
 }
 
 export const Search: React.FC<SearchProps> = ({
   show,
-  onShowChange,
   items: itemsProp,
   initialPageSize = 10,
   pageSizeOptions = [10, 25, 50, 100],
+  initialDirs,
+  db,
+  debounce = 250,
+  onShowChange,
+  onChangeDirs,
+  onUpdate,
   onSelectSong,
   placeholder,
   ...inputProps
@@ -105,11 +80,15 @@ export const Search: React.FC<SearchProps> = ({
   const [dbMode, setDbMode] = useState<boolean | null>(null);
   const [dbResult, setDbResult] = useState<{ items: SearchMeta[]; total: number }>({ items: [], total: 0 });
 
+  // Триггер обновления таблицы при вызове обновления из директорий
+  const [refreshKey, setRefreshKey] = useState(0);
+  const triggerDbRefresh = () => setRefreshKey((k) => k + 1);
+
   // При монтировании проверяем, есть ли данные в локальной БД
   useEffect(() => {
     if (itemsProp !== undefined) return;
     let cancelled = false;
-    TauriContext.DB.searchSongs({ page: 1, pageSize: 1, sortField: 'title', sortOrder: 'asc' })
+    db?.searchSongs({ page: 1, pageSize: 1, sortField: 'title', sortOrder: 'asc' })
       .then((res) => {
         if (cancelled) return;
         // Если база пуста — используем моковые данные как fallback
@@ -120,12 +99,12 @@ export const Search: React.FC<SearchProps> = ({
         if (!cancelled) setDbMode(false);
       });
     return () => { cancelled = true; };
-  }, [itemsProp]);
+  }, [itemsProp, db, refreshKey]);
 
   const dbActive = dbMode === true;
 
   // Локальный источник данных (проп или моки) — используется, когда БД недоступна или пуста
-  const localItems = itemsProp ?? MOCK_SONGS;
+  const localItems = itemsProp || [];
 
   // Фильтры:строй и включённые партии (маска в порядке Lead, Rhythm, Bass, Vocals)
   const [tunings, setTunings] = useState<string[]>([]);
@@ -135,11 +114,11 @@ export const Search: React.FC<SearchProps> = ({
   // Список уникальных строев загружаем из локальной БД
   useEffect(() => {
     let cancelled = false;
-    TauriContext.DB.getTunings()
+    db?.getTunings()
       .then((list) => { if (!cancelled) setTunings(list); })
       .catch((err) => console.warn('Не удалось загрузить список строев:', err));
     return () => { cancelled = true; };
-  }, []);
+  }, [db, refreshKey]);
 
   // Варианты строев: из БД в режиме БД, из локальных данных в fallback-режиме
   const tuningOptions = useMemo(() => {
@@ -206,12 +185,12 @@ export const Search: React.FC<SearchProps> = ({
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
 
-  // Поиск с пагинацией на стороне БД (режим БД), с debounce 250 мс
+  // Поиск с пагинацией на стороне БД (режим БД), с debounce
   useEffect(() => {
     if (!dbActive) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      TauriContext.DB.searchSongs({
+      db?.searchSongs({
         query: query.trim() || undefined,
         sortField,
         sortOrder,
@@ -225,9 +204,9 @@ export const Search: React.FC<SearchProps> = ({
           setDbResult({ items: res.items, total: res.total });
         })
         .catch((err) => console.warn('Ошибка поиска:', err));
-    }, 250);
+    }, debounce);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [dbActive, query, sortField, sortOrder, safeCurrentPage, pageSize, tuningFilter, arrMask]);
+  }, [dbActive, db, refreshKey, query, sortField, sortOrder, safeCurrentPage, pageSize, tuningFilter, arrMask]);
 
   const paginatedItems = useMemo(() => {
     if (dbActive) return dbResult.items;
@@ -258,7 +237,7 @@ export const Search: React.FC<SearchProps> = ({
     return <span className="sort-icon active">{sortOrder === 'asc' ? '▲' : '▼'}</span>;
   };
 
-  const [dirs, setDirs] = useState<string[]>(TauriContext.Settings?.songsPaths || []);
+  const [dirs, setDirs] = useState<string[]>(initialDirs || []);
 
   const searchInput = (
     <div
@@ -304,16 +283,24 @@ export const Search: React.FC<SearchProps> = ({
           paths={dirs}
           onChange={d => {
             setDirs(d);
-            if (TauriContext.Settings) {
-              TauriContext.Settings.songsPaths = d;
-              TauriContext.saveSettings()
-                .catch((err) => console.warn('Не удалось сохранить настройки:', err));
-            }
+            onChangeDirs?.(d);
           }}
           applyAllTitle={titleRefresh}
           itemActionTitle={titleRefresh}
-          onItemAction={(path) => { /* действие для одного пути */ }}
-          onApplyAll={(paths) => paths.forEach((p) => { /* цикл по всем путям */ })}
+          onItemAction={async (p) => {
+            if (!onUpdate)
+              return;
+
+            await onUpdate(p);
+            triggerDbRefresh();
+          }}
+          onApplyAll={async (paths) => {
+            if (!onUpdate)
+              return;
+
+            await Promise.all(paths.map((p) => onUpdate(p)));
+            triggerDbRefresh();
+          }}
         />
         <div className="filter-group">
           <label htmlFor="search-tuning-filter">{tuningLabel}</label>
@@ -430,7 +417,7 @@ export const Search: React.FC<SearchProps> = ({
                   ) : null
                 )}
               </div>
-              <div className="cell col-updated" title={song.updated ?? ''}>
+              <div className="cell col-updated" title={formatDate(song.updated)}>
                 {formatDate(song.updated)}
               </div>
             </div>

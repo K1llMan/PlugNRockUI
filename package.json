@@ -21,6 +21,7 @@
     "buffer": "^6.0.3",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.3",
+    "guitarpro-parser": "^2.0.0",
     "intlayer": "^9.9.0",
     "js-yaml": "^5.5.0",
     "react": "^19.3.1",

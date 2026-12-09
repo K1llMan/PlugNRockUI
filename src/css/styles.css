@@ -425,14 +425,6 @@ body {
     margin-top: -4px
 }
 
-#bOpen {
-    width: auto;
-    padding: 0 11px;
-    gap: 7px;
-    font: 600 12.5px "Segoe UI", system-ui, sans-serif;
-    border-color: var(--outline);
-}
-
 #drop {
     position: fixed;
     inset: 0;
@@ -977,7 +969,7 @@ body.locked {
 
 #stem,
 #path {
-    width: 120px;
+    width: 150px;
 }
 
 #stem,
@@ -1226,7 +1218,6 @@ input[type=text][inputmode=decimal]:focus {
     }
 
     #bCfg span,
-    #bOpen span,
     #bTab span {
         display: none
     }

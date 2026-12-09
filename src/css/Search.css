@@ -288,7 +288,6 @@
 
 .Search .cover {
     display: flex;
-    flex: none;
     width: 40px;
     height: 40px;
     background-color: var(--surface-container-low);
@@ -305,6 +304,12 @@
     letter-spacing: .08em
 }
 
+.Search .cover img {
+    display: flex;
+    width: 100%;
+    height: 100%;
+}
+
 .Search .col-cover   { display: flex; flex: 0.5; width: 52px; justify-content: center; }
 .Search .col-artist   { flex: 1.8; width: 120px; font-weight: 500; color: var(--on-surface); }
 .Search .col-title    { flex: 2.2; width: 140px; color: var(--primary); font-weight: 500; }
@@ -315,7 +320,7 @@
 .Search .col-updated  { flex: 1.1; width: 85px; color: var(--on-surface-variant); }
 .Search .col-arr      { flex: 1.4; width: 110px; display: flex; align-items: center; gap: 4px; justify-content: flex-start; }
 
-/* MD3 Tonal Arrangement Badges */
+/* Arrangement Badges */
 .arr-badge {
     display: inline-flex;
     align-items: center;
@@ -324,7 +329,7 @@
     width: 24px;
     height: 24px;
     border-radius: 50%;
-    border: 1px solid currentColor;
+    border: 2px solid currentColor;
     background-color: color-mix(in srgb, currentColor 16%, transparent);
     font-size: 11px;
     font-weight: 700;

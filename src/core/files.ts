@@ -1,5 +1,4 @@
 import { open } from '@tauri-apps/plugin-dialog';
-import { getIntlayer } from 'intlayer';
 
 import type { LoadedSong } from '../types';
 import { LOCAL, showSong, restChart, fadeTo, cameraAtRest } from './session';
@@ -7,14 +6,15 @@ import { STATE, FLAGS } from './state';
 import { ui, busy, idle, notice, lockInput, showHint } from './store';
 import { audioInit, AUDIO, pause, fadeOutPlaying } from './audio';
 import { FileAdapters } from './files/adapters';
-import type { IFileSource } from './files/interfaces';
 import { processCDLC } from './files/worker/cdlcWorker';
-
-const noticeMessages = getIntlayer('notice');
+import type { IFileSource } from './files/interfaces';
+import { getLocaleDict } from './util';
 
 export async function processSource(source: IFileSource) {
   if (FLAGS.opening)
     return;
+
+  const noticeMessages = getLocaleDict('notice');
 
   FLAGS.opening = true; 
   lockInput(true);
@@ -71,7 +71,7 @@ export async function processSource(source: IFileSource) {
     try { await cleared; await showSong(true); back = true; } catch { /* песни не было */ }
     notice(`${noticeMessages.cantOpen} ${(err as Error).message}`);
     setTimeout(idle, 8000);
-    if (!back) { ui.set({ title: 'Play Song', artist: 'no song open' }); showHint(true); }
+    if (!back) { ui.set({ title: noticeMessages.noSongTitle, artist: noticeMessages.noSongInfoHint }); showHint(true); }
   } finally { 
     FLAGS.opening = false; 
     lockInput(false); 

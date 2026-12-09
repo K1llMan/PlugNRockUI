@@ -11,5 +11,8 @@
     "readingChart": "Reading the chart…",
     "decodingAudio": "Decoding the audio…",
     "convertingAudio": "Converting the audio…",
-    "starting": "Starting…"    
+    "starting": "Starting…",
+
+    "noSongInfoHint": "No song info",
+    "noSongTitle": "No song title",    
 }

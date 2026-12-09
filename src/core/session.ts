@@ -1,5 +1,3 @@
-import { getIntlayer } from 'intlayer';
-
 import type { Arrangement, SongPayload } from '../types';
 import { STATE } from './state';
 import { ui, busy, idle, notice, showHint, lockInput } from './store';
@@ -12,6 +10,7 @@ import { startFrames } from './frame';
 import { SYNTH } from './synth';
 import { loadPrefs } from './prefs';
 import { TauriContext } from './tauri/tauriContext';
+import { getLocaleDict } from './util';
 
 export const LOCAL: {
   payload: SongPayload | null;
@@ -27,8 +26,6 @@ export const LOCAL: {
 };
 
 let firstSong = true;
-
-const noticeMessages = getIntlayer('notice');
 
 export function fadeTo(v: number) {
   STATE.visTo = v;
@@ -52,6 +49,8 @@ export function restChart() {
 }
 
 export async function showSong(noPlay?: boolean) {
+  const noticeMessages = getLocaleDict('notice');
+
   showHint(false);
   busy(noticeMessages.readingChart);
   const d: SongPayload = LOCAL.payload!;
@@ -118,6 +117,8 @@ export async function showSong(noPlay?: boolean) {
   }
 }
 export async function changeStem(id: string) {
+  const noticeMessages = getLocaleDict('notice');
+
   const keep = STATE.time, was = STATE.playing;
   pause();
   busy(noticeMessages.decodingAudio);
@@ -143,14 +144,10 @@ function initGuitarHostHandlers() {
     console.log('Guitar host connected.');
     const s = ui.get();
 
-    if (s.driver) {
-      host.init(s.driver)
-      host.start();
-      host.setVolume(s.guitarVolume);
-      host.setVolumeBalance(s.guitarVolumeBalance);
-      host.enableTuner(s.enableTuner);
-      host.onMessage('tuner', (f) => ui.set({ tuner: f }));
-    }
+    host.setVolume(s.guitarVolume);
+    host.setVolumeBalance(s.guitarVolumeBalance);
+    host.enableTuner(s.enableTuner);
+    host.onMessage('tuner', (f) => ui.set({ tuner: f }));
   });
 
   host.on('close', () => {
@@ -160,6 +157,8 @@ function initGuitarHostHandlers() {
 }
 
 export async function boot() {
+  const noticeMessages = getLocaleDict('notice');
+  
   lockInput(true);
   try {
     await loadPrefs();
@@ -174,7 +173,6 @@ export async function boot() {
     startFrames();
 
     idle();
-    ui.set({ title: 'Play Song', artist: 'no song open' });
     showHint(true);
   } catch (err) {
     ui.set({ msg: 'Could not start: ' + (err as Error).message, msgKind: 'plain' });

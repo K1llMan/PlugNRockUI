@@ -6,6 +6,7 @@ import type { IFileProcessor, IFileSource } from "../interfaces";
 import type { Arrangement, LoadedSong, Lyrics, SearchMeta, SongMeta } from "../../../types";
 import { GuitarTuning, TuningUtils } from "../../tuningUtils";
 import type { InstrumentType } from "../../const";
+import { toDataUrl } from "../utils";
 
 const AUDIO_RX = /(ogg|mp3|wav|flac|m4a|aac|opus|webm|wem)$/i;
 const IMAGE_RX = /(jpe?g|png|webp|gif|bmp|dds)$/i;
@@ -92,7 +93,7 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, Searc
     if (this.checkExtensions(file, new RegExp('dds')))
       return await DdsDecoder.toDataUrl(file);
 
-    return URL.createObjectURL(new Blob([await file.readBytes() as Uint8Array<ArrayBuffer>]))
+    return toDataUrl(new Blob([await file.readBytes() as Uint8Array<ArrayBuffer>]))
   }
 
   protected async processAudio(audio: IFileSource) {

@@ -29,7 +29,11 @@ class TauriContext {
   private initGuitarHost() {
     this.guitarHost = new GuitarHostWsClient(this.settings!.host);
     this.guitarHost.on('open', () => {
-      this.guitarHost?.initNAM(this.namConfig)
+      if (this.Settings?.driver) {
+        this.GuitarHost.init(this.Settings?.driver);
+        this.GuitarHost.start();
+      }
+      this.GuitarHost.initNAM(this.namConfig)
     });
   }
 
@@ -91,6 +95,17 @@ class TauriContext {
   async saveSettings() {
     if (!this.settings) return;
     await invoke('save_settings', { settings: this.settings });
+  }
+
+  async setDriver(driver: string) {
+    if (!this.Settings) return;
+    this.Settings.driver = driver;
+
+    this.GuitarHost.stop();
+    this.GuitarHost.init(driver);
+    this.GuitarHost.start();
+
+    await this.saveSettings();
   }
 }
 

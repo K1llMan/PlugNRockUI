@@ -1,4 +1,7 @@
 import type { SongPayload } from '../../../types';
+import type { CDLCProcessor } from '../CDLCProcessor';
+
+export type BatchMetadataResult = Awaited<ReturnType<typeof CDLCProcessor.extractMetadataBatch>>;
 
 /** Сериализуемое описание узла файла или директории (без содержимого). */
 export interface NodeMeta {
@@ -24,6 +27,12 @@ export interface ProcessRequest {
   root: NodeMeta;
 }
 
+export interface ExtractMetadataRequest {
+  type: 'extractMetadata';
+  id: number;
+  root: NodeMeta;
+}
+
 export interface IoResultMessage {
   type: 'ioResult';
   id: number;
@@ -40,7 +49,7 @@ export interface IoResultMessage {
   children?: NodeMeta[];
 }
 
-export type ClientMessage = ProcessRequest | IoResultMessage;
+export type ClientMessage = ProcessRequest | ExtractMetadataRequest | IoResultMessage;
 
 // ── Воркер → основной поток ──────────────────────────────────────────────
 
@@ -69,4 +78,12 @@ export interface ProcessResultMessage {
   error?: string;
 }
 
-export type WorkerMessage = IoRequest | ProcessResultMessage;
+export interface ExtractMetadataResultMessage {
+  type: 'metadataResult';
+  id: number;
+  ok: boolean;
+  metadata?: BatchMetadataResult;
+  error?: string;
+}
+
+export type WorkerMessage = IoRequest | ProcessResultMessage | ExtractMetadataResultMessage;

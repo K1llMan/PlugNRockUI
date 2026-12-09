@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
 import {
-  IconClick, IconHeadstock, IconLoop, IconMute, IconNext, IconOpen, IconPause, IconPlay, IconPrev, IconRestart, IconSpeed, IconStem, IconSynth, IconTab
+  IconClick, IconHeadstock, IconLoop, IconMute, IconNext, IconPause, IconPlay, IconPrev, IconRestart, IconSpeed, IconStem, IconSynth, IconTab
 } from './Icons';
 import { Slider } from '../components/Slider';
 import { useShortcuts } from '../components/ShortcutsContext';
@@ -18,13 +18,12 @@ import { sectionAt, toneKeyAt, toneLabel } from '../core/chart';
 import { selectArrangement } from '../core/chart';
 import { setPref } from '../core/prefs';
 import { changeStem } from '../core/session';
-import { pickFiles } from '../core/files';
 import { inputLocked } from '../core/store';
 import { LANE } from '../core/const';
 import { GuitarTuning } from '../core/tuningUtils';
 
 function SeekBar() {
-  const { noSection } = useIntlayer("bar");
+  const sectionNames = useIntlayer('sections');
 
   const sections = useUi((s) => s.sections), tones = useUi((s) => s.toneChanges);
   const duration = useUi((s) => s.duration), offMs = useUi((s) => s.offMs), secIdx = useUi((s) => s.secIdx);
@@ -74,7 +73,7 @@ function SeekBar() {
         h.style.top = r.top - 7 + 'px';
         const tone = STATE.tones.changes.length ? toneLabel(toneKeyAt(tt - STATE.offMs / 1000)) : '';
         (h.firstElementChild as HTMLElement).textContent = fmt(tt);
-        (h.lastElementChild as HTMLElement).textContent = [sec ? secLabel(sec.name) : '', tone].filter(Boolean).join(' · ');
+        (h.lastElementChild as HTMLElement).textContent = [sec ? secLabel(sec.name, sectionNames) : '', tone].filter(Boolean).join(' · ');
         if (drag.current)
           seekTo(e.clientX);
       }}
@@ -82,10 +81,10 @@ function SeekBar() {
       onPointerLeave={() => { if (hint.current) hint.current.style.display = 'none'; drag.current = false; }}>
       <div id="tlsec" ref={box}>
         {cells.length ? cells.map(({ s, t0, t1, i }) =>
-          <div key={i} className={'s' + (i === secIdx ? ' cur' : '')} title={secLabel(s.name)}
+          <div key={i} className={'s' + (i === secIdx ? ' cur' : '')} title={secLabel(s.name, sectionNames)}
             style={{ left: 100 * t0 / D + '%', width: 100 * (t1 - t0) / D + '%', background: secColor(s.name) }}>
-            <span>{secLabel(s.name)}</span></div>)
-          : <div className="s gap" style={{ left: '0%', width: '100%' }}><span style={{ color: 'var(--on-surface)' }}>{noSection}</span></div>}
+            <span>{secLabel(s.name, sectionNames)}</span></div>)
+          : <div className="s gap" style={{ left: '0%', width: '100%' }}><span style={{ color: 'var(--on-surface)' }}>{sectionNames.noSection}</span></div>}
       </div>
       <div id="tlplayed" ref={played} />
       <div id="tltone">{tones.map((c, i) => {
@@ -174,7 +173,8 @@ function PlayControls() {
 }
 
 export default function Bar() {
-  const { songSpeedHint, openSongHint, openTitle } = useIntlayer("bar");
+  const { songSpeedHint } = useIntlayer("common");
+  const { noSongTitle, noSongInfoHint } = useIntlayer("notice");
 
   const arrangement = STATE.arrs[STATE.arrIdx];
   const shortcuts = useShortcuts();
@@ -186,8 +186,8 @@ export default function Bar() {
       <div id="song">
         <div id="cover">{s.hasArt && s.cover ? <img src={s.cover} alt="" /> : <div className="ph">NO ART</div>}</div>
         <div id="meta">
-          <div id="title">{s.title}</div>
-          <div id="sub"><span id="artist">{s.artist}</span><span id="album">{s.album}</span></div>
+          <div id="title">{s.title || noSongTitle}</div>
+          <div id="sub"><span id="artist">{s.artist || noSongInfoHint}</span><span id="album">{s.album}</span></div>
           <Tuning
             tuning={new GuitarTuning(arrangement?.tuning.slice(0, STATE.nStr))}
             capo={arrangement?.capo}
@@ -232,7 +232,6 @@ export default function Bar() {
           <div className="status" id="bpm">{s.bpm ? s.bpm.toFixed(1) : '—'}</div>
           <div className="status" id="fps">{s.fps} FPS{s.autoScale && s.dynScale < 0.999 ? ' · ' + Math.round(s.dynScale * 100) + '%' : ''}</div>
         </div>
-        <button className="ib" id="bOpen" title={openSongHint} onClick={pickFiles}><IconOpen /><span>{openTitle}</span></button>
       </div>
     </div>
   </div>;

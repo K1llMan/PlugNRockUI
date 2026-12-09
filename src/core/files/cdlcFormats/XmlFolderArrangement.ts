@@ -30,9 +30,7 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
             const children = await current.readDirectory();
 
             for (const child of children) {
-                if (child.isDirectory) {
-                    stack.push(child);
-                } else if (child.isFile) {
+                if (child.isFile) {
                     result.push(child);
                 }
             }

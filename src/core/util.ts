@@ -1,10 +1,19 @@
+import { getIntlayer, type LocalesValues } from 'intlayer';
+
 import { SECCOL, SUS_MIN, SUS_MIN_MOVING } from './const';
 import type { RNote, WireNote } from '../types';
+import { getStorageItem } from './prefs';
 
 export function combineClassNames(names: string[]) {
   return names
     .filter((v: string) => v != null && v.trim() != '')
     .join(' ');
+}
+
+export function getLocaleDict(name: string) {
+  const savedLocale = getStorageItem().locale as LocalesValues;
+
+  return getIntlayer(name, savedLocale);
 }
 
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -25,7 +34,10 @@ export const rgba = (hex: string, a: number) => { const c = rgb(hex); return `rg
 export const shade = (hex: string, k: number) => { const c = rgb(hex); return `rgb(${Math.round(c[0] * k)},${Math.round(c[1] * k)},${Math.round(c[2] * k)})`; };
 export const tint = (hex: string, k: number) => { const c = rgb(hex); return `rgb(${Math.round(c[0] + (255 - c[0]) * k)},${Math.round(c[1] + (255 - c[1]) * k)},${Math.round(c[2] + (255 - c[2]) * k)})`; };
 export const fmt = (t: number) => { t = Math.max(0, t || 0); return Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'); };
-export const secLabel = (n: string) => String(n || '').replace(/[_-]+/g, ' ').trim();
+export const secLabel = (n: string, sectionNames?: any) => {
+  const cleanName = String(n || '').replace(/[_-]+/g, ' ').trim()
+  return sectionNames?.[cleanName] || cleanName;
+};
 export const chordLabel = (s: string) => String(s || '').trim().replace(/(^|\/)([A-G])b/g, '$1$2♭').replace(/#/g, '♯');
 export function secColor(name: string) {
   const k = (name || '').toLowerCase();

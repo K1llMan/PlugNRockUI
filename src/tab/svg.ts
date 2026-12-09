@@ -15,7 +15,7 @@ function nextOn(l: TabLayout, idx: number, s: number, tEnd: number, fret: number
   }
   return null;
 }
-export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout) {
+export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout, sectionNames: any) {
   const ST = TABK.STR, sTop = row.staffTop, sBot = row.staffBot;
   const yS = (s: number) => sTop + (nStr - 1 - s) * ST;
   const L: string[] = [], x0 = row.bars[0].x0, x1 = row.bars[row.bars.length - 1].x1;
@@ -31,7 +31,7 @@ export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout
     if (sec.time < rt0 - 1e-3 || sec.time >= rt1) continue;
     const b = tabBarAt(l, sec.time); if (!b || b.row !== row.idx) continue;
     const x = Math.max(tabXAt(b, sec.time) - 6, lastSecX + 70); lastSecX = x;
-    L.push(`<text x="${x}" y="14" class="tsec">${esc(secLabel(sec.name))}</text>`);
+    L.push(`<text x="${x}" y="14" class="tsec">${esc(secLabel(sec.name, sectionNames))}</text>`);
   }
   const evs = row.bars.flatMap((b) => b.evs), yPM = 42, yVib = 53, yBend = 63;
   let run: { x0: number; x1: number } | null = null;
@@ -149,7 +149,7 @@ export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout
   }
   return `<svg class="tabrow" data-row="${row.idx}" style="top:${row.top}px" width="${width}" height="${row.h}" viewBox="0 0 ${width} ${row.h}">${L.join('')}</svg>`;
 }
-export const tabSvg = (l: TabLayout) => l.rows.map((r) => tabRowSvg(r, l.width, l.nStr, l)).join('');
+export const tabSvg = (l: TabLayout, sectionNames: any) => l.rows.map((r) => tabRowSvg(r, l.width, l.nStr, l, sectionNames)).join('');
 
 export interface TabDom { view: HTMLElement; cur: HTMLElement; groups: (SVGGElement | undefined)[]; sylEls: (SVGGElement | undefined)[]; lit: Set<number>; sylOn: number; curRow: number; holdUntil: number; snap: boolean; layout: TabLayout }
 export function createTabDom(view: HTMLElement, cur: HTMLElement, host: HTMLElement, layout: TabLayout): TabDom {

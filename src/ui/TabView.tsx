@@ -11,6 +11,8 @@ import { inputLocked } from '../core/store';
 export default function TabView() {
   const { tabOpen } = useIntlayer("tab");
 
+  const sectionNames = useIntlayer('sections');
+
   const rev = useUi((s) => s.tabRev), on = useUi((s) => s.tabView);
   const view = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), cur = useRef<HTMLDivElement>(null);
   const dom = useRef<TabDom | null>(null);
@@ -24,7 +26,7 @@ export default function TabView() {
   }, []);
 
   const layout = useMemo(() => { void rev; return on && width >= 320 ? buildTabLayout(width) : null; }, [rev, on, width]);
-  const html = useMemo(() => (layout ? tabSvg(layout) : ''), [layout]);
+  const html = useMemo(() => (layout ? tabSvg(layout, sectionNames) : ''), [layout, sectionNames]);
 
   useLayoutEffect(() => {
     if (!layout || !view.current || !cur.current || !host.current) { dom.current = null; return; }

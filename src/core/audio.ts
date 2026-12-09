@@ -1,13 +1,9 @@
-import { getIntlayer } from 'intlayer';
-
 import { STATE } from './state';
 import { ui, idle, busy } from './store';
-import { clamp } from './util';
+import { clamp, getLocaleDict } from './util';
 import { LOOP_LEAD } from './const';
 import { SYNTH  } from './synth';
 import { LOCAL } from './session';
-
-const noticeMessages = getIntlayer('notice');
 
 export const AUDIO = {
   ctx: null as AudioContext | null, buf: null as AudioBuffer | null, src: null as AudioBufferSourceNode | null,
@@ -41,6 +37,8 @@ export function stopSources() {
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 
 async function mixStems(stem: string): Promise<AudioBuffer> {
+  const noticeMessages = getLocaleDict('notice');
+
   const ctx = AUDIO.ctx!;
   if (stem && LOCAL.stems?.has(stem)) return ctx.decodeAudioData(await LOCAL.stems.get(stem)!.arrayBuffer());
   const blobs = [...(LOCAL.stems as Map<string, Blob>).values()];
@@ -76,13 +74,15 @@ async function mixStems(stem: string): Promise<AudioBuffer> {
 export async function loadAudio(stem: string) {
   audioInit();
   const keep = AUDIO.offset; AUDIO.silent = false;
-  if (LOCAL.stems && LOCAL.stems.size) AUDIO.buf = await mixStems(stem);
+  if (LOCAL.stems && LOCAL.stems.size) 
+    AUDIO.buf = await mixStems(stem);
   else if (LOCAL.payload && !LOCAL.audio) {
     const last = Math.max(STATE.duration || 0, ...STATE.arrs.map((a) => {
       const n = a.notes || [], c = a.chords || [];
       return Math.max(n.length ? n[n.length - 1].t || 0 : 0, c.length ? c[c.length - 1].t || 0 : 0);
     }));
-    AUDIO.buf = AUDIO.ctx!.createBuffer(1, Math.ceil((Math.max(10, last) + 3) * 8000), 8000); AUDIO.silent = true;
+    AUDIO.buf = AUDIO.ctx!.createBuffer(1, Math.ceil((Math.max(10, last) + 3) * 8000), 8000); 
+    AUDIO.silent = true;
   } else {
     let raw: ArrayBuffer = await LOCAL.audio!.arrayBuffer();
     AUDIO.buf = await AUDIO.ctx!.decodeAudioData(raw);
@@ -111,6 +111,9 @@ export function slowForget() {
 }
 export async function slowReady() {
   if (AUDIO.elUrl || !AUDIO.buf) return;
+  
+  const noticeMessages = getLocaleDict('notice');
+
   busy(noticeMessages.preparingPlayback);
   await new Promise((r) => setTimeout(r, 30));
   AUDIO.elUrl = URL.createObjectURL(wavBlob(AUDIO.buf));

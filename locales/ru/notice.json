@@ -11,5 +11,8 @@
     "readingChart": "Чтение аранжировки…",
     "decodingAudio": "Декодирование аудио…",
     "convertingAudio": "Конвертирование аудио…",
-    "starting": "Запуск…"
+    "starting": "Запуск…",
+
+    "noSongInfoHint": "Нет информации",
+    "noSongTitle": "Название песни",    
 }

@@ -12,17 +12,17 @@ import '@/css/DirList.css';
 export interface DirListProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'> {
   /** Контролируемый список путей */
   paths: string[];
-  /** Изменение списка при добавлении/удалении */
-  onChange?: (paths: string[]) => void;
-  /** Обработчик конкретного пути (кнопка в записи меню) */
-  onItemAction?: (path: string, index: number) => void;
-  /** Общий обработчик (основная кнопка): получает весь список.
-      Если не задан — компонент в цикле вызывает onItemAction для каждого пути. */
-  onApplyAll?: (paths: string[]) => void;
   /** Заголовок кнопки действия в записи меню */
   itemActionTitle?: string;
   /** Заголовок основной кнопки */
   applyAllTitle?: string;
+  /** Изменение списка при добавлении/удалении */
+  onChange?: (paths: string[]) => void;
+  /** Обработчик конкретного пути (кнопка в записи меню) */
+  onItemAction?: (path: string, index: number) => Promise<void>;
+  /** Общий обработчик (основная кнопка): получает весь список.
+      Если не задан — компонент в цикле вызывает onItemAction для каждого пути. */
+  onApplyAll?: (paths: string[]) => Promise<void>;
 }
 
 /** Задержка перед закрытием меню при уходе курсора (мс) */
@@ -165,29 +165,31 @@ export const DirList: React.FC<DirListProps> = ({
 
           {menuOpen && (
             <div className="menu" role="menu">
-              {paths.map((p, i) => (
-                <div className="menu-item" key={p} role="menuitem">
-                  <span className="path" title={p}>{p}</span>
-                  {onItemAction && (
+              <div className='container'>
+                {paths.map((p, i) => (
+                  <div className="menu-item" key={p} role="menuitem">
+                    <span className="path" title={p}>{p}</span>
+                    {onItemAction && (
+                      <button
+                        type="button"
+                        className="btn--action"
+                        title={itemActionTitle}
+                        onClick={() => onItemAction(p, i)}
+                      >
+                        <IconRestart />
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="btn--action"
-                      title={itemActionTitle}
-                      onClick={() => onItemAction(p, i)}
+                      className="btn--delete"
+                      title={deleteTitle}
+                      onClick={() => removeAt(i)}
                     >
-                      <IconRestart />
+                      <IconTrash />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn--delete"
-                    title={deleteTitle}
-                    onClick={() => removeAt(i)}
-                  >
-                    <IconTrash />
-                  </button>
-                </div>
-              ))}
+                  </div>
+                ))}
+              </div>
               <button
                 type="button"
                 className="menu-add"

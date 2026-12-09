@@ -29,7 +29,7 @@ export function useGlobalInput() {
     const onWheel = (e: WheelEvent) => {
       if (inputLocked()) { e.preventDefault(); return; }
       const t = e.target as HTMLElement;
-      if (!t.closest?.('.chart')) return;
+      if (t.id !== "hw") return;
       e.preventDefault();
       STATE.zoom = clamp(STATE.zoom * (e.deltaY < 0 ? 1.06 : 0.94), 0.55, 3);
       ui.set({ zoom: STATE.zoom }); savePrefs();

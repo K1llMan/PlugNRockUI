@@ -2,10 +2,18 @@ import type { LoadedSong } from '../../../types';
 import type { IFileSource } from '../interfaces';
 import { CDLCProcessor } from '../CDLCProcessor';
 import CdlcWorker from './cdlc.worker?worker&inline';
-import type { IoRequest, NodeMeta, ProcessResultMessage, WorkerMessage, WorkerSongResult } from './protocol';
+import type {
+  BatchMetadataResult,
+  ExtractMetadataResultMessage,
+  IoRequest,
+  NodeMeta,
+  ProcessResultMessage,
+  WorkerMessage,
+  WorkerSongResult,
+} from './protocol';
 
-interface Job {
-  resolve: (song: LoadedSong) => void;
+interface Job<T = unknown> {
+  resolve: (value: T) => void;
   reject: (error: Error) => void;
   /** Все источники, встреченные в ходе задачи, по fullPath (для IO-запросов воркера). */
   sources: Map<string, IFileSource>;
@@ -16,7 +24,7 @@ class ProcessingError extends Error {}
 
 let worker: Worker | null = null;
 let seq = 0;
-const jobs = new Map<number, Job>();
+const jobs = new Map<number, Job<any>>();
 
 const metaOf = (source: IFileSource): NodeMeta => ({
   name: source.name,
@@ -42,6 +50,7 @@ function spawn(): Worker {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'io') void handleIo(w, msg);
     else if (msg.type === 'result') handleResult(msg);
+    else if (msg.type === 'metadataResult') handleMetadataResult(msg);
   };
   w.onerror = (ev: ErrorEvent) => {
     ev.preventDefault?.();
@@ -118,6 +127,19 @@ function handleResult(msg: ProcessResultMessage): void {
   }
 }
 
+function handleMetadataResult(msg: ExtractMetadataResultMessage): void {
+  const job = jobs.get(msg.id);
+  if (!job) return;
+  jobs.delete(msg.id);
+
+  if (!msg.ok || !msg.metadata) {
+    job.reject(new ProcessingError(msg.error || 'CDLC metadata extraction failed'));
+    return;
+  }
+
+  job.resolve(msg.metadata);
+}
+
 /** Заменяет placeholder-URL воркера (cdlc-blob://worker/N) на настоящие object URL. */
 function materializeSong(song: WorkerSongResult): LoadedSong {
   let cover = song.cover;
@@ -125,6 +147,18 @@ function materializeSong(song: WorkerSongResult): LoadedSong {
     cover = cover.split(url).join(URL.createObjectURL(blob));
   }
   return { payload: song.payload, cover, audio: song.audio, stems: song.stems };
+}
+
+/** Рекурсивно собирает все вложенные файлы и каталоги для fallback в основном потоке. */
+async function collectAllSources(root: IFileSource): Promise<IFileSource[]> {
+  const result: IFileSource[] = [root];
+  if (root.isDirectory) {
+    const children = await root.readDirectory();
+    for (const child of children) {
+      result.push(...(await collectAllSources(child)));
+    }
+  }
+  return result;
 }
 
 /**
@@ -159,4 +193,40 @@ export function processCDLC(source: IFileSource): Promise<LoadedSong> {
 async function fallback(source: IFileSource, cause: unknown): Promise<LoadedSong> {
   console.warn('CDLC worker failed, processing in the page:', cause);
   return CDLCProcessor.process(source);
+}
+
+/**
+ * Рекурсивно обходит переданный IFileSource (файл или директорию Tauri),
+ * собирает все вложенные файлы и каталоги и запускает CDLCProcessor.extractMetadataBatch в воркере.
+ */
+export function extractMetadataBatch(source: IFileSource): Promise<BatchMetadataResult> {
+  let w: Worker;
+  try {
+    w = spawn();
+  } catch (err) {
+    return fallbackExtractMetadata(source, err);
+  }
+
+  const id = ++seq;
+  return new Promise<BatchMetadataResult>((resolve, reject) => {
+    jobs.set(id, { resolve, reject, sources: new Map([[source.fullPath, source]]) });
+    try {
+      w.postMessage({ type: 'extractMetadata', id, root: metaOf(source) });
+    } catch (err) {
+      jobs.delete(id);
+      reject(err instanceof Error ? err : new Error(String(err)));
+    }
+  }).catch((err: unknown) => {
+    if (err instanceof ProcessingError) throw err;
+    return fallbackExtractMetadata(source, err);
+  });
+}
+
+async function fallbackExtractMetadata(
+  source: IFileSource,
+  cause: unknown
+): Promise<BatchMetadataResult> {
+  console.warn('CDLC worker failed, extracting metadata in the page:', cause);
+  const sources = await collectAllSources(source);
+  return CDLCProcessor.extractMetadataBatch(sources);
 }

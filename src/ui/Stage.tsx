@@ -10,7 +10,7 @@ import { attachHighway } from '../render/highway';
 import { barAt, barSeek, inBars } from '../render/parts';
 import { SEL, barDragEnd, barDragMove, barDragStart, clearLoopBars } from '../core/loop';
 import { inputLocked } from '../core/store';
-import { clamp } from '../core/util';
+import { clamp, secLabel } from '../core/util';
 import { pickFiles } from '../core/files';
 import type { LyricBlock } from '../types';
 
@@ -159,6 +159,7 @@ function Lyrics() {
 
 function Hud() {
   const { arrangement, section, toneStr, toneSwitch, noteSpeed } = useIntlayer("stage");
+  const sectionNames = useIntlayer('sections');
 
   const arrs = useUi((s) => s.arrs), arrIdx = useUi((s) => s.arrIdx), secIdx = useUi((s) => s.secIdx);
   const secName = useUi((s) => s.secName), tone = useUi((s) => s.tone), speed = useUi((s) => s.noteSpeed), has = useUi((s) => s.hasSong);
@@ -168,7 +169,7 @@ function Hud() {
     <div className="v" id="hudArr">{has ? arrs[arrIdx]?.name || '—' : '—'}</div>
     <div id="hudSecRow" style={{ display: secIdx >= 0 ? '' : 'none' }}>
       <div className="k">{section}</div>
-      <div className="v" id="hudSec">{secName || '—'}</div>
+      <div className="v" id="hudSec">{secLabel(secName, sectionNames) || '—'}</div>
     </div>
     <div id="hudToneRow" className={tone?.flash ? 'flash' : ''} style={{ display: tone ? '' : 'none' }}>
       <div className="k" id="hudToneK">{tone?.first ? toneStr : toneSwitch}</div>

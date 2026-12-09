@@ -1,4 +1,5 @@
 import type { IFileSource } from "../interfaces";
+import { toDataUrl } from "../utils";
 
 export interface DecodedDds {
   width: number;
@@ -82,7 +83,7 @@ export class DdsDecoder {
   ): Promise<string> {
     const { width, height, rgba } = await this.decodeEntry(entry);
     const blob = await rgbaToBlob(width, height, rgba, mime, quality);
-    return blobToDataUrl(blob, mime);
+    return toDataUrl(blob, mime);
   }
 
   /**

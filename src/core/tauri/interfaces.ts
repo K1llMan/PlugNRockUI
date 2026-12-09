@@ -2,6 +2,7 @@ import type { SearchMeta } from '../../types';
 
 export interface TauriSettings {
     host: string;
+    driver: string;
     modelsPath: string;
     songsPaths: string[];
 }

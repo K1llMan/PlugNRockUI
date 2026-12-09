@@ -10,6 +10,10 @@ export class JsonFolderArrangement extends BaseFeedpakFormat {
         if (!entry.isDirectory) return false;
 
         const files = await this.collectFiles(entry);
+        // Обязательно должна быть директория с аранжировками
+        if (!files.find(f => f.isDirectory && f.name.includes('arrangements')))
+            return false;
+
         for (const file of files) {
             if (!this.isFile(file, /^json$/i)) continue;
             try {
@@ -53,8 +57,12 @@ export class JsonFolderArrangement extends BaseFeedpakFormat {
             if (item.isFile) {
                 result.push(item);
             } else if (item.isDirectory) {
-                const nested = await this.collectFiles(item);
-                result.push(...nested);
+                if (/(arrangements|stems)/.test(item.name)) {
+                    result.push(item);
+
+                    const nested = await this.collectFiles(item);
+                    result.push(...nested);
+                }
             }
         }
         return result;

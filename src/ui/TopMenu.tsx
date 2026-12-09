@@ -13,6 +13,11 @@ import { setPref } from '../core/prefs';
 import { ui, useUi } from '../core/store';
 import { Select } from '../components/Select';
 
+import { extractMetadataBatch } from "../core/files/worker/cdlcWorker";
+import { FileAdapters } from "../core/files/adapters";
+import { TauriContext } from "../core/tauri/tauriContext";
+import { processSource } from "../core/files";
+
 import '@/css/TopMenu.css';
 
 const appWindow = getCurrentWindow();
@@ -65,7 +70,22 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
       <GuitarOptions />
       <Search
         show={s.searchOpen}
+        initialDirs={TauriContext.Settings?.songsPaths || []}
+        db={TauriContext.DB}
         onShowChange={(show) => ui.set({ searchOpen: show })}
+        onChangeDirs={async (d) => {
+          if (TauriContext.Settings) {
+            TauriContext.Settings.songsPaths = d;
+            await TauriContext.saveSettings()
+              .catch((err) => console.warn('Не удалось сохранить настройки:', err));
+          }
+        }}
+        onUpdate={async (p) => {
+          const result = await extractMetadataBatch(await FileAdapters.fromTauriPath(p));
+          if (result.items)
+            TauriContext.DB.saveSearchSongs(result.items.map(i => i.metadata));
+        }}
+        onSelectSong={async (s) => await processSource(await FileAdapters.fromTauriPath(s.path))}
       />
       <div className='rightControls'>
         <div className='lang'>

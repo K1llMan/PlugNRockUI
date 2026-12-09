@@ -39,15 +39,23 @@ export class EntryProcessorManager<
     matched: Array<{ source: IFileSource; processor: IFileProcessor<TOutput, TMetadata> }>;
     skipped: Array<{ source: IFileSource; reason: string }>;
   }> {
-    const matched: Array<{ source: IFileSource; processor: IFileProcessor<TOutput, TMetadata> }> = [];
+    const matched: Array<{
+      source: IFileSource;
+      processor: IFileProcessor<TOutput, TMetadata>;
+      priority: number;
+    }> = [];
     const skipped: Array<{ source: IFileSource; reason: string }> = [];
 
     const traverse = async (currentSources: IFileSource[]) => {
       for (const source of currentSources) {
-        const processor = await this.resolveProcessor(source);
+        const processorIndex = await this.resolveProcessorIndex(source);
 
-        if (processor) {
-          matched.push({ source, processor });
+        if (processorIndex !== -1) {
+          matched.push({
+            source,
+            processor: this.processors[processorIndex],
+            priority: processorIndex,
+          });
           continue;
         }
 
@@ -68,7 +76,22 @@ export class EntryProcessorManager<
     };
 
     await traverse(sources);
-    return { matched, skipped };
+
+    matched.sort((a, b) => a.priority - b.priority);
+
+    return {
+      matched: matched.map(({ source, processor }) => ({ source, processor })),
+      skipped,
+    };
+  }
+
+  private async resolveProcessorIndex(source: IFileSource): Promise<number> {
+    for (let i = 0; i < this.processors.length; i++) {
+      if (await this.processors[i].supports(source)) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   async extractMetadataBatch(

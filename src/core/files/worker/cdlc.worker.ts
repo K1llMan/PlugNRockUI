@@ -1,10 +1,11 @@
 import { Buffer } from 'buffer';
 
 import type { LoadedSong } from '../../../types';
+import type { IFileSource } from '../interfaces';
 import { CDLCProcessor } from '../CDLCProcessor';
 import { clearRegisteredBlobs, collectRegisteredBlobs, installWorkerBlobRegistry } from './blobRegistry';
 import { MainIoBridge, WorkerProxySource } from './ProxySource';
-import type { ClientMessage, ProcessRequest, WorkerSongResult } from './protocol';
+import type { ClientMessage, ExtractMetadataRequest, ProcessRequest, WorkerSongResult } from './protocol';
 
 /**
  * Минимальный тип области воркера: в tsconfig проекта подключена только
@@ -29,14 +30,77 @@ installWorkerBlobRegistry();
 let activeBridge: MainIoBridge | null = null;
 let queue: Promise<void> = Promise.resolve();
 
+/** Рекурсивно собирает все вложенные файлы и каталоги, включая корневой узел. */
+async function collectAllSources(root: IFileSource): Promise<IFileSource[]> {
+  const result: IFileSource[] = [root];
+  if (root.isDirectory) {
+    const children = await root.readDirectory();
+    for (const child of children) {
+      result.push(...(await collectAllSources(child)));
+    }
+  }
+  return result;
+}
+
+/**
+ * Очищает результат extractMetadataBatch от несериализуемых полей (например,
+ * экземпляров WorkerProxySource с замыканием bridge.postMessage и методами),
+ * заменяя их на чистый NodeMeta / DTO перед отправкой через postMessage.
+ */
+function sanitizeMetadata<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeMetadata(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    if (value instanceof WorkerProxySource) {
+      return {
+        name: value.name,
+        fullPath: value.fullPath,
+        isFile: value.isFile,
+        isDirectory: value.isDirectory,
+      } as unknown as T;
+    }
+    if (value instanceof Map) {
+      const cleanMap = new Map();
+      for (const [k, v] of value.entries()) {
+        cleanMap.set(sanitizeMetadata(k), sanitizeMetadata(v));
+      }
+      return cleanMap as unknown as T;
+    }
+    if (value instanceof Set) {
+      const cleanSet = new Set();
+      for (const v of value.values()) {
+        cleanSet.add(sanitizeMetadata(v));
+      }
+      return cleanSet as unknown as T;
+    }
+    if (
+      value instanceof ArrayBuffer ||
+      ArrayBuffer.isView(value) ||
+      value instanceof Blob ||
+      value instanceof Date ||
+      value instanceof RegExp
+    ) {
+      return value;
+    }
+
+    const cleanObj: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value)) {
+      if (typeof val !== 'function') {
+        cleanObj[key] = sanitizeMetadata(val);
+      }
+    }
+    return cleanObj as T;
+  }
+  return value;
+}
+
 async function runProcess(msg: ProcessRequest): Promise<void> {
   const bridge = new MainIoBridge(msg.id, (message) => scope.postMessage(message));
   activeBridge = bridge;
   const root = new WorkerProxySource(msg.root, bridge);
 
   try {
-    console.log(await CDLCProcessor.extractMetadataBatch([root]));
-
     const song: LoadedSong = await CDLCProcessor.process(root);
     const result: WorkerSongResult = {
       payload: song.payload,
@@ -59,6 +123,28 @@ async function runProcess(msg: ProcessRequest): Promise<void> {
   }
 }
 
+async function runExtractMetadata(msg: ExtractMetadataRequest): Promise<void> {
+  const bridge = new MainIoBridge(msg.id, (message) => scope.postMessage(message));
+  activeBridge = bridge;
+  const root = new WorkerProxySource(msg.root, bridge);
+
+  try {
+    const sources = await collectAllSources(root);
+    const rawMetadata = await CDLCProcessor.extractMetadataBatch(sources);
+    const metadata = sanitizeMetadata(rawMetadata);
+    scope.postMessage({ type: 'metadataResult', id: msg.id, ok: true, metadata });
+  } catch (err) {
+    scope.postMessage({
+      type: 'metadataResult',
+      id: msg.id,
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  } finally {
+    activeBridge = null;
+  }
+}
+
 scope.onmessage = (ev: MessageEvent) => {
   const msg = ev.data as ClientMessage | undefined;
   if (!msg || typeof msg !== 'object') return;
@@ -72,5 +158,10 @@ scope.onmessage = (ev: MessageEvent) => {
     // Задачи выполняются последовательно: IO-мост привязан к одной задаче,
     // а параллельный парсинг внутри одного воркера выигрыша не даёт.
     queue = queue.catch(() => undefined).then(() => runProcess(msg));
+    return;
+  }
+
+  if (msg.type === 'extractMetadata') {
+    queue = queue.catch(() => undefined).then(() => runExtractMetadata(msg));
   }
 };

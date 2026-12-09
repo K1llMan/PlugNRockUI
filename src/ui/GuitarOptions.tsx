@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useIntlayer } from "react-intlayer";
 
@@ -43,10 +43,7 @@ function RenderDriverSelect({ host, selected }: { host: GuitarHostWsClient, sele
       options={opt}
       selectedOption={selected}
       onChange={(value) => {
-        setPref('driver', value);
-        host.stop();
-        host.init(value);
-        host.start();
+        TauriContext.setDriver(value);
       }}
     />
   </div>;
@@ -78,12 +75,16 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
 
   const s = useUi((s) => s);
   const roundValue = (v: number) => Number(v.toFixed(2));
+  const driver = useMemo(
+      () => TauriContext.Settings?.driver || '',
+      [TauriContext.Settings?.driver]
+  );
   const guitarVolume = roundValue(s.guitarVolume * 100);
   const guitarVolumeBalance = roundValue(s.guitarVolumeBalance * 100);
 
   return <div className='mainGuitarControls'>
     <div className='col'>
-      <RenderDriverSelect host={host} selected={s.driver} />
+      <RenderDriverSelect host={host} selected={driver} />
       <InstrumentSwitcher value={s.guitarType} onChange={(value) => {
         ui.set({ guitarType: value, guitarTuning: 0 });
         modifyPitch();
