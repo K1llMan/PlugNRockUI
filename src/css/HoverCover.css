@@ -1,0 +1,89 @@
+.HoverCover {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    flex: none;
+    background-color: var(--surface-container-low);
+    border: 1px solid var(--outline-variant);
+    align-items: center;
+    border-radius: 4px;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.HoverCover .ph {
+    color: var(--on-surface);
+    font-size: 8px;
+    letter-spacing: .08em
+}
+
+.HoverCover img {
+    display: flex;
+    width: 100%;
+    height: 100%;
+}
+
+/* ── Увеличенная обложка при наведении (3D-эффект, пример CodePen "3D card") ──
+   Рендерится через портал в document.body, поэтому селекторы глобальные,
+   без префикса .Search. Размер 128px должен совпадать с COVER_PREVIEW_SIZE
+   в HoverCover.tsx и SEARCH_COVER_SIZE в BaseCDLCFormat.ts. */
+.cover-preview {
+    position: fixed;
+    z-index: 1200;
+    width: 128px;
+    height: 128px;
+    pointer-events: none;
+    perspective: 600px;
+    /* «Рост» из маленькой обложки: --grow-x / --grow-y / --grow-scale задаёт
+       компонент (смещение к центру обложки и её размер относительно превью) */
+    animation: cover-preview-grow 250ms ease-out both;
+}
+
+.cover-preview.leaving {
+    animation: cover-preview-out 150ms ease-in both;
+}
+
+.cover-preview-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    overflow: hidden;
+    will-change: transform;
+    /* Плавное следование за наклоном, как в CodePen (transition: all 250ms ease-out) */
+    transition: transform 250ms ease-out, box-shadow 250ms ease-out;
+}
+
+.cover-preview-card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    transition: filter 250ms ease-out;
+}
+
+/* Превью «вырастает» из маленькой обложки: стартует из её центра и размера
+   (--grow-*), затем растёт на месте, закрывая обложку */
+@keyframes cover-preview-grow {
+    from {
+        transform: translate(var(--grow-x, 0px), var(--grow-y, 0px)) scale(var(--grow-scale, 0.3125));
+        opacity: 0.4;
+    }
+
+    to {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes cover-preview-out {
+    from {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: translate(0, 0) scale(0.9);
+    }
+}

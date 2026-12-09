@@ -17,6 +17,18 @@ interface Job<T = unknown> {
   reject: (error: Error) => void;
   /** Все источники, встреченные в ходе задачи, по fullPath (для IO-запросов воркера). */
   sources: Map<string, IFileSource>;
+  /** Промежуточный прогресс extractMetadataBatch (готово / всего). */
+  onProgress?: (done: number, total: number) => void;
+  /** Промежуточный результат extractMetadataBatch: метаданные одной песни. */
+  onItem?: (metadata: BatchMetadataResult['items'][number]['metadata']) => void;
+}
+
+/** Хуки хода выполнения extractMetadataBatch. */
+export interface ExtractMetadataHooks {
+  /** Вызывается по мере обработки: готово / всего к обработке. */
+  onProgress?: (done: number, total: number) => void;
+  /** Вызывается сразу после извлечения метаданных каждой песни. */
+  onItem?: (metadata: BatchMetadataResult['items'][number]['metadata']) => void;
 }
 
 /** Ошибка обработки CDLCProcessor: повторять её в основном потоке бессмысленно. */
@@ -51,6 +63,8 @@ function spawn(): Worker {
     if (msg.type === 'io') void handleIo(w, msg);
     else if (msg.type === 'result') handleResult(msg);
     else if (msg.type === 'metadataResult') handleMetadataResult(msg);
+    else if (msg.type === 'metadataProgress') jobs.get(msg.id)?.onProgress?.(msg.done, msg.total);
+    else if (msg.type === 'metadataItem') jobs.get(msg.id)?.onItem?.(msg.metadata);
   };
   w.onerror = (ev: ErrorEvent) => {
     ev.preventDefault?.();
@@ -149,17 +163,7 @@ function materializeSong(song: WorkerSongResult): LoadedSong {
   return { payload: song.payload, cover, audio: song.audio, stems: song.stems };
 }
 
-/** Рекурсивно собирает все вложенные файлы и каталоги для fallback в основном потоке. */
-async function collectAllSources(root: IFileSource): Promise<IFileSource[]> {
-  const result: IFileSource[] = [root];
-  if (root.isDirectory) {
-    const children = await root.readDirectory();
-    for (const child of children) {
-      result.push(...(await collectAllSources(child)));
-    }
-  }
-  return result;
-}
+
 
 /**
  * Запускает CDLCProcessor.process в фоновом воркере.
@@ -198,18 +202,28 @@ async function fallback(source: IFileSource, cause: unknown): Promise<LoadedSong
 /**
  * Рекурсивно обходит переданный IFileSource (файл или директорию Tauri),
  * собирает все вложенные файлы и каталоги и запускает CDLCProcessor.extractMetadataBatch в воркере.
+ * Через hooks можно получать промежуточный прогресс и метаданные по мере обработки.
  */
-export function extractMetadataBatch(source: IFileSource): Promise<BatchMetadataResult> {
+export function extractMetadataBatch(
+  source: IFileSource,
+  hooks: ExtractMetadataHooks = {}
+): Promise<BatchMetadataResult> {
   let w: Worker;
   try {
     w = spawn();
   } catch (err) {
-    return fallbackExtractMetadata(source, err);
+    return fallbackExtractMetadata(source, err, hooks);
   }
 
   const id = ++seq;
   return new Promise<BatchMetadataResult>((resolve, reject) => {
-    jobs.set(id, { resolve, reject, sources: new Map([[source.fullPath, source]]) });
+    jobs.set(id, {
+      resolve,
+      reject,
+      sources: new Map([[source.fullPath, source]]),
+      onProgress: hooks.onProgress,
+      onItem: hooks.onItem,
+    });
     try {
       w.postMessage({ type: 'extractMetadata', id, root: metaOf(source) });
     } catch (err) {
@@ -218,15 +232,19 @@ export function extractMetadataBatch(source: IFileSource): Promise<BatchMetadata
     }
   }).catch((err: unknown) => {
     if (err instanceof ProcessingError) throw err;
-    return fallbackExtractMetadata(source, err);
+    return fallbackExtractMetadata(source, err, hooks);
   });
 }
 
 async function fallbackExtractMetadata(
   source: IFileSource,
-  cause: unknown
+  cause: unknown,
+  hooks: ExtractMetadataHooks = {}
 ): Promise<BatchMetadataResult> {
   console.warn('CDLC worker failed, extracting metadata in the page:', cause);
-  const sources = await collectAllSources(source);
-  return CDLCProcessor.extractMetadataBatch(sources);
+  // collectProcessableSources рекурсивно обходит директории сам — передаём корень.
+  return CDLCProcessor.extractMetadataBatch([source], {
+    onProgress: hooks.onProgress,
+    onItem: hooks.onItem ? (item) => hooks.onItem?.(item.metadata) : undefined,
+  });
 }

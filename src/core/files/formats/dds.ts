@@ -1,5 +1,5 @@
 import type { IFileSource } from "../interfaces";
-import { toDataUrl } from "../utils";
+import { toDataUrl, type ImageSize } from "../utils";
 
 export interface DecodedDds {
   width: number;
@@ -79,9 +79,11 @@ export class DdsDecoder {
   public static async toDataUrl(
     entry: IFileSource,
     mime: string = 'image/png',
-    quality: number = 0.88
+    quality: number = 0.88,
+    size?: ImageSize
   ): Promise<string> {
-    const { width, height, rgba } = await this.decodeEntry(entry);
+    const decoded = await this.decodeEntry(entry);
+    const { width, height, rgba } = size ? await this.scaleRgba(decoded, size) : decoded;
     const blob = await rgbaToBlob(width, height, rgba, mime, quality);
     return toDataUrl(blob, mime);
   }
@@ -93,11 +95,78 @@ export class DdsDecoder {
   public static async toObjectUrl(
     entry: IFileSource,
     mime: string = 'image/png',
-    quality: number = 0.88
+    quality: number = 0.88,
+    size?: ImageSize
   ): Promise<string> {
-    const { width, height, rgba } = await this.decodeEntry(entry);
+    const decoded = await this.decodeEntry(entry);
+    const { width, height, rgba } = size ? await this.scaleRgba(decoded, size) : decoded;
     const blob = await rgbaToBlob(width, height, rgba, mime, quality);
     return URL.createObjectURL(blob);
+  }
+
+  /**
+   * Масштабирует декодированный RGBA-буфер до указанного размера.
+   * Использует OffscreenCanvas, если он доступен (контекст Web Worker),
+   * иначе — HTMLCanvasElement в основном потоке.
+   */
+  private static async scaleRgba(
+    decoded: DecodedDds,
+    size: ImageSize
+  ): Promise<DecodedDds> {
+    const width = Math.max(1, Math.round(size.width));
+    const height = Math.max(1, Math.round(size.height));
+
+    if (width === decoded.width && height === decoded.height) {
+      return decoded;
+    }
+
+    if (typeof OffscreenCanvas !== 'undefined') {
+      const src = new OffscreenCanvas(decoded.width, decoded.height);
+      const srcCtx = src.getContext('2d');
+      if (!srcCtx) {
+        throw new Error('Failed to acquire 2D canvas context');
+      }
+      const srcData = srcCtx.createImageData(decoded.width, decoded.height);
+      srcData.data.set(decoded.rgba);
+      srcCtx.putImageData(srcData, 0, 0);
+
+      const dst = new OffscreenCanvas(width, height);
+      const dstCtx = dst.getContext('2d');
+      if (!dstCtx) {
+        throw new Error('Failed to acquire 2D canvas context');
+      }
+      dstCtx.imageSmoothingEnabled = true;
+      dstCtx.imageSmoothingQuality = 'high';
+      dstCtx.drawImage(src, 0, 0, width, height);
+
+      const scaled = dstCtx.getImageData(0, 0, width, height);
+      return { width, height, rgba: new Uint8Array(scaled.data.buffer) };
+    }
+
+    const src = document.createElement('canvas');
+    src.width = decoded.width;
+    src.height = decoded.height;
+    const srcCtx = src.getContext('2d');
+    if (!srcCtx) {
+      throw new Error('Failed to acquire 2D canvas context');
+    }
+    const srcData = srcCtx.createImageData(decoded.width, decoded.height);
+    srcData.data.set(decoded.rgba);
+    srcCtx.putImageData(srcData, 0, 0);
+
+    const dst = document.createElement('canvas');
+    dst.width = width;
+    dst.height = height;
+    const dstCtx = dst.getContext('2d');
+    if (!dstCtx) {
+      throw new Error('Failed to acquire 2D canvas context');
+    }
+    dstCtx.imageSmoothingEnabled = true;
+    dstCtx.imageSmoothingQuality = 'high';
+    dstCtx.drawImage(src, 0, 0, width, height);
+
+    const scaled = dstCtx.getImageData(0, 0, width, height);
+    return { width, height, rgba: new Uint8Array(scaled.data.buffer) };
   }
 
   /**

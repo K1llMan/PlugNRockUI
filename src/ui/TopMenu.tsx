@@ -17,6 +17,7 @@ import { extractMetadataBatch } from "../core/files/worker/cdlcWorker";
 import { FileAdapters } from "../core/files/adapters";
 import { TauriContext } from "../core/tauri/tauriContext";
 import { processSource } from "../core/files";
+import type { SearchMeta } from "../types";
 
 import '@/css/TopMenu.css';
 
@@ -81,9 +82,34 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
           }
         }}
         onUpdate={async (p) => {
-          const result = await extractMetadataBatch(await FileAdapters.fromTauriPath(p));
-          if (result.items)
-            TauriContext.DB.saveSearchSongs(result.items.map(i => i.metadata));
+          // Буфер инкрементального сохранения: не дёргаем invoke на каждый файл,
+          // а сбрасываем пачкой раз в EXTRACT_FLUSH_MS или по завершении.
+          const EXTRACT_FLUSH_MS = 500;
+          const buffer: SearchMeta[] = [];
+          let flushTimer: ReturnType<typeof setTimeout> | null = null;
+          const flush = () => {
+            flushTimer = null;
+            if (buffer.length === 0) return;
+            const batch = buffer.splice(0, buffer.length);
+            TauriContext.DB.saveSearchSongs(batch)
+              .catch((err) => console.warn('Не удалось сохранить метаданные поиска:', err));
+          };
+          const scheduleFlush = () => {
+            flushTimer ??= setTimeout(flush, EXTRACT_FLUSH_MS);
+          };
+          try {
+            await extractMetadataBatch(await FileAdapters.fromTauriPath(p), {
+              onProgress: (done, total) => ui.set({ extractProgress: { done, total } }),
+              onItem: (metadata) => {
+                buffer.push(metadata);
+                scheduleFlush();
+              },
+            });
+          } finally {
+            if (flushTimer) clearTimeout(flushTimer);
+            flush();
+            ui.set({ extractProgress: null });
+          }
         }}
         onSelectSong={async (s) => await processSource(await FileAdapters.fromTauriPath(s.path))}
       />

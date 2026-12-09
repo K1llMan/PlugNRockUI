@@ -33,7 +33,11 @@ class TauriContext {
         this.GuitarHost.init(this.Settings?.driver);
         this.GuitarHost.start();
       }
-      this.GuitarHost.initNAM(this.namConfig)
+
+      if (this.NAMConfig) {
+        this.GuitarHost.initNAM(this.NAMConfig);
+        this.GuitarHost.setNAMEffect('Default');
+      }
     });
   }
 

@@ -9,6 +9,7 @@ use tauri::{Builder, Runtime, State};
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     pub host: Option<String>,
+    pub driver: String,
     pub models_path: String,
     /// Список выбранных в интерфейсе директорий с песнями (отсутствует в старых settings.json)
     #[serde(default)]
@@ -19,6 +20,7 @@ impl Default for AppSettings {
     fn default() -> Self {
         Self {
             host: None,
+            driver: "".to_string(),
             models_path: ".".to_string(),
             songs_paths: Vec::new(),
         }

@@ -6,10 +6,15 @@ import type { IFileProcessor, IFileSource } from "../interfaces";
 import type { Arrangement, LoadedSong, Lyrics, SearchMeta, SongMeta } from "../../../types";
 import { GuitarTuning, TuningUtils } from "../../tuningUtils";
 import type { InstrumentType } from "../../const";
-import { toDataUrl } from "../utils";
+import { resizeBlob, toDataUrl, type ImageSize } from "../utils";
 
 const AUDIO_RX = /(ogg|mp3|wav|flac|m4a|aac|opus|webm|wem)$/i;
 const IMAGE_RX = /(jpe?g|png|webp|gif|bmp|dds)$/i;
+
+// Параметры обложки для метаданных поиска: WebP 128x128
+// (в webp занимает мало места; используется для увеличения обложки при наведении)
+const SEARCH_COVER_SIZE = 128;
+const SEARCH_COVER_MIME = 'image/webp';
 
 const COVER_RX = /^(cover|album|art|folder|front)/i;
 const AUDIO_NAME_RX = /^(audio|song|guitar|original|mix|full|track|[\d]+)/i;
@@ -89,11 +94,20 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, Searc
     return regex.test(extension);
   }
 
-  protected async getCover(file: IFileSource) {
+  /**
+   * Формирует обложку в виде Data URL.
+   * Если передан size — изображение масштабируется до указанного размера
+   * и кодируется в WebP, иначе возвращается изображение в оригинальном размере.
+   */
+  protected async getCover(file: IFileSource, size?: ImageSize) {
     if (this.checkExtensions(file, new RegExp('dds')))
-      return await DdsDecoder.toDataUrl(file);
+      return await DdsDecoder.toDataUrl(file, size ? SEARCH_COVER_MIME : 'image/png', 0.88, size);
 
-    return toDataUrl(new Blob([await file.readBytes() as Uint8Array<ArrayBuffer>]))
+    const blob = new Blob([await file.readBytes() as Uint8Array<ArrayBuffer>]);
+    if (!size)
+      return toDataUrl(blob);
+
+    return toDataUrl(await resizeBlob(blob, size, SEARCH_COVER_MIME), SEARCH_COVER_MIME);
   }
 
   protected async processAudio(audio: IFileSource) {
@@ -242,7 +256,10 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, Searc
       ...meta,
       id: await this.getSearchId(meta),
       type: this.type,
-      coverImage: meta.cover ? await this.getCover(cover!) : undefined,
+      // Для поиска достаточно уменьшенной обложки (размер ячейки в таблице)
+      coverImage: meta.cover
+        ? await this.getCover(cover!, { width: SEARCH_COVER_SIZE, height: SEARCH_COVER_SIZE })
+        : undefined,
       updated: new Date((await fileSource.stat()).lastModified || 0).toISOString()
     }
   }

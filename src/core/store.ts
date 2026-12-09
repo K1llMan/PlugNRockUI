@@ -19,6 +19,8 @@ export interface UiState {
   locale: string; guitarCfgOpen: boolean; guitarHostConnected: boolean; guitarType: InstrumentType; guitarTuning: number; 
   autoPitch: boolean; pitch: number; guitarVolume: number; guitarVolumeBalance: number; enableTuner: boolean; tuner: number;
   searchOpen: boolean;
+  /** Прогресс извлечения метаданных поиска: null — не идёт. */
+  extractProgress: { done: number; total: number } | null;
 }
 const initial: UiState = {
   title: '', artist: '', album: '', cover: '', hasArt: false, hasSong: false, tuning: null,
@@ -32,7 +34,8 @@ const initial: UiState = {
   locked: false, dropActive: false, server: false, lyricError: '', secIdx: -1, secName: '', tone: null, 
   locale: 'en', guitarCfgOpen: false, guitarHostConnected: false, guitarType: 'guitar', guitarTuning: 0, autoPitch: true,
   pitch: 0, guitarVolume: 1, guitarVolumeBalance: 0, enableTuner: false, tuner: 0,
-  searchOpen: false
+  searchOpen: false,
+  extractProgress: null
 };
 let state = initial;
 const subs = new Set<() => void>();

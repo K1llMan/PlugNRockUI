@@ -2,11 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
 import { FlyoutContainer } from './FlyoutContainer';
+import { HoverCover } from './HoverCover';
 import { Pagination } from './Pagination';
 import { IconClose, IconMic, IconSearch } from '../ui/Icons';
 import { DirList } from './DirList';
 import { Select } from './Select';
 
+import { useUi } from '../core/store';
 import type { TauriDB } from '../core/tauri/tauriDB';
 import type { SearchMeta } from '../types';
 
@@ -83,6 +85,28 @@ export const Search: React.FC<SearchProps> = ({
   // Триггер обновления таблицы при вызове обновления из директорий
   const [refreshKey, setRefreshKey] = useState(0);
   const triggerDbRefresh = () => setRefreshKey((k) => k + 1);
+
+  // Прогресс извлечения метаданных (устанавливается TopMenu через стор)
+  const extractProgress = useUi((s) => s.extractProgress);
+
+  // Пока идёт извлечение: периодически обновляем таблицу (троттлинг),
+  // чтобы новые песни появлялись по мере сохранения в БД.
+  const lastRefreshAt = useRef(0);
+  const wasExtracting = useRef(false);
+  useEffect(() => {
+    if (extractProgress) {
+      wasExtracting.current = true;
+      const now = Date.now();
+      if (now - lastRefreshAt.current >= 700) {
+        lastRefreshAt.current = now;
+        triggerDbRefresh();
+      }
+    } else if (wasExtracting.current) {
+      // Извлечение завершилось — финальное обновление таблицы
+      wasExtracting.current = false;
+      triggerDbRefresh();
+    }
+  }, [extractProgress]);
 
   // При монтировании проверяем, есть ли данные в локальной БД
   useEffect(() => {
@@ -339,6 +363,26 @@ export const Search: React.FC<SearchProps> = ({
         <div className="results-count">
           {foundLabel} <strong>{totalItems.toLocaleString()}</strong>
         </div>
+        {extractProgress && (
+          <div
+            className="extract-progress"
+            title={`${extractProgress.done} / ${extractProgress.total}`}
+          >
+            <div className="extract-progress-bar">
+              <div
+                className="extract-progress-fill"
+                style={{
+                  width: `${extractProgress.total > 0
+                    ? Math.round((extractProgress.done / extractProgress.total) * 100)
+                    : 0}%`,
+                }}
+              />
+            </div>
+            <span className="extract-progress-text">
+              {extractProgress.done} / {extractProgress.total}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Шапка Flex-таблицы */}
@@ -387,9 +431,9 @@ export const Search: React.FC<SearchProps> = ({
                 handleShowChange(false);
               }}
             >
-              <div className="cell col-cover" title={song.title}>
-                <div className='cover'>
-                  {song.cover && song.coverImage ? <img src={song.coverImage} alt="" /> : <div className="ph">NO ART</div>}
+              <div className="cell col-cover">
+                <div className='cover-container'>
+                  <HoverCover src={song.cover && song.coverImage ? song.coverImage : undefined} />
                 </div>
               </div>
               <div className="cell col-artist" title={song.artist}>

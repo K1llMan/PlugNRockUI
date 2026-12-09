@@ -1,5 +1,13 @@
 import type { BatchMetadataResult, ExtractedMetadataItem, IFileProcessor, IFileSource } from './interfaces';
 
+/** Хуки хода выполнения extractMetadataBatch (прогресс и промежуточные результаты). */
+export interface ExtractBatchHooks<TMetadata> {
+  /** Вызывается после обработки каждого элемента: готово / всего к обработке. */
+  onProgress?: (done: number, total: number) => void;
+  /** Вызывается сразу после извлечения метаданных каждой песни. */
+  onItem?: (item: ExtractedMetadataItem<TMetadata>) => void;
+}
+
 export class UnsupportedEntryError extends Error {
   constructor(entryName: string) {
     super(`Supported file handler not found: "${entryName}"`);
@@ -95,27 +103,39 @@ export class EntryProcessorManager<
   }
 
   async extractMetadataBatch(
-    sources: IFileSource[]
+    sources: IFileSource[],
+    hooks: ExtractBatchHooks<TMetadata> = {}
   ): Promise<BatchMetadataResult<TMetadata>> {
     const { matched, skipped } = await this.collectProcessableSources(sources);
     const items: ExtractedMetadataItem<TMetadata>[] = [];
+    const total = matched.length;
+    let done = 0;
+
+    // Сразу после сбора списка файлов сообщаем начальный статус (0 / total),
+    // чтобы UI показал, что обработка началась, не дожидаясь первого результата.
+    if (total > 0) hooks.onProgress?.(0, total);
 
     await Promise.all(
       matched.map(async ({ source, processor }) => {
         try {
           const metadata = await processor.extractMetadata(source);
-          items.push({
+          const item: ExtractedMetadataItem<TMetadata> = {
             fullPath: source.fullPath,
             name: source.name,
             isDirectory: source.isDirectory,
             source,
             metadata,
-          });
+          };
+          items.push(item);
+          hooks.onItem?.(item);
         } catch (err) {
           skipped.push({
             source,
             reason: err instanceof Error ? err.message : 'Metadata extraction error',
           });
+        } finally {
+          done += 1;
+          hooks.onProgress?.(done, total);
         }
       })
     );

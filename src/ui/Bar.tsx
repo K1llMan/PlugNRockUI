@@ -9,6 +9,7 @@ import { useShortcuts } from '../components/ShortcutsContext';
 import { Select } from '../components/Select';
 import { IconButton } from '../components/IconButton';
 import { Tuning } from '../components/Tuning';
+import { HoverCover } from '../components/HoverCover';
 
 import { useUi, onFrame } from '../core/store';
 import { STATE } from '../core/state';
@@ -184,7 +185,9 @@ export default function Bar() {
     <SeekBar />
     <div id="ctl">
       <div id="song">
-        <div id="cover">{s.hasArt && s.cover ? <img src={s.cover} alt="" /> : <div className="ph">NO ART</div>}</div>
+        <div id="cover">
+          <HoverCover src={s.hasArt && s.cover ? s.cover : undefined} />
+        </div>
         <div id="meta">
           <div id="title">{s.title || noSongTitle}</div>
           <div id="sub"><span id="artist">{s.artist || noSongInfoHint}</span><span id="album">{s.album}</span></div>

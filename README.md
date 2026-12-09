@@ -20,6 +20,9 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals)
 * Guitars presets for automatic tuning select.
 * Guitar Pro format.
+* Song score, history and progress graphs.
+* Sort by last playing.
+* Playlists with editor.
 
 ## Building from Source
 

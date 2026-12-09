@@ -86,4 +86,24 @@ export interface ExtractMetadataResultMessage {
   error?: string;
 }
 
-export type WorkerMessage = IoRequest | ProcessResultMessage | ExtractMetadataResultMessage;
+/** Промежуточный прогресс извлечения метаданных: готово / всего. */
+export interface ExtractMetadataProgressMessage {
+  type: 'metadataProgress';
+  id: number;
+  done: number;
+  total: number;
+}
+
+/** Промежуточный результат: метаданные одной песни сразу после извлечения. */
+export interface ExtractMetadataItemMessage {
+  type: 'metadataItem';
+  id: number;
+  metadata: BatchMetadataResult['items'][number]['metadata'];
+}
+
+export type WorkerMessage =
+  | IoRequest
+  | ProcessResultMessage
+  | ExtractMetadataResultMessage
+  | ExtractMetadataProgressMessage
+  | ExtractMetadataItemMessage;

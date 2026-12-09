@@ -1,7 +1,6 @@
 import { Buffer } from 'buffer';
 
 import type { LoadedSong } from '../../../types';
-import type { IFileSource } from '../interfaces';
 import { CDLCProcessor } from '../CDLCProcessor';
 import { clearRegisteredBlobs, collectRegisteredBlobs, installWorkerBlobRegistry } from './blobRegistry';
 import { MainIoBridge, WorkerProxySource } from './ProxySource';
@@ -30,17 +29,7 @@ installWorkerBlobRegistry();
 let activeBridge: MainIoBridge | null = null;
 let queue: Promise<void> = Promise.resolve();
 
-/** Рекурсивно собирает все вложенные файлы и каталоги, включая корневой узел. */
-async function collectAllSources(root: IFileSource): Promise<IFileSource[]> {
-  const result: IFileSource[] = [root];
-  if (root.isDirectory) {
-    const children = await root.readDirectory();
-    for (const child of children) {
-      result.push(...(await collectAllSources(child)));
-    }
-  }
-  return result;
-}
+
 
 /**
  * Очищает результат extractMetadataBatch от несериализуемых полей (например,
@@ -123,14 +112,34 @@ async function runProcess(msg: ProcessRequest): Promise<void> {
   }
 }
 
+/** Минимальный интервал отправки сообщений прогресса в основной поток (мс). */
+const PROGRESS_THROTTLE_MS = 100;
+
 async function runExtractMetadata(msg: ExtractMetadataRequest): Promise<void> {
   const bridge = new MainIoBridge(msg.id, (message) => scope.postMessage(message));
   activeBridge = bridge;
   const root = new WorkerProxySource(msg.root, bridge);
 
+  let lastProgressAt = 0;
   try {
-    const sources = await collectAllSources(root);
-    const rawMetadata = await CDLCProcessor.extractMetadataBatch(sources);
+    // collectProcessableSources рекурсивно обходит директории сам, поэтому
+    // передаём корень как есть: пред-развёрнутый список дал бы дубли файлов.
+    const rawMetadata = await CDLCProcessor.extractMetadataBatch([root], {
+      onProgress: (done, total) => {
+        const now = Date.now();
+        // Финальный отчёт (done === total) отправляем всегда, остальные троттлим.
+        if (done !== total && now - lastProgressAt < PROGRESS_THROTTLE_MS) return;
+        lastProgressAt = now;
+        scope.postMessage({ type: 'metadataProgress', id: msg.id, done, total });
+      },
+      onItem: (item) => {
+        scope.postMessage({
+          type: 'metadataItem',
+          id: msg.id,
+          metadata: sanitizeMetadata(item.metadata),
+        });
+      },
+    });
     const metadata = sanitizeMetadata(rawMetadata);
     scope.postMessage({ type: 'metadataResult', id: msg.id, ok: true, metadata });
   } catch (err) {
