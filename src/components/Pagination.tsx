@@ -36,32 +36,42 @@ export const Pagination: React.FC<PaginationProps> = ({
         onPageChange(next);
     };
 
-    // Генерация списка номеров страниц с многоточием (для тысяч записей)
+    // Генерация строго 7 слотов при totalPages > 7 и обработка граничных случаев (1, 2, <= 7 страниц)
     const pageNumbers = useMemo(() => {
         const pages: (number | 'ellipsis-left' | 'ellipsis-right')[] = [];
+
         if (totalPages <= 7) {
-            for (let i = 1; i <= totalPages; i++) pages.push(i);
+            for (let i = 1; i <= totalPages; i++) {
+                pages.push(i);
+            }
             return pages;
         }
 
-        pages.push(1);
-        if (safeCurrentPage > 3) {
-            pages.push('ellipsis-left');
+        if (safeCurrentPage <= 4) {
+            return [1, 2, 3, 4, 5, 'ellipsis-right', totalPages];
         }
 
-        const start = Math.max(2, safeCurrentPage - 1);
-        const end = Math.min(totalPages - 1, safeCurrentPage + 1);
-
-        for (let i = start; i <= end; i++) {
-            pages.push(i);
+        if (safeCurrentPage >= totalPages - 3) {
+            return [
+                1,
+                'ellipsis-left',
+                totalPages - 4,
+                totalPages - 3,
+                totalPages - 2,
+                totalPages - 1,
+                totalPages
+            ];
         }
 
-        if (safeCurrentPage < totalPages - 2) {
-            pages.push('ellipsis-right');
-        }
-        pages.push(totalPages);
-
-        return pages;
+        return [
+            1,
+            'ellipsis-left',
+            safeCurrentPage - 1,
+            safeCurrentPage,
+            safeCurrentPage + 1,
+            'ellipsis-right',
+            totalPages
+        ];
     }, [safeCurrentPage, totalPages]);
 
     const rangeStart = totalItems === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;

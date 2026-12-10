@@ -1,0 +1,79 @@
+.AppTourTooltip {
+    display: flex;
+    flex-flow: column;
+
+    background-color: var(--surface-container-high);
+    color: var(--on-surface);
+    border: 1px solid var(--outline-variant);
+    border-radius: 6px;
+    padding: 16px;
+    max-width: 340px;
+    font-size: 16px;
+}
+
+.AppTourTooltip .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    gap: 8px;
+}
+
+.AppTourTooltip .header .close {
+    display: flex;
+    background: transparent;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+    padding: 2px 6px;
+    margin-left: auto;
+}
+
+.AppTourTooltip .title {
+    display: flex;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.AppTourTooltip .content {
+    line-height: 1.45; 
+    margin-bottom: 16px;
+}
+
+.AppTourTooltip .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.AppTourTooltip .footer button {
+    display: flex;
+    color: inherit;
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 4px;    
+}
+
+.AppTourTooltip .footer .skip {
+    background: transparent;
+    border: none;
+    opacity: 0.7;
+    padding: 6px 8px;
+    font-size: 14px;
+}
+
+.AppTourTooltip .footer .back {
+    border: 1px solid var(--outline-variant);
+    background: transparent;
+}
+
+.AppTourTooltip .footer .primary {
+    border: none;
+    padding: 6px 14px;
+    background-color: var(--primary);
+    color: var(--on-primary);
+    font-weight: 500;
+}

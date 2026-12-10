@@ -23,6 +23,7 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Song score, history and progress graphs.
 * Sort by last playing.
 * Playlists with editor.
+* Interface step-by-step guide.
 
 ## Building from Source
 
@@ -82,8 +83,9 @@ Portable directory mapped to `src-tauri/portable_data`, `vite` proxies web socke
 ## Third-party code
 * [**@msgpack/msgpack**](https://github.com/msgpack/msgpack-javascript) 3.1.3, ISC
 * [**fast-xml-parser**](https://github.com/NaturalIntelligence/fast-xml-parser) 5.12.1, MIT
-* [**guitarpro-parser**](https://github.com/emilienbev/guitarpro-parser) 2.0.0, Apache-2.0
 * [**fflate**](https://www.npmjs.com/package/fflate) 0.8.3, MIT
+* [**guitarpro-parser**](https://github.com/emilienbev/guitarpro-parser) 2.0.0, Apache-2.0
+* [**react-joyride**](https://github.com/gilbarbara/react-joyride) 3.2.0, MIT
 * [**intlayer**](https://github.com/aymericzip/intlayer) 9.9.0, Apache-2.0
 * [**js-yaml**](https://github.com/nodeca/js-yaml) 5.5.0, MIT
 * [**ww2ogg-ts**](https://github.com/warths/ww2ogg-ts) 0.2.0, BSD-3-Clause

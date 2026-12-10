@@ -332,6 +332,15 @@
 .Search .col-updated  { flex: 1.1; width: 85px; color: var(--on-surface-variant); }
 .Search .col-arr      { flex: 1.4; width: 110px; display: flex; align-items: center; gap: 4px; justify-content: flex-start; }
 
+.Search .body .col-artist:hover,
+.Search .body .col-album:hover,
+.Search .body .col-tuning:hover
+{ 
+    text-decoration: underline; 
+    color: var(--primary); 
+}
+
+
 /* Arrangement Badges */
 .arr-badge {
     display: inline-flex;

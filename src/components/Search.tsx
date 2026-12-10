@@ -11,6 +11,7 @@ import { Select } from './Select';
 import { useUi } from '../core/store';
 import type { TauriDB } from '../core/tauri/tauriDB';
 import type { SearchMeta } from '../types';
+import { TuningUtils } from '../core/tuningUtils';
 
 import '@/css/Search.css';
 
@@ -32,6 +33,8 @@ const formatDate = (iso: string | null) =>
 
 type SortField = 'artist' | 'title' | 'album' | 'year' | 'duration' | 'tuning' | 'updated';
 type SortOrder = 'asc' | 'desc';
+
+const guitarTunings = TuningUtils.guitar().map(t => t.name);
 
 export interface SearchProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onSelect'> {
   show?: boolean;
@@ -146,8 +149,10 @@ export const Search: React.FC<SearchProps> = ({
 
   // Варианты строев: из БД в режиме БД, из локальных данных в fallback-режиме
   const tuningOptions = useMemo(() => {
-    const source = dbActive ? tunings : localItems.map((item) => item.tuning);
-    return Array.from(new Set(source)).sort((a, b) => a.localeCompare(b));
+    let source = dbActive ? tunings : localItems.map((item) => item.tuning);
+    source = guitarTunings.filter(n => source.includes(n))
+
+    return source;
   }, [dbActive, tunings, localItems]);
 
   const tableBodyRef = useRef<HTMLDivElement>(null);
@@ -299,6 +304,11 @@ export const Search: React.FC<SearchProps> = ({
     </div>
   );
 
+  const setSearch = (e: React.MouseEvent<HTMLDivElement, MouseEvent>, str: string) => {
+    e.stopPropagation();
+    setQuery(str);
+  }
+
   const searchFlyout = (
     <div className="container">
       {/* Панель результатов */}
@@ -428,6 +438,7 @@ export const Search: React.FC<SearchProps> = ({
               role="row"
               onClick={() => {
                 onSelectSong?.(song);
+                setQuery('');
                 handleShowChange(false);
               }}
             >
@@ -436,20 +447,23 @@ export const Search: React.FC<SearchProps> = ({
                   <HoverCover src={song.cover && song.coverImage ? song.coverImage : undefined} />
                 </div>
               </div>
-              <div className="cell col-artist" title={song.artist}>
+              <div className="cell col-artist" title={song.artist} onClick={(e) => setSearch(e, song.artist)}>
                 {song.artist}
               </div>
               <div className="cell col-title" title={song.title}>
                 {song.title}
               </div>
-              <div className="cell col-album" title={song.album}>
+              <div className="cell col-album" title={song.album} onClick={(e) => setSearch(e, song.album)}>
                 {song.album}
               </div>
               <div className="cell col-year" title={song.year.toString()}>
                 {song.year}
               </div>
               <div className="cell col-duration">{formatDuration(song.duration)}</div>
-              <div className="cell col-tuning" title={song.tuning}>
+              <div className="cell col-tuning" title={song.tuning} onClick={(e) => {
+                e.stopPropagation();
+                setTuningFilter(song.tuning);
+              }}>
                 {song.tuning}
               </div>
               <div className="cell col-arr" title={song.arrangements}>

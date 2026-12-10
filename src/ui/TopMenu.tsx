@@ -8,10 +8,11 @@ import Options from './Options';
 import GuitarOptions from './GuitarOptions';
 import { Search } from "../components/Search";
 import { IconClose, IconMaximize, IconMinimize, IconRestore } from "./Icons";
+import { Select } from '../components/Select';
+import { AppTour } from "../components/AppTour";
 
 import { setPref } from '../core/prefs';
 import { ui, useUi } from '../core/store';
-import { Select } from '../components/Select';
 
 import { extractMetadataBatch } from "../core/files/worker/cdlcWorker";
 import { FileAdapters } from "../core/files/adapters";
@@ -47,7 +48,6 @@ function LocaleSelector({ locale }: { locale: string }) {
 
 export const TopMenu: React.FC<TopMenuProps> = (props) => {
   const { minimize, maximize, close, restore } = useIntlayer("common");
-
   const [isMaximized, setIsMaximized] = useState(false);
 
   useEffect(() => {
@@ -117,7 +117,10 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
         <div className='lang'>
           <LocaleSelector locale={s.locale} />
         </div>
-        <Options />
+        <div className="buttons">
+          <AppTour />
+          <Options />
+        </div>
         <div className="titlebar-controls">
           <button
             type="button"

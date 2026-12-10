@@ -16,9 +16,15 @@
     color: var(--on-surface-variant);
 }
 
+.Pagination .page-size .Select {
+    width: 70px;
+}
+
 .Pagination .range {
     margin-left: 8px;
     color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .Pagination .controls {
@@ -28,9 +34,14 @@
 }
 
 .Pagination .ellipsis {
-    padding: 0 4px;
+    width: 40px;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     color: var(--on-surface-variant);
     user-select: none;
+    flex-shrink: 0;
 }
 
 .Pagination .btn {
@@ -42,10 +53,12 @@
     color: var(--on-surface);
     font-size: 12px;
     font-weight: 500;
+    font-variant-numeric: tabular-nums;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 

@@ -1,0 +1,21 @@
+{
+    "guideHint": "Interface tour",
+
+    "openDialogHint": "Open dialog",
+    "nextBtnLabel": "Next",
+    "backBtnLabel": "Back",
+    "lastBtnLabel": "Finish",
+    "skipBtnLabel": "Skip",
+    "closeBtnLabel": "Close",
+
+    "langHint": "Here you can select the interface language.",
+
+    "guitarOptionsHint": "Here you can find the guitar host settings.",
+    "guitarOptionsMainHint": "Here you can find the main guitar settings.",
+    "selectDriverHint": "To work properly with the guitar, you need to select an audio driver.",
+
+    "searchHint": "Here you can search for songs.",
+    "barHint": "Here you can find the playback controls.",
+    "chartHint": "Here is the main window for displaying the notes being played.",
+    "optionsHint": "Here you can find the general settings."
+}

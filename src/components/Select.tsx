@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 
+import { IconChevronDown } from '../ui/Icons';
+
 import { combineClassNames } from '../core/util';
 import { KeyboardKey } from '../core/keyboardKeys';
 
 import '@/css/Select.css';
-import { IconChevronDown } from '../ui/Icons';
 
 export interface SelectOption {
     name: string,

@@ -220,7 +220,7 @@ function mapSlide(slides: Slide[]): { sl?: number; slu?: number } {
 
 export class GuitarProArrangement extends BaseCDLCFormat {
   constructor() {
-    super("guitarpro");
+    super("gp");
   }
 
   supports(entry: IFileSource): boolean {

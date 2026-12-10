@@ -11,6 +11,8 @@ interface GenerateTuningsOptions {
   lowestStringIndex?: number;
 }
 
+const tuningWeight = (a: number[]) => a.reduce((acc, current) => acc + current, 0);
+
 function generateTunings({
   stringsCount,
   shifts,
@@ -116,8 +118,10 @@ export class TuningUtils {
     return [
       ...generateTunings({ stringsCount: 6, shifts: guitarStandardShifts, isDrop: false, }),
       ...generateTunings({ stringsCount: 6, shifts: guitarStandardShifts, isDrop: true, }),
-      ...Object.keys(NAMED_TUNINGS).map((t) => t.split(',').map((n) => parseInt(n)))
-    ].map((t) => new GuitarTuning(t));
+    ]
+      .sort((a, b) => tuningWeight(b) - tuningWeight(a))
+      .concat(Object.keys(NAMED_TUNINGS).map((t) => t.split(',').map((n) => parseInt(n))))
+      .map((t) => new GuitarTuning(t));
   }
 
   static bass(): GuitarTuning[] {
@@ -125,7 +129,9 @@ export class TuningUtils {
     return [
       ...generateTunings({ stringsCount: 4, shifts: bassShifts, isDrop: false }),
       ...generateTunings({ stringsCount: 4, shifts: bassShifts, isDrop: true }),
-    ].map((t) => new GuitarTuning(t));
+    ]
+      .sort((a, b) => tuningWeight(b) - tuningWeight(a))
+      .map((t) => new GuitarTuning(t));
   }
 
   static getPitchShift(
@@ -139,11 +145,11 @@ export class TuningUtils {
     // Собираем разницу по всем струнам, кроме басовой (drop-струны)
     const nonDropShifts: number[] = [];
 
-    for (let i = 0; i < sourceTuning.length; i++) {
+    for (let i = 0; i < sourceTuning.strings; i++) {
       // Исключение верхней и второй струны из поиска сдвига
-      if (i === lowestStringIndex || i == sourceTuning.length - 2)
+      if (i === lowestStringIndex || i == sourceTuning.strings - 2)
         continue;
-      nonDropShifts.push(targetTuning[i] - sourceTuning[i]);
+      nonDropShifts.push(targetTuning.tuning[i] - targetTuning.tuning[i]);
     }
 
     if (nonDropShifts.length === 0)
