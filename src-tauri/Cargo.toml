@@ -10,6 +10,13 @@ rust-version = "1.92"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[profile.release]
+codegen-units = 1 # Компилирует код единым блоком для максимальной оптимизации
+lto = true        # Включает оптимизацию на этапе линковки (удаляет мертвый код)
+opt-level = "s"   # Оптимизация по размеру (можно поставить "z" для еще меньшего размера)
+panic = "abort"   # Убирает код раскрутки стека (unwinding) при паниках
+strip = true      # Удаляет отладочные символы из финального .exe
+
 [lib]
 name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
