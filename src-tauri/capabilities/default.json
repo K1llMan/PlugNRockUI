@@ -52,7 +52,7 @@
           "path": "**"
         }
       ]
-    },    
+    },
     "dialog:default",
     "shell:default",
     {
@@ -64,6 +64,7 @@
           "args": true
         }
       ]
-    }    
+    },
+    "log:default"
   ]
 }

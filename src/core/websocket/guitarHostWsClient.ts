@@ -10,6 +10,12 @@ type Handler = (parameters: any) => void;
 type Listener<T = unknown> = (data: T) => void;
 
 export class WsClient {
+  private retryCount = 0;
+  private maxRetries = 30; // ~6 секунд при интервале 200 мс
+  private retryDelayMs = 200;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private manualDisconnect = false;
+
   private ws: WebSocket | null = null;
   private url: string;
   private handlers = new Map<string, Handler>();
@@ -22,27 +28,67 @@ export class WsClient {
 
   /* ---------- Жизненный цикл соединения ---------- */
   connect(): void {
-    if (this.ws) return;
+    if (this.ws || this.retryTimer) return;
+
+    this.manualDisconnect = false;
     this.setState("connecting");
+
     this.ws = new WebSocket(this.url);
     this.ws.binaryType = "arraybuffer";
 
-    this.ws.onopen = () => { this.setState("connected"); this.emit("open"); };
+    this.ws.onopen = () => {
+      this.retryCount = 0; // Сбрасываем счетчик при успешном подключении
+      this.setState("connected");
+      this.emit("open");
+    };
+
     this.ws.onmessage = (ev) => this.handleMessage(ev);
-    this.ws.onclose = () => { this.ws = null; this.setState("disconnected"); this.emit("close"); };
-    this.ws.onerror = () => { this.setState("error"); this.emit("error"); };
+
+    this.ws.onclose = () => {
+      this.ws = null;
+
+      // Если закрыли не вручную и не исчерпали лимит попыток — пробуем снова
+      if (!this.manualDisconnect && this.retryCount < this.maxRetries) {
+        this.retryCount++;
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          this.connect();
+        }, this.retryDelayMs);
+        return; // Не переводим в "disconnected", пока идут попытки подключения
+      }
+
+      this.setState("disconnected");
+      this.emit("close");
+    };
+
+    this.ws.onerror = () => {
+      // Во время первичного ожидания запуска sidecar не спамим ошибками в UI,
+      // пока идут попытки переподключения
+      if (this.retryCount === 0 && !this.manualDisconnect) {
+        return;
+      }
+      this.setState("error");
+      this.emit("error");
+    };
   }
 
   disconnect(): void {
-    this.ws?.close();
-    this.ws = null;
+    this.manualDisconnect = true;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    if (this.ws) {
+      this.ws.close();
+      this.ws = null;
+    }
   }
-
+  
   /* ---------- Отправка команд ---------- */
   send(command: TransportMessage): void {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) 
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN)
       return;
-    
+
     // parameters сериализуются в JSON-строку согласно исходному протоколу
     const payload = {
       type: command.type,
@@ -134,7 +180,7 @@ export class GuitarHostWsClient extends WsClient {
 
     this.onMessage('tuner', (frequency: number) => {
       this.frequency = frequency;
-    });    
+    });
 
     // Запрос списка драйверов
     this.on('open', () => {
@@ -204,5 +250,5 @@ export class GuitarHostWsClient extends WsClient {
 
   enableTuner(enable: boolean) {
     this.send(OutgoingCommand.enableTuner(enable));
-  }  
+  }
 }

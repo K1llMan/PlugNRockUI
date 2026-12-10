@@ -4,7 +4,8 @@ mod db;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{Manager, RunEvent};
-use tauri_plugin_shell::process::CommandChild;
+use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
+use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
 // Делаем структуру и внутреннее поле публичными для доступа из модуля commands
@@ -39,50 +40,106 @@ fn get_portable_dir() -> Result<PathBuf, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Вычисляем portable-директорию и директорию логов при старте
+    let portable_dir = get_portable_dir().expect("Ошибка получения пути portable-директории");
+    let logs_dir = portable_dir.join("logs");
+    std::fs::create_dir_all(&logs_dir).expect("Ошибка создания директории для логов");
+
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .setup(|app| {
-            // Вычисляем путь один раз при старте
-            let portable_dir = get_portable_dir().expect("Ошибка получения пути");
-
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .targets([
+                    Target::new(TargetKind::Folder {
+                        path: logs_dir,
+                        file_name: Some("app".into()),
+                    }),
+                    Target::new(TargetKind::Stdout),
+                ])
+                .level(tauri_plugin_log::log::LevelFilter::Debug)
+                .max_file_size(50_000) // Rotate when file reaches ~50 KB
+                .rotation_strategy(RotationStrategy::KeepAll)
+                .timezone_strategy(TimezoneStrategy::UseLocal)
+                .build(),
+        )
+        .setup(move |app| {
             // Сохраняем путь в управляемое состояние (State)
             app.manage(PortablePath(portable_dir.clone()));
+
+            /*
+            #[cfg(not(debug_assertions))]
+            if let Some(window) = app.get_webview_window("main") {
+                window.open_devtools();
+            }
+            */
 
             // Инициализируем локальную базу данных метаданных поиска
             let db_path = portable_dir.join("search.db");
             let db_conn = db::init_db(&db_path).expect("Ошибка инициализации локальной базы данных");
             app.manage(db::DbState(Mutex::new(db_conn)));
 
-            // Важно: не забудьте зарегистрировать BackendProcess в State,
-            // так как он используется ниже при спавне и при выходе
+            // Регистрируем BackendProcess в State
             app.manage(BackendProcess(Mutex::new(None)));
 
             if cfg!(debug_assertions) {
-                app.handle().plugin(
-                    tauri_plugin_log::Builder::default()
-                        .level(log::LevelFilter::Info)
-                        .build(),
-                )?;
-
                 return Ok(());
             }
 
             // 1. Получаем PID текущего Tauri-приложения
-            let parent_pid = std::process::id().to_string();
+            let _parent_pid = std::process::id().to_string();
 
-            // 2. Формируем команду запуска sidecar
+            // 2. Формируем команду запуска sidecar с рабочей директорией portable_dir
             let sidecar_command = app
                 .shell()
                 .sidecar("PlugNRockGuitarHost")
-                .expect("Не найден бинарник PlugNRockGuitarHost")
-                .args(["--port", "5000", "--parent-pid", &parent_pid]);
+                .map_err(|e| {
+                    tauri_plugin_log::log::error!("Не найден бинарник PlugNRockGuitarHost: {}", e);
+                    e.to_string()
+                })?
+                .current_dir(&portable_dir);
 
-            // 3. Запускаем процесс в фоне
-            let (mut _rx, child) = sidecar_command
-                .spawn()
-                .expect("Не удалось запустить C# сервер");
+            // 3. Запускаем процесс в фоне и логируем ошибку при неудаче
+            let (mut rx, child) = sidecar_command.spawn().map_err(|e| {
+                tauri_plugin_log::log::error!(
+                    "Ошибка запуска PlugNRockGuitarHost в директории {:?}: {}",
+                    portable_dir,
+                    e
+                );
+                e.to_string()
+            })?;
+
+            // Читаем вывод sidecar в фоне, чтобы видеть ошибки самого C# приложения
+            tauri::async_runtime::spawn(async move {
+                while let Some(event) = rx.recv().await {
+                    match event {
+                        CommandEvent::Stdout(line) => {
+                            tauri_plugin_log::log::info!(
+                                "[Sidecar STDOUT] {}",
+                                String::from_utf8_lossy(&line)
+                            );
+                        }
+                        CommandEvent::Stderr(line) => {
+                            tauri_plugin_log::log::error!(
+                                "[Sidecar STDERR] {}",
+                                String::from_utf8_lossy(&line)
+                            );
+                        }
+                        CommandEvent::Error(err) => {
+                            tauri_plugin_log::log::error!("[Sidecar ERROR] {}", err);
+                        }
+                        CommandEvent::Terminated(payload) => {
+                            tauri_plugin_log::log::warn!(
+                                "[Sidecar TERMINATED] код: {:?}, сигнал: {:?}",
+                                payload.code,
+                                payload.signal
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+            });
 
             // 4. Сохраняем процесс, чтобы убить его при выходе
             let state = app.state::<BackendProcess>();
