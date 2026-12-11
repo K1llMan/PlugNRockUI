@@ -99,7 +99,17 @@
     flex-wrap: wrap;
 }
 
+.ToneEditor .toolbar button {
+    padding: 0;
+}
+
+.ToneEditor .toolbar svg {
+    width: 24px;
+    height: 24px;
+}
+
 /* ---------- Кнопки MD3 ---------- */
+.ToneEditor button,
 .ToneEditor button {
     display: inline-flex;
     align-items: center;

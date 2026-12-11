@@ -1,17 +1,17 @@
-import { save } from '@tauri-apps/plugin-dialog';
-import { writeTextFile } from '@tauri-apps/plugin-fs';
+import { open } from '@tauri-apps/plugin-dialog';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
 import { clampGain, hasFiles, ToneRow } from './ToneRow';
 import { Select } from './Select';
-import { IconCheckmark, IconDownload, IconPick, IconPlus, IconRestart, IconWave } from '../ui/Icons';
+import { IconCheckmark, IconFolder, IconPick, IconPlus, IconRestart, IconWave } from '../ui/Icons';
 
 import type { NamConfig, NamModel } from '../core/websocket/transport';
 import { TauriContext } from '../core/tauri/tauriContext';
 
 import '@/css/ToneEditor.css';
+import { IconButton } from './IconButton';
 
 /** Заранее сформированный список имён тонов. Переопределяется через prop `toneNames`. */
 export const DEFAULT_TONE_NAMES: readonly string[] = [
@@ -49,10 +49,10 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   value, models, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig, onModelsUpdated
 }) => {
   const {
-    tonesHeader, subtitle, applyTonesBtn, refreshModelsBtn, exportJsonBtn,
+    tonesHeader, subtitle, applyTonesBtn, refreshModelsBtn, selectModelsPathBtn,
     tableColName, tableColPath, tableColGain, emptyTitle,
     emptyHint, addBtn, missingModelsCount, availableNamesCount,
-    undoAction, statusExportSuccess, statusModelsUpdated, statusToneDeleted, statusToneRestored,
+    undoAction, statusModelsUpdated, statusToneDeleted, statusToneRestored,
     errorPreviewStart, errorModelsUpdate, errorToneAlreadyExists, errorInvalidFileExtension,
   } = useIntlayer('toneEditor');
 
@@ -158,16 +158,13 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   };
 
   /* --- Экспорт JSON --- */
-  const handleExport = async () => {
-    const filePath = await save({
-      filters: [{ name: 'NAM Tones', extensions: ['json'] }],
-      defaultPath: 'nam-tones.json'
-    });
+  const selectModelsPath = async () => {
+    const modelsPath = await open({ directory: true, multiple: false });
 
-    if (filePath) {
-      const content = JSON.stringify(value, null, 2);
-      await writeTextFile(filePath, content);
-      showStatus({ text: statusExportSuccess.value, kind: 'success' });
+    if (modelsPath && TauriContext.Settings) {
+      TauriContext.Settings.modelsPath = modelsPath;
+      await TauriContext.saveSettings();
+      await handleRefreshModels();
     }
   };
 
@@ -261,15 +258,15 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
           <span className="count-chip">{entries.length}</span>
         </div>
         <div className="toolbar">
-          <button type="button" onClick={() => onApplyConfig?.(value)} className="btn--outlined">
-            <IconCheckmark />{applyTonesBtn}
-          </button>
-          <button type="button" onClick={handleRefreshModels} className="btn--outlined">
-            <IconRestart />{refreshModelsBtn}
-          </button>
-          <button type="button" onClick={handleExport} className="btn--outlined">
-            <IconDownload />{exportJsonBtn}
-          </button>
+          <IconButton onClick={() => onApplyConfig?.(value)} title={applyTonesBtn}>
+            <IconCheckmark />
+          </IconButton>
+          <IconButton onClick={handleRefreshModels} title={refreshModelsBtn}>
+            <IconRestart />
+          </IconButton>
+          <IconButton onClick={selectModelsPath} title={selectModelsPathBtn}>
+            <IconFolder />
+          </IconButton>
         </div>
       </div>
 

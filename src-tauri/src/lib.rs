@@ -21,7 +21,9 @@ fn get_portable_dir() -> Result<PathBuf, String> {
         let dev_dir = std::env::current_dir()
             .map_err(|e| e.to_string())?
             .join("portable_data");
-        std::fs::create_dir_all(&dev_dir).map_err(|e| e.to_string())?;
+        if !dev_dir.exists() {
+            std::fs::create_dir_all(&dev_dir).map_err(|e| e.to_string())?;
+        }
         return Ok(dev_dir);
     }
 
@@ -33,17 +35,24 @@ fn get_portable_dir() -> Result<PathBuf, String> {
             .ok_or("Не удалось определить директорию исполняемого файла")?;
 
         let data_dir = exe_dir.join("data");
-        std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
+        if !data_dir.exists() {
+            std::fs::create_dir_all(&data_dir).map_err(|e| e.to_string())?;
+        }
         Ok(data_dir)
     }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Вычисляем portable-директорию и директорию логов при старте
+    // Вычисляем portable-директорию и проверяем/создаём обязательные папки и settings.json до запуска
     let portable_dir = get_portable_dir().expect("Ошибка получения пути portable-директории");
+    commands::ensure_settings_and_dirs(&portable_dir)
+        .expect("Ошибка инициализации директорий models, configs, songs и файла settings.json");
+
     let logs_dir = portable_dir.join("logs");
-    std::fs::create_dir_all(&logs_dir).expect("Ошибка создания директории для логов");
+    if !logs_dir.exists() {
+        std::fs::create_dir_all(&logs_dir).expect("Ошибка создания директории для логов");
+    }
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
@@ -58,7 +67,7 @@ pub fn run() {
                     }),
                     Target::new(TargetKind::Stdout),
                 ])
-                .level(tauri_plugin_log::log::LevelFilter::Debug)
+                .level(tauri_plugin_log::log::LevelFilter::Info)
                 .max_file_size(50_000) // Rotate when file reaches ~50 KB
                 .rotation_strategy(RotationStrategy::KeepAll)
                 .timezone_strategy(TimezoneStrategy::UseLocal)

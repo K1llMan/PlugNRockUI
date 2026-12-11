@@ -67,6 +67,9 @@ pub fn init_db(path: &Path) -> Result<Connection, String> {
 
 /// Сохраняет (upsert) список метаданных поиска, сформированных на интерфейсе.
 /// Ключом записи выступает поле `id`.
+/// Запись вставляется если её ещё нет в БД, либо обновляется, только если
+/// новое значение `updated` строго больше сохранённого в БД (сравнение ISO-8601 UTC строк,
+/// либо при наличии нового `updated` и отсутствии старого).
 #[tauri::command]
 pub fn save_search_songs(
     songs: Vec<SearchMeta>,
@@ -84,9 +87,25 @@ pub fn save_search_songs(
     {
         let mut stmt = tx
             .prepare_cached(
-                "INSERT OR REPLACE INTO search_songs
+                "INSERT INTO search_songs
                     (id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+                 ON CONFLICT(id) DO UPDATE SET
+                    type           = excluded.type,
+                    title          = excluded.title,
+                    artist         = excluded.artist,
+                    album          = excluded.album,
+                    year           = excluded.year,
+                    duration       = excluded.duration,
+                    path           = excluded.path,
+                    cover          = excluded.cover,
+                    cover_image    = excluded.cover_image,
+                    tuning         = excluded.tuning,
+                    arrangements   = excluded.arrangements,
+                    note_offset_ms = excluded.note_offset_ms,
+                    updated        = excluded.updated
+                 WHERE excluded.updated IS NOT NULL
+                   AND (search_songs.updated IS NULL OR excluded.updated > search_songs.updated)",
             )
             .map_err(|e| format!("Ошибка подготовки запроса: {}", e))?;
 

@@ -4,7 +4,7 @@ window.Buffer = window.Buffer || Buffer;
 import { useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { IntlayerProvider, useIntlayer } from 'react-intlayer';
-import { type LocalesValues } from 'intlayer';
+import { Locales, type LocalesValues } from 'intlayer';
 
 import { getStorageItem } from './core/prefs';
 import { ShortcutsProvider } from './components/ShortcutsContext';
@@ -14,7 +14,7 @@ import { getCommands } from './core/commands';
 
 import './css/styles.css';
 
-const savedLocale = getStorageItem().locale as LocalesValues;
+const savedLocale = getStorageItem().locale as LocalesValues || Locales.RUSSIAN_RUSSIA;
 
 function Commands() {
     const commandTitles = useIntlayer('commands');

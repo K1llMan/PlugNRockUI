@@ -29,15 +29,23 @@ class TauriContext {
   private initGuitarHost() {
     this.guitarHost = new GuitarHostWsClient(this.settings!.host);
     this.guitarHost.on('open', () => {
+      // Инициализация хоста, если драйвер уже настроен
       if (this.Settings?.driver) {
         this.GuitarHost.init(this.Settings?.driver);
         this.GuitarHost.start();
       }
 
+      // Инициализация эффектов с установкой эффекта по умолчанию
       if (this.NAMConfig) {
         this.GuitarHost.initNAM(this.NAMConfig);
         this.GuitarHost.setNAMEffect('Default');
       }
+    });
+
+    // Если получили драйверы, но ни один не был настроен, то устанавливаем первый доступный
+    this.GuitarHost.onMessage('drivers', (value: string[]) => {
+      if (!this.Settings?.driver) 
+        this.setDriver(value[0] || '');
     });
   }
 
@@ -102,7 +110,7 @@ class TauriContext {
   }
 
   async setDriver(driver: string) {
-    if (!this.Settings) return;
+    if (!this.Settings || !driver) return;
     this.Settings.driver = driver;
 
     this.GuitarHost.stop();

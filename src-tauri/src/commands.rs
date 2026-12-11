@@ -19,10 +19,21 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            host: None,
+            host: Some("http://localhost:5000".to_string()),
             driver: "".to_string(),
-            models_path: ".".to_string(),
+            models_path: "models".to_string(),
             songs_paths: Vec::new(),
+        }
+    }
+}
+
+impl AppSettings {
+    /// Создает настройки по умолчанию с явными путями к директориям models и songs
+    pub fn default_with_dirs(models_dir: &Path, songs_dir: &Path) -> Self {
+        Self {
+            models_path: models_dir.to_string_lossy().to_string(),
+            songs_paths: vec![songs_dir.to_string_lossy().to_string()],
+            ..Self::default()
         }
     }
 }
@@ -41,7 +52,7 @@ pub struct NamModel {
 pub type NamConfig = BTreeMap<String, NamModel>;
 
 // Вспомогательная функция для получения (и создания при необходимости) поддиректории конфигов
-fn get_configs_dir(base_dir: &Path) -> Result<PathBuf, String> {
+pub fn get_configs_dir(base_dir: &Path) -> Result<PathBuf, String> {
     let configs_dir = base_dir.join("configs");
     if !configs_dir.exists() {
         fs::create_dir_all(&configs_dir)
@@ -50,17 +61,30 @@ fn get_configs_dir(base_dir: &Path) -> Result<PathBuf, String> {
     Ok(configs_dir)
 }
 
-#[tauri::command]
-pub fn get_portable_path(state: State<'_, PortablePath>) -> String {
-    state.0.to_string_lossy().to_string()
-}
+/// Проверяет и при необходимости создает директории models, configs, songs и файл settings.json
+pub fn ensure_settings_and_dirs(base_dir: &Path) -> Result<AppSettings, String> {
+    if !base_dir.exists() {
+        fs::create_dir_all(base_dir)
+            .map_err(|e| format!("Ошибка создания portable-директории: {}", e))?;
+    }
 
-#[tauri::command]
-pub fn load_settings(state: State<'_, PortablePath>) -> Result<AppSettings, String> {
-    let settings_path = state.0.join("settings.json");
+    let models_dir = base_dir.join("models");
+    if !models_dir.exists() {
+        fs::create_dir_all(&models_dir)
+            .map_err(|e| format!("Ошибка создания папки models: {}", e))?;
+    }
 
+    get_configs_dir(base_dir)?;
+
+    let songs_dir = base_dir.join("songs");
+    if !songs_dir.exists() {
+        fs::create_dir_all(&songs_dir)
+            .map_err(|e| format!("Ошибка создания папки songs: {}", e))?;
+    }
+
+    let settings_path = base_dir.join("settings.json");
     if !settings_path.exists() {
-        let default_settings = AppSettings::default();
+        let default_settings = AppSettings::default_with_dirs(&models_dir, &songs_dir);
         let json = serde_json::to_string_pretty(&default_settings)
             .map_err(|e| format!("Ошибка сериализации настроек: {}", e))?;
 
@@ -77,6 +101,16 @@ pub fn load_settings(state: State<'_, PortablePath>) -> Result<AppSettings, Stri
         .map_err(|e| format!("Ошибка парсинга settings.json: {}", e))?;
 
     Ok(settings)
+}
+
+#[tauri::command]
+pub fn get_portable_path(state: State<'_, PortablePath>) -> String {
+    state.0.to_string_lossy().to_string()
+}
+
+#[tauri::command]
+pub fn load_settings(state: State<'_, PortablePath>) -> Result<AppSettings, String> {
+    ensure_settings_and_dirs(&state.0)
 }
 
 /// Сохраняет настройки в settings.json в portable-директории

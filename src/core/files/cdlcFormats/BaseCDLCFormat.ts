@@ -161,8 +161,7 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, Searc
       meta.artist,
       meta.title,
       meta.album,
-      meta.path,
-      this.type,
+      meta.year.toString()
     ].map(part => (part || '').trim().toLowerCase());
 
     // 2. Объединяем через разделитель, который редко встречается в названиях

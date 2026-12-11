@@ -18,7 +18,7 @@ export class WsClient {
 
   private ws: WebSocket | null = null;
   private url: string;
-  private handlers = new Map<string, Handler>();
+  private handlers = new Map<string, Set<Handler>>();
   private listeners = new Map<string, Set<Listener>>();
   private state: ConnectionState = "disconnected";
 
@@ -100,7 +100,9 @@ export class WsClient {
 
   /* ---------- Расширение: регистрация обработчиков входящих ---------- */
   onMessage(type: string, handler: Handler): void {
-    this.handlers.set(type, handler);
+    if (!this.handlers.has(type))
+      this.handlers.set(type, new Set());
+    this.handlers.get(type)!.add(handler);
   }
 
   offMessage(type: string): void {
@@ -127,9 +129,9 @@ export class WsClient {
       this.emit("message", msg);
 
       const value = IncomingCommand.getIncomingParameters(msg);
-      const handler = this.handlers.get(msg.type);
-      if (handler)
-        handler(value);
+      const handlers = this.handlers.get(msg.type);
+      if (handlers)
+        handlers.forEach(h => h(value));
       else
         this.emit("unhandled", msg);
     } catch (e) {

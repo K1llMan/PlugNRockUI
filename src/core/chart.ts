@@ -1,4 +1,4 @@
-import type { Arrangement, ChordEv, Hold, LyricBlock, PhraseBar, Pill, RAnchor, RNote, SongPayload } from '../types';
+import type { Arrangement, ChordEv, ChordTemplate, Hold, LyricBlock, PhraseBar, Pill, RAnchor, RNote, SongPayload } from '../types';
 import { STATE, currentArr } from './state';
 import { ui } from './store';
 import { clamp, lowerBound, mkNote, chordLabel } from './util';
@@ -132,7 +132,7 @@ export function selectArrangement(i: number) {
   ui.set({ arrIdx: STATE.arrIdx, tuning: T, toneChanges: STATE.tones.changes.map((c) => ({ t: c.t })), tabRev: ui.get().tabRev + 1, tone: null });
   applyOffset(STATE.offMs);
 }
-function buildHolds(tpl: Arrangement['templates']) {
+function buildHolds(tpl: ChordTemplate[]) {
   const out: Hold[] = [];
   const played = (a: number, b: number) => { const i = lowerBound(STATE.all, 't', a + 0.03); return i < STATE.all.length && STATE.all[i].t < b - 0.03; };
   for (const h of STATE.hands) {

@@ -135,7 +135,10 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
         TauriContext.saveTonesConfig(c)
           .then(() => setTones(c));
       }}
-      onApplyConfig={(c) => host.initNAM(c)}
+      onApplyConfig={(c) => { 
+        host.initNAM(c);
+        host.setNAMEffect('Default');
+      }}
       onPreview={(name: string, model: NamModel) => {
         host.initNAM({ [name]: model });
         host.setNAMEffect(name);

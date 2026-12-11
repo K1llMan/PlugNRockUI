@@ -1,3 +1,5 @@
+import { defaultLocale } from "intlayer";
+
 import { STATE, updGeom } from './state';
 import { ui } from './store';
 import { clamp } from './util';
@@ -34,7 +36,7 @@ export const PREFS: Record<string, [number, number] | 0 | string> = {
   synthOn: 0, 
   muted: 0, 
   fx: 0,
-  locale: 'en',
+  locale: defaultLocale,
   autoPitch: 0,
   guitarVolume: 0,
   guitarVolumeBalance: 0

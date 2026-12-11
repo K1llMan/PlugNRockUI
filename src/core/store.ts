@@ -32,7 +32,7 @@ const initial: UiState = {
   offMs: 0, offMsg: 'Positive offset = chart later than the audio.', tabView: false, tabRev: 0, cfgOpen: false,
   msg: 'Starting…', msgKind: 'busy', hint: false,
   locked: false, dropActive: false, server: false, lyricError: '', secIdx: -1, secName: '', tone: null, 
-  locale: 'en', guitarCfgOpen: false, guitarHostConnected: false, guitarType: 'guitar', guitarTuning: 0, autoPitch: true,
+  locale: '', guitarCfgOpen: false, guitarHostConnected: false, guitarType: 'guitar', guitarTuning: 0, autoPitch: true,
   pitch: 0, guitarVolume: 1, guitarVolumeBalance: 0, enableTuner: false, tuner: 0,
   searchOpen: false,
   extractProgress: null
