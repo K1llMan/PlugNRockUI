@@ -6,6 +6,7 @@ import { FING_GAP, FING_IN, FING_MOVE, HOLD_GAP, LYR_GAP, LYR_LEAD, NAMED_TUNING
 import { SYNTH, SynthTrack } from './synth';
 import { clearLoopBars, SEL } from './loop';
 import { syncBeats } from './audio';
+import { camera } from '../render/camera';
 import { GuitarTuning, TuningUtils } from './tuningUtils';
 import { TauriContext } from './tauri/tauriContext';
 
@@ -126,7 +127,7 @@ export function selectArrangement(i: number) {
 
   modifyPitch();
 
-  if (!STATE.keepCam) STATE.camC = null;
+  if (!camera.keepOnLoad) camera.reset();
   STATE.tones = { base: a.tones?.base || '', changes: a.tones?.changes || [], names: a.tones?.names || {} };
   const T = tuningText(a); STATE.tuneNames = T.notes.split(' ');
   ui.set({ arrIdx: STATE.arrIdx, tuning: T, toneChanges: STATE.tones.changes.map((c) => ({ t: c.t })), tabRev: ui.get().tabRev + 1, tone: null });

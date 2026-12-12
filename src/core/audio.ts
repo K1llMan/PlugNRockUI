@@ -4,6 +4,7 @@ import { clamp, getLocaleDict } from './util';
 import { LOOP_LEAD } from './const';
 import { SYNTH  } from './synth';
 import { LOCAL } from './session';
+import { camera } from '../render/camera';
 
 export const AUDIO = {
   ctx: null as AudioContext | null, buf: null as AudioBuffer | null, src: null as AudioBufferSourceNode | null,
@@ -140,7 +141,7 @@ export function songEnded() {
   AUDIO.playing = false; 
   STATE.playing = false; stopSources(); 
   SYNTH.kill();
-  const cam = STATE.camC; seek(0); STATE.camC = cam; ui.set({ playing: false });
+  const c = camera.centerFret; seek(0); camera.centerFret = c; ui.set({ playing: false });
 }
 export function startAt(t: number) {
   audioInit(); if (!AUDIO.buf) return;
@@ -177,7 +178,7 @@ export function pause() {
 }
 export function seek(t: number) {
   const was = AUDIO.playing;
-  if (Math.abs(t - STATE.time) > 1.5) STATE.camC = null;
+  if (Math.abs(t - STATE.time) > 1.5) camera.reset();
   AUDIO.offset = clamp(t, 0, STATE.duration || 0); STATE.time = AUDIO.offset;
   if (was) startAt(AUDIO.offset); else syncBeats();
 }

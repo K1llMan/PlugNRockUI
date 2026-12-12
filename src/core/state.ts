@@ -51,7 +51,7 @@ export interface EngineState {
   lyrics: LyricLine[]; 
   lyrPairs: LyricBlock[]; 
   showLyrics: boolean;
-  camC: number | null; camS: number; camCv: number; camSv: number; keepCam: boolean; fx: boolean; rscale: number;
+  fx: boolean; rscale: number;
   autoScale: boolean; dynScale: number; 
   tones: { 
     base: string; 
@@ -79,7 +79,7 @@ export const STATE: EngineState = {
   speed: 2, zoom: 1, showCells: true, showNums: true, showLabels: true, autoPan: true, showFingers: true,
   invert: false, lefty: false, tabView: false, showChord: true, showDiagram: true, showHit: true, camRate: 0.5,
   holds: [], hits: [], lyrics: [], lyrPairs: [], showLyrics: true,
-  camC: null, camS: 4, camCv: 0, camSv: 0, keepCam: false, fx: true, rscale: 1, autoScale: false, dynScale: 1,
+  fx: true, rscale: 1, autoScale: false, dynScale: 1,
   tones: { base: '', changes: [], names: {} }, fps: 0, bpm: 0, loopA: 0, loopB: 0, loopSel: false, tuneNames: [],
   locale: '', autoPitch: true, guitarVolume: 1, guitarVolumeBalance: 0
 };

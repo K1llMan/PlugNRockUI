@@ -2,7 +2,7 @@ import { FING_IN, FONT, FW, INLAY, LANE, NUM_FADE0, NUM_FADE1, PITCH, VIB_AMP, V
 import { G, STATE } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, shade, sstep, tint } from '../core/util';
 import { ctx, dpr, glow, quad, rr, seg, W, H } from './surface';
-import { fretMid, fretX, neckAxes, project, type Axes, type Cam } from './camera';
+import { camera, fretMid, fretX, type Axes } from './camera';
 import { label, stamp, textSprite } from './sprites';
 import { hitFlash } from '../core/chart';
 import { selRange, SEL } from '../core/loop';
@@ -20,7 +20,7 @@ export function noteX(n: RNote, u: number, zoneMid: number) {
 export const bendY = (n: RNote, u: number) => n.bn > 0 ? Math.min(PITCH * 1.5, n.bn * PITCH * 0.42) * sstep(u / 0.45) : 0;
 export const vibY = (n: RNote, tau: number) => n.vb ? Math.sin((tau - n.t) * Math.PI * 2 * VIB_HZ) * VIB_AMP * Math.min(1, (tau - n.t) * 6) : 0;
 
-export function drawTail(cam: Cam, n: RNote, t: number, y: number, col: string, zoneMid: number, halfW: number, fog: (tau: number) => number) {
+export function drawTail(n: RNote, t: number, y: number, col: string, zoneMid: number, halfW: number, fog: (tau: number) => number) {
   const tA = Math.max(n.t, t), tB = Math.min(n.t + n.sus, t + G.hor);
   if (tB - tA < 0.01) return;
   const ts: number[] = [];
@@ -39,7 +39,7 @@ export function drawTail(cam: Cam, n: RNote, t: number, y: number, col: string, 
     let x = noteX(n, u, zoneMid);
     if (n.tr) x += (Math.round((tau - n.t) * 20) & 1 ? 1 : -1) * FW * 0.1;
     const yy = y + bendY(n, u) + vibY(n, tau), z = -(tau - t) * G.sc;
-    const a = project(cam, x - halfW, yy, z), b = project(cam, x + halfW, yy, z);
+    const a = camera.project(x - halfW, yy, z), b = camera.project(x + halfW, yy, z);
     if (!a || !b) return;
     L.push(a); R.push(b);
   }
@@ -72,12 +72,12 @@ export function chordName(name: string, tl: { x: number; y: number }, sc: number
   if (STATE.lefty) stamp(sp, tl.x, tl.y, k, a, ax, Math.min(W - tw - 10, tl.x + fs * 0.45) - tl.x + tw / 2, -fs * 0.36);
   else stamp(sp, tl.x, tl.y, k, a, ax, Math.max(tw + 10, tl.x - fs * 0.45) - tl.x - tw / 2, -fs * 0.36);
 }
-export function drawChordBox(cam: Cam, ev: ChordEv, x0: number, x1: number, yTop: number, z: number, a: number, near: number) {
-  const bl = project(cam, x0, 0, z), br = project(cam, x1, 0, z), tr = project(cam, x1, yTop, z), tl = project(cam, x0, yTop, z);
+export function drawChordBox(ev: ChordEv, x0: number, x1: number, yTop: number, z: number, a: number, near: number) {
+  const bl = camera.project(x0, 0, z), br = camera.project(x1, 0, z), tr = camera.project(x1, yTop, z), tl = camera.project(x0, yTop, z);
   if (!bl || !br || !tr || !tl) return;
   const lw = clamp(bl.s * FW * 0.085, 1.2, 9), muted = !!(ev.mute || ev.pm);
   const rim = muted ? '36,160,184' : '64,236,255', rimK = muted ? 0.85 : 0.95, d = FW * 0.3;
-  quad(project(cam, x0, 0, z + d), project(cam, x1, 0, z + d), project(cam, x1, 0, z - d), project(cam, x0, 0, z - d),
+  quad(camera.project(x0, 0, z + d), camera.project(x1, 0, z + d), camera.project(x1, 0, z - d), camera.project(x0, 0, z - d),
     `rgba(120,190,205,${((muted ? 0.2 : 0.3) * a).toFixed(3)})`);
   ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(br.x, br.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(tl.x, tl.y); ctx.closePath();
   ctx.fillStyle = muted ? `rgba(10,56,70,${((ev.rep ? 0.45 : 0.35) * a).toFixed(3)})` : `rgba(30,200,220,${((ev.rep ? 0.16 : 0.1) * a).toFixed(3)})`;
@@ -93,8 +93,8 @@ export function drawChordBox(cam: Cam, ev: ChordEv, x0: number, x1: number, yTop
   }
   ctx.lineCap = 'butt';
   if (!ev.rep && ev.name && ev.hold !== 2 && !(ev.hold === 1 && ev.landed)) {
-    const p = project(cam, x0, nameY(), z);
-    if (p) chordName(ev.name, p, p.s, a, neckAxes(cam, x0, nameY(), z));
+    const p = camera.project(x0, nameY(), z);
+    if (p) chordName(ev.name, p, p.s, a, camera.neckAxes(x0, nameY(), z));
   }
 }
 export interface WorldPill { g: string; x: number; ya: number; yb: number; yt: number; k: number }
@@ -228,7 +228,7 @@ export function barAt(x: number) {
 }
 export const barSeek = (x: number) => clamp((x - BARS.x0) / (BARS.x1 - BARS.x0), 0, 1) * (STATE.duration || 0);
 
-export function drawChordDiagram(t: number, cam: Cam, curA: RAnchor) {
+export function drawChordDiagram(t: number, curA: RAnchor) {
   const Hd = STATE.holds, k = lowerBound(Hd, 't', t + 1e-6) - 1;
   if (k < 0) return;
   const h = Hd[k], nx = Hd[k + 1];
@@ -245,7 +245,7 @@ export function drawChordDiagram(t: number, cam: Cam, curA: RAnchor) {
   const padR = STATE.lefty ? cw * 0.85 : cw * 0.45;
   const xl = fretX(curA.fret - 1), xr = fretX(Math.min(24, curA.fret + curA.width - 1));
   for (let i = 0; i <= 8 && a > 0.3; i++) for (const xx of [xl, xr]) {
-    const p = project(cam, xx, 0, -ZFAR * i / 8);
+    const p = camera.project(xx, 0, -ZFAR * i / 8);
     if (p && p.x > x0 - cw && p.x < gx + gw + padR + cw * 0.55 && p.y > yName - cw && p.y < gy + gh + cw * 1.3) { a = Math.min(a, 0.28); break; }
   }
   ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
