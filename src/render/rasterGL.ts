@@ -122,6 +122,76 @@ class GLGradient implements RasterGradient {
   }
 }
 
+/**
+ * Триангуляция простого полигона методом ear clipping.
+ * pts — плоский массив [x0,y0,x1,y1,…] (device px), n — число вершин.
+ * Дописывает в tris индексы вершин треугольников. Возвращает false, если
+ * полигон вырожденный или самопересекающийся (ухо не найдено) — вызывающий
+ * код переходит на fan от центроида.
+ */
+export function earClipTriangles(pts: number[], n: number, tris: number[]): boolean {
+  if (n < 3) return false;
+  if (n === 3) { tris.push(0, 1, 2); return true; }
+  // Знаковая площадь; при отрицательной меняем порядок вершин местами
+  // (ухо = выпуклая вершина с положительным cross в нормированном обходе).
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    area += pts[2 * i] * pts[2 * j + 1] - pts[2 * j] * pts[2 * i + 1];
+  }
+  // Локальная копия с удалением подряд идущих совпадающих точек; orig[k] —
+  // исходный индекс pts для k-й вершины копии (индексы в tris должны быть в pts!).
+  const P: number[] = [];
+  const orig: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const s = area < 0 ? n - 1 - i : i;
+    const x = pts[2 * s], y = pts[2 * s + 1];
+    const m = P.length;
+    if (m >= 2) {
+      const dx = x - P[m - 2], dy = y - P[m - 1];
+      if (dx * dx + dy * dy < 1e-4) continue;
+    }
+    P.push(x, y); orig.push(s);
+  }
+  if (P.length >= 4) {
+    const dx = P[0] - P[P.length - 2], dy = P[1] - P[P.length - 1];
+    if (dx * dx + dy * dy < 1e-4) { P.length -= 2; orig.length -= 1; }
+  }
+  const m = P.length >> 1;
+  if (m < 3) return false;
+  // Двусвязный список вершин (обход только вперёд, поэтому достаточно nxt).
+  const nxt = new Int32Array(m);
+  for (let i = 0; i < m; i++) nxt[i] = (i + 1) % m;
+  const cross = (a: number, b: number, c: number) =>
+    (P[2 * b] - P[2 * a]) * (P[2 * c + 1] - P[2 * a + 1]) -
+    (P[2 * b + 1] - P[2 * a + 1]) * (P[2 * c] - P[2 * a]);
+  let a = 0, b = 1, c = 2, alive = m, stall = 0;
+  while (alive > 3) {
+    if (stall >= m) return false; // за m шагов ни одного уха — полигон не простой
+    let ear = false;
+    if (cross(a, b, c) > 1e-9) {
+      ear = true;
+      const x0 = Math.min(P[2 * a], P[2 * b], P[2 * c]), x1 = Math.max(P[2 * a], P[2 * b], P[2 * c]);
+      const y0 = Math.min(P[2 * a + 1], P[2 * b + 1], P[2 * c + 1]), y1 = Math.max(P[2 * a + 1], P[2 * b + 1], P[2 * c + 1]);
+      for (let v = nxt[c]; v !== a; v = nxt[v]) {
+        const vx = P[2 * v], vy = P[2 * v + 1];
+        if (vx < x0 || vx > x1 || vy < y0 || vy > y1) continue; // bbox-префильтр
+        if (cross(a, b, v) >= 0 && cross(b, c, v) >= 0 && cross(c, a, v) >= 0) { ear = false; break; }
+      }
+    }
+    if (ear) {
+      tris.push(orig[a], orig[b], orig[c]);
+      nxt[a] = c;
+      alive--; stall = 0;
+      b = c; c = nxt[c];
+    } else {
+      a = b; b = c; c = nxt[c]; stall++;
+    }
+  }
+  tris.push(orig[a], orig[b], orig[c]);
+  return true;
+}
+
 export class RasterGL implements Raster {
   private gl: WebGL2RenderingContext;
   private pixelW = 1; private pixelH = 1;
@@ -350,7 +420,14 @@ export class RasterGL implements Raster {
   closePath(): void { if (this.cur) this.cur.closed = true; }
 
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void {
-    const x0 = this.ux, y0 = this.uy, N = 12;
+    const x0 = this.ux, y0 = this.uy;
+    // Адаптивная тесселяция: число сегментов — из отклонения кривой от хорды
+    // (device px); ошибка хорды ≈ dev/N², т.е. < ~0.2 px при выбранных N.
+    const p0 = this.applyPoint(x0, y0), pc = this.applyPoint(cpx, cpy), p1 = this.applyPoint(x, y);
+    const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2;
+    const dx = pc[0] - mx, dy = pc[1] - my;
+    const dev = 0.5 * Math.sqrt(dx * dx + dy * dy);
+    const N = Math.max(3, Math.min(96, Math.ceil(Math.sqrt(dev / 0.2)) + 2));
     for (let i = 1; i <= N; i++) {
       const t = i / N, mt = 1 - t;
       this.pushPt(mt * mt * x0 + 2 * mt * t * cpx + t * t * x, mt * mt * y0 + 2 * mt * t * cpy + t * t * y);
@@ -459,22 +536,27 @@ export class RasterGL implements Raster {
 
   // --- закраска -------------------------------------------------------------
 
-  /** Заливка пути: fan от центроида для каждой подобласти (достаточно для простых/выпуклых полигонов хайвэя). */
+  /** Заливка пути: триангуляция каждой подобласти ear clipping'ом (fan — фолбэк для вырожденных). */
   fill(): void {
     this.setPaint(this._fill);
     const col = this.paintVert(this._fill);
     for (const sub of this.subs) {
       const pts = sub.pts, n = pts.length / 2;
       if (n < 3) continue;
+      const tris: number[] = [];
       let cx = 0, cy = 0;
-      for (let i = 0; i < n; i++) { cx += pts[i * 2]; cy += pts[i * 2 + 1]; }
-      cx /= n; cy /= n;
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n;
-        this.emitVert(cx, cy, col[0], col[1], col[2], col[3], 0, 0);
-        this.emitVert(pts[i * 2], pts[i * 2 + 1], col[0], col[1], col[2], col[3], 0, 0);
-        this.emitVert(pts[j * 2], pts[j * 2 + 1], col[0], col[1], col[2], col[3], 0, 0);
+      if (!earClipTriangles(pts, n, tris)) {
+        // Фолбэк: fan от центроида (вырожденные/самопересекающиеся полигоны).
+        for (let i = 0; i < n; i++) { cx += pts[i * 2]; cy += pts[i * 2 + 1]; }
+        cx /= n; cy /= n;
+        for (let i = 0; i < n; i++) tris.push(-1, i, (i + 1) % n);
       }
+      for (let t = 0; t < tris.length; t += 3)
+        for (let k = t; k < t + 3; k++) {
+          const i = tris[k];
+          if (i < 0) this.emitVert(cx, cy, col[0], col[1], col[2], col[3], 0, 0);
+          else this.emitVert(pts[i * 2], pts[i * 2 + 1], col[0], col[1], col[2], col[3], 0, 0);
+        }
     }
     this.flush();
   }

@@ -24,25 +24,56 @@ export const vibY = (n: RNote, tau: number) => n.vb ? Math.sin((tau - n.t) * Mat
 export function drawTail(n: RNote, t: number, y: number, col: string, zoneMid: number, halfW: number, fog: (tau: number) => number) {
   const tA = Math.max(n.t, t), tB = Math.min(n.t + n.sus, t + G.hor);
   if (tB - tA < 0.01) return;
-  const ts: number[] = [];
+  /** Проекция двух кромок хвоста в момент tau; null — если точка за камерой. */
+  const pt = (tau: number) => {
+    const u = (tau - n.t) / n.sus;
+    let x = noteX(n, u, zoneMid);
+    if (n.tr) x += (Math.round((tau - n.t) * 20) & 1 ? 1 : -1) * FW * 0.1;
+    const yy = y + bendY(n, u) + vibY(n, tau), z = -(tau - t) * G.sc;
+    const a = camera.project(x - halfW, yy, z), b = camera.project(x + halfW, yy, z);
+    return a && b ? { a, b } : null;
+  };
+  let ts: number[];
   if (n.tr) {
+    ts = [];
     const step = 1 / 20; ts.push(tA);
     for (let k = Math.ceil((tA - n.t) / step + 0.001); n.t + k * step < tB; k++) ts.push(n.t + k * step);
     ts.push(tB);
   } else {
     const curved = n.sl > 0 || n.slu > 0 || n.bn > 0 || n.vb;
     const N = curved ? clamp(Math.ceil((tB - tA) * (n.vb ? 44 : 16)), 8, 90) : 1;
+    ts = [];
     for (let i = 0; i <= N; i++) ts.push(lerp(tA, tB, i / N));
+    if (curved) {
+      // Адаптивная дробь в экранном пространстве: сегменты длиннее ~3 px делятся
+      // пополам (до 4 проходов, бюджет 160 точек), чтобы хвост оставался гладким
+      // у камеры, где он растянут сильнее всего.
+      let budget = 160 - ts.length;
+      for (let pass = 0; pass < 4 && budget > 0; pass++) {
+        const out: number[] = [];
+        let added = 0;
+        for (let i = 0; i < ts.length - 1; i++) {
+          out.push(ts[i]);
+          if (added < budget) {
+            const p0 = pt(ts[i]), p1 = pt(ts[i + 1]);
+            if (p0 && p1) {
+              const ddx = p1.a.x - p0.a.x, ddy = p1.a.y - p0.a.y;
+              if (ddx * ddx + ddy * ddy > 9) { out.push((ts[i] + ts[i + 1]) / 2); added++; }
+            }
+          }
+        }
+        out.push(ts[ts.length - 1]);
+        ts = out;
+        budget -= added;
+        if (!added) break;
+      }
+    }
   }
   const L: { x: number; y: number; s: number }[] = [], R: typeof L = [];
   for (const tau of ts) {
-    const u = (tau - n.t) / n.sus;
-    let x = noteX(n, u, zoneMid);
-    if (n.tr) x += (Math.round((tau - n.t) * 20) & 1 ? 1 : -1) * FW * 0.1;
-    const yy = y + bendY(n, u) + vibY(n, tau), z = -(tau - t) * G.sc;
-    const a = camera.project(x - halfW, yy, z), b = camera.project(x + halfW, yy, z);
-    if (!a || !b) return;
-    L.push(a); R.push(b);
+    const p = pt(tau);
+    if (!p) return;
+    L.push(p.a); R.push(p.b);
   }
   const p0 = L[0], p1 = L[L.length - 1];
   const a0 = fog(tA), a1 = fog(tB) * (n.slu > 0 && tB >= n.t + n.sus - 0.01 ? 0.15 : 1);
