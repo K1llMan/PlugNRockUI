@@ -3,7 +3,7 @@ export const LANE = ['#ff2b2b', '#ffd21f', '#1e9bff', '#ff8a1e', '#3ee83e', '#d0
 export const FONT = "'Century Gothic','Futura','Tw Cen MT','Trebuchet MS','Segoe UI',sans-serif";
 export const GREY_NOTE = '#8d959e';
 export const FW = 0.0855, PITCH = FW * 0.31, YLO = FW * 0.22, NECK_END = FW * 24;
-export const SCROLL_BASE = 1.5, ZFAR = 6.2, LOOK = 12, LOOK_BACK = 1.5, REPEAT_GAP = 3;
+export const SCROLL_BASE = 1.5, ZFAR = 6.2, LOOK_BACK = 1.5, REPEAT_GAP = 3;
 export const INLAY = new Set([3, 5, 7, 9, 12, 15, 17, 19, 21, 24]);
 export const CAM_EASE = 0.85, FOV = 50 * Math.PI / 180, CAM_ELEV = 24 * Math.PI / 180, CAM_YAW = 6.5 * Math.PI / 180;
 export const SUS_MIN = 0.06, SUS_MIN_MOVING = 0.012, HOLD_GAP = 3;

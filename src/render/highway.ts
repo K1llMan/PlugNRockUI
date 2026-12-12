@@ -1,4 +1,4 @@
-import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
+import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
 import { G, STATE, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
 import { dpr, glow, rr } from './surface';
@@ -27,7 +27,6 @@ export interface HighwayConfig {
   /** Номер последнего лада (длина грифа). */
   maxFret: number;
   /** Окно захвата камеры по времени, сек. */
-  lookAhead: number;
   lookBack: number;
 }
 
@@ -37,7 +36,6 @@ export const DEFAULT_HIGHWAY_CONFIG: HighwayConfig = {
   greyColor: GREY_NOTE,
   inlays: INLAY,
   maxFret: 24,
-  lookAhead: LOOK,
   lookBack: LOOK_BACK,
   inlayImage: new URL(`/src/assets/inlays/numbers.svg`, import.meta.url).href
 };
@@ -232,7 +230,8 @@ export class Highway {
     const t = st.time - st.offMs / 1000, tEnd = t + G.hor, nStr = st.nStr;
     const yOf = (s: number) => { const k = clamp(s, 0, nStr - 1); return YLO + (st.invert ? k : nStr - 1 - k) * PITCH; };
     const A = st.anchors, ai = anchorIdx(t), curA = A[ai];
-    const camC = camera.update(dt, t, curA, this.cfg.lookBack, this.cfg.lookAhead);
+    // lookAhead = видимый горизонт: кадрируем только позиции, ноты которых видны
+    const camC = camera.update(dt, t, curA, this.cfg.lookBack, G.hor);
     const cam = camera.build(W, H, nStr, st.zoom);
     const zf0 = curA.fret - 1, zf1 = Math.min(this.cfg.maxFret, curA.fret + curA.width - 1);
     const yTop = YLO + (nStr - 1) * PITCH, yBot = YLO;
