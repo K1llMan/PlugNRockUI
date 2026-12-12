@@ -35,6 +35,9 @@ export class CameraController {
   get centerFret(): number | null { return this.center; }
   set centerFret(c: number | null) { this.center = c; }
 
+  /** Мировая X-координата камеры; доступна после build(). */
+  get camX(): number { return this.view.px; }
+
   /** Сброс: при следующем update камера встанет на цель без пружинения. */
   reset(): void { this.center = null; }
 

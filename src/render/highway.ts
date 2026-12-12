@@ -4,7 +4,6 @@ import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
 import { dpr, glow, rr } from './surface';
 import type { Pt } from './surface';
 import { camera, fretMid, fretX } from './camera';
-import type { Cam } from './camera';
 import { drawHead, headFrame, label, setSkew } from './sprites';
 import { bendY, chordName, drawChordBox, drawChordDiagram, drawHitLight, drawPhraseBars, drawPill, drawTail, fingerPills, nameY, noteX, numFadeIn, vibY } from './parts';
 import { anchorIdx } from '../core/chart';
@@ -61,7 +60,6 @@ interface View {
   W: number; H: number;
   t: number; tEnd: number; off0: number; nStr: number;
   A: RAnchor[]; ai: number; curA: RAnchor;
-  cam: Cam;
   P(x: number, y: number, z: number): Pt | null;
   yOf(s: number): number; yTop: number; yBot: number;
   /** Время → координата глубины. */
@@ -243,7 +241,7 @@ export class Highway {
     const lpA = st.loop && st.loopB ? st.loopA - off0 - 0.005 : -Infinity;
     const lpB = st.loop && st.loopB ? st.loopB - off0 - 0.005 : Infinity;
     const v: View = {
-      W, H, t, tEnd, off0, nStr, A, ai, curA, cam,
+      W, H, t, tEnd, off0, nStr, A, ai, curA,
       P: (x, y, z) => camera.project(x, y, z),
       yOf, yTop, yBot,
       zOf: (tau) => -(tau - t) * G.sc,
@@ -601,7 +599,7 @@ export class Highway {
   /** Струны: прямые либо с колебанием/изгибом; взятая струна горит и дрожит. */
   private drawStrings(v: View) {
     const st = this.state, c = this.ctx, t = v.t;
-    const sxR = Math.max(NECK_END + 3 * FW, v.cam.px + 40 * FW);
+    const sxR = Math.max(NECK_END + 3 * FW, camera.camX + 40 * FW);
     const struck: (LaneHit | null)[] = new Array(v.nStr).fill(null);
     for (let i = lowerBound(st.all, 't', t + 1e-6) - 1; i >= 0; i--) {
       const n = st.all[i], age = t - n.t;
