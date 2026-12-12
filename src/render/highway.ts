@@ -1,4 +1,4 @@
-import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
+import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK_BACK, NECK_END, PITCH, SUS_MIN, YLO, ZFAR } from '../core/const';
 import { G, STATE, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
 import { ctx, dpr, glow, rr } from './surface';
@@ -52,7 +52,7 @@ interface DrawItem { d: number; n: RNote | null; ev: ChordEv | null }
 /** Последняя взятая нота на струне (для колебания и подсветки). */
 interface LaneHit { still: boolean; n: RNote; age: number; held: boolean }
 /** Горизонтальный кусок грифа между двумя «разрезами» (долями/анкерами). */
-interface BoardSeg { f0: number; f1: number; z0: number; z1: number; al: number; k: number }
+interface BoardSeg { f0: number; f1: number; z0: number; z1: number; ta: number; tb: number; al: number; k: number }
 
 /** Всё, что посчитано один раз на кадр и передаётся в проходы отрисовки. */
 interface View {
@@ -374,7 +374,7 @@ export class Highway {
       const al = v.fog((ta + tb) / 2);
       if (al <= 0.01) continue;
       const an = A[anchorIdx((ta + tb) / 2)];
-      segs.push({ f0: an.fret, f1: Math.min(this.cfg.maxFret, an.fret + an.width - 1), z0: v.zOf(ta), z1: v.zOf(tb) - 0.004, al, k: cuts[i].k });
+      segs.push({ f0: an.fret, f1: Math.min(this.cfg.maxFret, an.fret + an.width - 1), z0: v.zOf(ta), z1: v.zOf(tb) - 0.004, ta, tb, al, k: cuts[i].k });
     }
     return segs;
   }
@@ -389,33 +389,73 @@ export class Highway {
     }
   }
 
+  /**
+   * Перспективная линия, уходящая вглубь: залитая трапеция с шириной,
+   * пропорциональной масштабу на каждом конце (worldW * s). В отличие от stroke
+   * с постоянной lineWidth, не рвётся толщиной на стыках сегментов и плавно
+   * сужается к горизонту (ширина на стыке совпадает у соседних сегментов).
+   */
+  private taperLine(a: Pt, b: Pt, worldW: number, minW: number, maxW: number, fill: string | RasterGradient): void {
+    const c = this.ctx;
+    const wa = clamp(worldW * a.s, minW, maxW), wb = clamp(worldW * b.s, minW, maxW);
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1e-6) return;
+    const nx = -dy / len * 0.5, ny = dx / len * 0.5;
+    c.beginPath();
+    c.moveTo(a.x + nx * wa, a.y + ny * wa);
+    c.lineTo(b.x + nx * wb, b.y + ny * wb);
+    c.lineTo(b.x - nx * wb, b.y - ny * wb);
+    c.lineTo(a.x - nx * wa, a.y - ny * wa);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  }
+
+  /** Альфа по туману вдоль линии a→b: solid, если туман постоянен, иначе градиент. */
+  private fogGrad(v: View, a: Pt, b: Pt, ta: number, tb: number, k: number, rgb: string): string | RasterGradient {
+    const fa = k * v.fog(ta), fb = k * v.fog(tb);
+    if (Math.abs(fa - fb) < 0.004) return `rgba(${rgb},${fa.toFixed(3)})`;
+    const g = this.ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+    g.addColorStop(0, `rgba(${rgb},${fa.toFixed(3)})`);
+    g.addColorStop(1, `rgba(${rgb},${fb.toFixed(3)})`);
+    return g;
+  }
+
   private strokeBand(v: View, s: BoardSeg) {
     const st = this.state, c = this.ctx;
-    const near = v.P(fretX(s.f0 - 1), 0, s.z0), sc = near ? near.s * FW : 20;
     c.lineCap = 'butt';
-    c.strokeStyle = `rgba(0,196,232,${(0.85 * s.al).toFixed(3)})`; c.lineWidth = clamp(sc * 0.022, 0.8, 2.2);
-    c.beginPath(); for (let f = s.f0; f < s.f1; f++) this.seg(v.P(fretX(f), 0, s.z0), v.P(fretX(f), 0, s.z1)); c.stroke();
-    c.strokeStyle = `rgba(70,236,255,${s.al.toFixed(3)})`; c.lineWidth = clamp(sc * 0.045, 1.1, 4.2);
-    c.beginPath(); this.seg(v.P(fretX(s.f0 - 1), 0, s.z0), v.P(fretX(s.f0 - 1), 0, s.z1)); this.seg(v.P(fretX(s.f1), 0, s.z0), v.P(fretX(s.f1), 0, s.z1)); c.stroke();
+    // Внутренние линии ладов и кромки зоны: сужаются к горизонту (ширина ∝
+    // масштабу на каждом конце), поэтому не рвутся толщиной между тактами.
+    for (let f = s.f0; f < s.f1; f++) {
+      const a = v.P(fretX(f), 0, s.z0), b = v.P(fretX(f), 0, s.z1);
+      if (a && b) this.taperLine(a, b, FW * 0.022, 0.8, 2.2, this.fogGrad(v, a, b, s.ta, s.tb, 0.85, '0,196,232'));
+    }
+    for (const f of [s.f0 - 1, s.f1]) {
+      const a = v.P(fretX(f), 0, s.z0), b = v.P(fretX(f), 0, s.z1);
+      if (a && b) this.taperLine(a, b, FW * 0.045, 1.1, 4.2, this.fogGrad(v, a, b, s.ta, s.tb, 1, '70,236,255'));
+    }
     if (st.showCells && s.k) {
-      c.strokeStyle = s.k === 2 ? `rgba(150,214,244,${(0.62 * s.al).toFixed(3)})` : `rgba(84,150,196,${(0.34 * s.al).toFixed(3)})`;
-      c.lineWidth = s.k === 2 ? clamp(sc * 0.03, 1, 3) : 1;
-      c.beginPath(); this.seg(v.P(fretX(s.f0 - 1), 0, s.z0), v.P(fretX(s.f1), 0, s.z0)); c.stroke();
+      const a = v.P(fretX(s.f0 - 1), 0, s.z0), b = v.P(fretX(s.f1), 0, s.z0);
+      if (a && b) {
+        if (s.k === 2) this.taperLine(a, b, FW * 0.03, 1, 3, this.fogGrad(v, a, b, s.ta, s.tb, 0.62, '150,214,244'));
+        else {
+          c.strokeStyle = `rgba(84,150,196,${(0.34 * s.al).toFixed(3)})`; c.lineWidth = 1;
+          c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+        }
+      }
     }
 
     // --- линии ладов, на которых сейчас звучат ноты ---
     if (st.fx) {
-      const lwHot = clamp(sc * 0.05, 1.2, 5);
-      c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+      c.save(); c.globalCompositeOperation = 'lighter';
       for (let f = Math.max(0, s.f0 - 1); f <= s.f1; f++) {
         const hk = f < this.fretK.length ? this.fretK[f] : 0;
         if (hk <= 0.02) continue;
         const p0 = v.P(fretX(f), 0, s.z0), p1 = v.P(fretX(f), 0, s.z1);
         if (!p0 || !p1) continue;
         c.globalAlpha = clamp(0.75 * hk * s.al, 0, 1);
-        c.strokeStyle = this.lite(this.fretCol[f] || '#ffb01f', 0.45);
-        c.lineWidth = lwHot * (1 + 0.8 * this.fretB[f]);
-        c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(p1.x, p1.y); c.stroke();
+        this.taperLine(p0, p1, FW * 0.05 * (1 + 0.8 * this.fretB[f]), 1.2, 5, this.lite(this.fretCol[f] || '#ffb01f', 0.45));
       }
       c.restore();
     }
