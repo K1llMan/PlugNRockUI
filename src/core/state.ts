@@ -53,6 +53,8 @@ export interface EngineState {
   showLyrics: boolean;
   fx: boolean; rscale: number;
   autoScale: boolean; dynScale: number; 
+  /** Рендер хайвэя: классический Canvas2D или WebGL2. */
+  hwRenderer: 'canvas2d' | 'webgl';
   tones: { 
     base: string; 
     changes: { t: number; name: string }[];
@@ -79,7 +81,7 @@ export const STATE: EngineState = {
   speed: 2, zoom: 1, showCells: true, showNums: true, showLabels: true, autoPan: true, showFingers: true,
   invert: false, lefty: false, tabView: false, showChord: true, showDiagram: true, showHit: true, camRate: 0.5,
   holds: [], hits: [], lyrics: [], lyrPairs: [], showLyrics: true,
-  fx: true, rscale: 1, autoScale: false, dynScale: 1,
+  fx: true, rscale: 1, autoScale: false, dynScale: 1, hwRenderer: 'canvas2d',
   tones: { base: '', changes: [], names: {} }, fps: 0, bpm: 0, loopA: 0, loopB: 0, loopSel: false, tuneNames: [],
   locale: '', autoPitch: true, guitarVolume: 1, guitarVolumeBalance: 0
 };

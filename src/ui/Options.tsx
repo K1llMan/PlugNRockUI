@@ -41,6 +41,21 @@ function RenderScaleSelect({ selected }: { selected: number }) {
   />;
 }
 
+function RendererSelect({ selected }: { selected: string }) {
+  const { rendererCanvas2dOption, rendererWebglOption } = useIntlayer("options");
+
+  let opt = [
+    { value: 'canvas2d', name: rendererCanvas2dOption },
+    { value: 'webgl', name: rendererWebglOption },
+  ];
+
+  return <Select
+    options={opt}
+    selectedOption={selected}
+    onChange={(value) => { setPref('hwRenderer', String(value)) }}
+  />;
+}
+
 function HighwayContent() {
   const {
     noteSpeedTitle, cameraSpeedTitle, beatLinesTitle, fretNumbersTitle, techniqueMarksTitle, lyricsTitle,
@@ -73,9 +88,10 @@ function HighwayContent() {
 }
 
 function PerformanceContent() {
-  const { renderScaleTitle, visualEffectsTitle, autoResolutionTitle } = useIntlayer("options");
+  const { renderScaleTitle, rendererTitle, visualEffectsTitle, autoResolutionTitle } = useIntlayer("options");
 
   const rscale = useUi((s) => s.rscale), auto = useUi((s) => s.autoScale), dyn = useUi((s) => s.dynScale);
+  const renderer = useUi((s) => s.hwRenderer);
   const scales = [1, 0.75, 0.5, 0.35];
   const near = scales.reduce((b, v) => (Math.abs(v - rscale) < Math.abs(b - rscale) ? v : b), scales[0]);
 
@@ -83,6 +99,10 @@ function PerformanceContent() {
     <div className="row">
       <label>{renderScaleTitle}</label>
       <RenderScaleSelect selected={near} />
+    </div>
+    <div className="row">
+      <label>{rendererTitle}</label>
+      <RendererSelect selected={renderer} />
     </div>
     <Toggle label={visualEffectsTitle} k="fx" />
     <Checkbox

@@ -19,6 +19,7 @@ export const PREFS: Record<string, [number, number] | 0 | string> = {
   clickLevel: [0, 1], 
   synthLevel: [0, 1],
   rscale: [0.2, 1], 
+  hwRenderer: 'canvas2d',
   autoScale: 0, 
   showCells: 0, 
   showNums: 0, 
@@ -104,6 +105,7 @@ export function pushPrefs() {
     fx: STATE.fx, 
     autoScale: STATE.autoScale, 
     rscale: STATE.rscale, 
+    hwRenderer: STATE.hwRenderer,
     tabView: STATE.tabView,
     locale: STATE.locale,
     autoPitch: STATE.autoPitch,
@@ -113,7 +115,7 @@ export function pushPrefs() {
   updGeom(); 
   resize();
 }
-export function setPref(key: PrefKey, value: number | boolean) {
+export function setPref(key: PrefKey, value: number | boolean | string) {
   STATE[key] = value;
   switch (key) {
     case 'master': if (!STATE.muted && AUDIO.gain) AUDIO.gain.gain.value = STATE.master; break;

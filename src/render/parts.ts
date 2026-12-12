@@ -2,6 +2,7 @@ import { FING_IN, FONT, FW, INLAY, LANE, NUM_FADE0, NUM_FADE1, PITCH, VIB_AMP, V
 import { G, STATE } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, shade, sstep, tint } from '../core/util';
 import { ctx, dpr, glow, quad, rr, seg, W, H } from './surface';
+import type { RasterGradient } from './raster';
 import { camera, fretMid, fretX, type Axes } from './camera';
 import { label, stamp, textSprite } from './sprites';
 import { hitFlash } from '../core/chart';
@@ -46,7 +47,7 @@ export function drawTail(n: RNote, t: number, y: number, col: string, zoneMid: n
   const p0 = L[0], p1 = L[L.length - 1];
   const a0 = fog(tA), a1 = fog(tB) * (n.slu > 0 && tB >= n.t + n.sus - 0.01 ? 0.15 : 1);
   const k = n.f <= 0 ? 0.16 : 0.62;
-  let fill: string | CanvasGradient, edge: string | CanvasGradient;
+  let fill: string | RasterGradient, edge: string | RasterGradient;
   if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 2 || Math.abs(a0 - a1) < 0.02) { fill = rgba(col, k * a0); edge = rgba(col, 0.95 * a0); }
   else {
     const gf = ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);

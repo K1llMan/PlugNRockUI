@@ -18,6 +18,9 @@
     "renderScaleTitle": "Качество отрисовки",
     "sharpestOption": "чёткость",
     "fastestOption": "скорость",
+    "rendererTitle": "Рендер хайвэя",
+    "rendererCanvas2dOption": "Canvas 2D",
+    "rendererWebglOption": "WebGL 2 (beta)",
     "visualEffectsTitle": "Визуальные эффекты (свечение)",
     "autoResolutionTitle": "Автоматическое разрешение",
 

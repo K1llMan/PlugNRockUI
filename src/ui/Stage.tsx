@@ -18,11 +18,13 @@ import { IconDrop } from './Icons';
 import TabView from './TabView';
 import { TopMenu } from './TopMenu';
 
-function HighwayCanvas() {
+function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    attachCanvas(ref.current!);
+    // Смена типа контекста на том же элементе невозможна — перемонтирование
+    // canvas выполняется по key={renderer} в Stage, поэтому эффект намеренно [].
+    attachCanvas(ref.current!, renderer);
     attachHighway(ref.current!);
     const r = () => resize();
     window.addEventListener('resize', r);
@@ -190,6 +192,7 @@ export default function Stage({ children }: { children?: React.ReactNode }) {
   const legalHintText = legalHint.value.replace("{{appName}}", appName);
 
   const tab = useUi((s) => s.tabView);
+  const renderer = useUi((s) => s.hwRenderer);
   const msg = useUi((s) => s.msg);
   const kind = useUi((s) => s.msgKind);
   const hint = useUi((s) => s.hint);
@@ -198,7 +201,7 @@ export default function Stage({ children }: { children?: React.ReactNode }) {
   return <div id="stage" className={tab ? 'tabmode' : ''}>
     <TopMenu />
     <div className='chart'>
-      <HighwayCanvas />
+      <HighwayCanvas key={renderer} renderer={renderer} />
       <TabView />
     </div>
     <Lyrics />

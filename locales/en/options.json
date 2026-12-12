@@ -18,6 +18,9 @@
     "renderScaleTitle": "Render scale",
     "sharpestOption": "sharpest",
     "fastestOption": "fastest",
+    "rendererTitle": "Highway renderer",
+    "rendererCanvas2dOption": "Canvas 2D",
+    "rendererWebglOption": "WebGL 2 (beta)",
     "visualEffectsTitle": "Visual effects (glow)",
     "autoResolutionTitle": "Auto resolution",
 

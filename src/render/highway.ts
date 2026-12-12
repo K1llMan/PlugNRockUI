@@ -1,8 +1,9 @@
 import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
 import { G, STATE, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
-import { dpr, glow, rr } from './surface';
+import { ctx, dpr, glow, rr } from './surface';
 import type { Pt } from './surface';
+import type { Raster, RasterGradient } from './raster';
 import { camera, fretMid, fretX } from './camera';
 import { drawHead, headFrame, label, setSkew } from './sprites';
 import { bendY, chordName, drawChordBox, drawChordDiagram, drawHitLight, drawPhraseBars, drawPill, drawTail, fingerPills, nameY, noteX, numFadeIn, vibY } from './parts';
@@ -82,7 +83,7 @@ interface View {
  */
 export class Highway {
   readonly canvas: HTMLCanvasElement;
-  readonly ctx: CanvasRenderingContext2D;
+  readonly ctx: Raster;
   readonly cfg: HighwayConfig;
   readonly state: EngineState;
   readonly notesDetector: NotesDetector;
@@ -103,7 +104,8 @@ export class Highway {
 
   constructor(canvas: HTMLCanvasElement, cfg: HighwayConfig, state: EngineState, guitarHost: GuitarHostWsClient) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
+    // Общий растр создаёт surface.attachCanvas (тот же canvas); parts/sprites рисуют в него же.
+    this.ctx = ctx;
     this.cfg = cfg;
     this.state = state;
     this.notesDetector = new NotesDetector(state, guitarHost);
@@ -311,7 +313,7 @@ export class Highway {
 
   private lane(s: number) { return this.cfg.laneColors[s] || this.cfg.fallbackLane; }
 
-  private quad(a: Pt | null, b: Pt | null, c: Pt | null, d: Pt | null, fill: string | CanvasGradient) {
+  private quad(a: Pt | null, b: Pt | null, c: Pt | null, d: Pt | null, fill: string | RasterGradient) {
     if (!a || !b || !c || !d) return;
     const g = this.ctx;
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.lineTo(c.x, c.y); g.lineTo(d.x, d.y);

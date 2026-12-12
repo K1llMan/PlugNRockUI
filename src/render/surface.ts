@@ -1,13 +1,25 @@
 import { STATE } from '../core/state';
+import { Raster2D, type Raster, type RasterMode, type RasterPath, type RasterGradient } from './raster';
+import { RasterGL } from './rasterGL';
 
 export let canvas: HTMLCanvasElement | null = null;
-export let ctx: CanvasRenderingContext2D = null as unknown as CanvasRenderingContext2D;
+export let ctx: Raster = null as unknown as Raster;
 export let W = 1, H = 1, dpr = 1;
 const subs: (() => void)[] = [];
 export const onDprChange = (f: () => void) => { subs.push(f); };
-export function attachCanvas(el: HTMLCanvasElement) {
+
+/** Создаёт растр для canvas по режиму; при недоступном WebGL2 — откат на 2D. */
+export function createRaster(el: HTMLCanvasElement, mode: RasterMode): Raster {
+  if (mode === 'webgl') {
+    const gl = RasterGL.create(el);
+    if (gl) return gl;
+  }
+  return new Raster2D(el.getContext('2d', { alpha: false }) as CanvasRenderingContext2D);
+}
+
+export function attachCanvas(el: HTMLCanvasElement, mode: RasterMode = 'canvas2d') {
   canvas = el; 
-  ctx = el.getContext('2d', { alpha: false }) as CanvasRenderingContext2D; 
+  ctx = createRaster(el, mode); 
   resize();
 }
 export function resize() {
@@ -26,6 +38,7 @@ export function resize() {
     canvas.width = cw; 
     canvas.height = ch; 
   }
+  ctx.resize(cw, ch);
 }
 
 const glows = new Map<string, HTMLCanvasElement>();
@@ -46,14 +59,14 @@ export function glow(color: string, x: number, y: number, rw: number, rh: number
 }
 
 export interface Pt { x: number; y: number; s: number }
-export function quad(a: Pt | null, b: Pt | null, c: Pt | null, d: Pt | null, fill: string | CanvasGradient) {
+export function quad(a: Pt | null, b: Pt | null, c: Pt | null, d: Pt | null, fill: string | RasterGradient) {
   if (!a || !b || !c || !d) return;
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
   ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
 }
 export const seg = (a: Pt | null, b: Pt | null) => { if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } };
-export function rr(x: number, y: number, w: number, h: number, r: number, c?: CanvasRenderingContext2D) {
-  const g = c || ctx; r = Math.min(r, w / 2, h / 2);
+export function rr(x: number, y: number, w: number, h: number, r: number, c?: RasterPath) {
+  const g: RasterPath = c || ctx; r = Math.min(r, w / 2, h / 2);
   g.beginPath(); g.moveTo(x + r, y);
   g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
   g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
