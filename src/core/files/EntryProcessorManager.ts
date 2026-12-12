@@ -15,6 +15,9 @@ export class UnsupportedEntryError extends Error {
   }
 }
 
+/** Максимальное число файлов, обрабатываемых параллельно в extractMetadataBatch (размер пула воркеров). */
+const METADATA_BATCH_SIZE = 20;
+
 export class EntryProcessorManager<
   TOutput,
   TMetadata = Record<string, unknown>
@@ -115,29 +118,46 @@ export class EntryProcessorManager<
     // чтобы UI показал, что обработка началась, не дожидаясь первого результата.
     if (total > 0) hooks.onProgress?.(0, total);
 
+    const extractOne = async ({
+      source,
+      processor,
+    }: {
+      source: IFileSource;
+      processor: IFileProcessor<TOutput, TMetadata>;
+    }) => {
+      try {
+        const metadata = await processor.extractMetadata(source);
+        const item: ExtractedMetadataItem<TMetadata> = {
+          fullPath: source.fullPath,
+          name: source.name,
+          isDirectory: source.isDirectory,
+          source,
+          metadata,
+        };
+        items.push(item);
+        hooks.onItem?.(item);
+      } catch (err) {
+        skipped.push({
+          source,
+          reason: err instanceof Error ? err.message : 'Metadata extraction error',
+        });
+      } finally {
+        done += 1;
+        hooks.onProgress?.(done, total);
+      }
+    };
+
+    // Обрабатываем файлы пулом не более METADATA_BATCH_SIZE одновременно работающих воркеров:
+    // как только один файл завершён, воркер сразу берёт следующий из очереди, не дожидаясь
+    // окончания остальных. В памяти одновременно находится не более METADATA_BATCH_SIZE файлов.
+    let nextIndex = 0;
+    const worker = async () => {
+      while (nextIndex < total) {
+        await extractOne(matched[nextIndex++]);
+      }
+    };
     await Promise.all(
-      matched.map(async ({ source, processor }) => {
-        try {
-          const metadata = await processor.extractMetadata(source);
-          const item: ExtractedMetadataItem<TMetadata> = {
-            fullPath: source.fullPath,
-            name: source.name,
-            isDirectory: source.isDirectory,
-            source,
-            metadata,
-          };
-          items.push(item);
-          hooks.onItem?.(item);
-        } catch (err) {
-          skipped.push({
-            source,
-            reason: err instanceof Error ? err.message : 'Metadata extraction error',
-          });
-        } finally {
-          done += 1;
-          hooks.onProgress?.(done, total);
-        }
-      })
+      Array.from({ length: Math.min(METADATA_BATCH_SIZE, total) }, () => worker())
     );
 
     return { items, skipped };

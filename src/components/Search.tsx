@@ -438,7 +438,6 @@ export const Search: React.FC<SearchProps> = ({
               role="row"
               onClick={() => {
                 onSelectSong?.(song);
-                setQuery('');
                 handleShowChange(false);
               }}
             >
