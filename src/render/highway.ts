@@ -1,4 +1,4 @@
-import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK_BACK, NECK_END, PITCH, SUS_MIN, YLO, ZFAR } from '../core/const';
+import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
 import { G, STATE, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
 import { ctx, dpr, glow, rr } from './surface';
@@ -383,11 +383,12 @@ export class Highway {
 
   private fillBand(v: View, s: BoardSeg) {
     const c1 = `rgba(7,30,60,${(0.92 * s.al).toFixed(3)})`, c2 = `rgba(26,92,168,${(0.3 * s.al).toFixed(3)})`;
+    const size = 0.05;
     for (let f = s.f0; f <= s.f1; f++) {
       const xa = fretX(f - 1), xb = fretX(f);
       this.quad(v.P(xa, 0, s.z0), v.P(xb, 0, s.z0), v.P(xb, 0, s.z1), v.P(xa, 0, s.z1), c1);
       if (this.state.fx)
-        this.quad(v.P(xa + FW * 0.2, 0, s.z0), v.P(xb - FW * 0.2, 0, s.z0), v.P(xb - FW * 0.2, 0, s.z1), v.P(xa + FW * 0.2, 0, s.z1), c2);
+        this.quad(v.P(xa + FW * size, 0, s.z0), v.P(xb - FW * size, 0, s.z0), v.P(xb - FW * size, 0, s.z1), v.P(xa + FW * size, 0, s.z1), c2);
     }
   }
 
