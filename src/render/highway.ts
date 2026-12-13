@@ -46,6 +46,7 @@ const HOT_ATT = 0.03;    // сек — нарастание свечения п�
 const HOT_FADE = 0.30;   // сек — затухание после того, как нота перестала звучать
 const HOT_BURST = 0.18;  // сек — время жизни кольца-вспышки
 const HOT_ZERO = { k: 0, b: 0 }; // общий «холодный» результат (только чтение)
+const TAIL_MIN_A = 0.6;  // минимальная видимость хвоста сустейна у горизонта
 
 /** Один элемент упорядоченного «слоя» нот/аккордов, летящих к камере. */
 interface DrawItem { d: number; n: RNote | null; ev: ChordEv | null }
@@ -758,11 +759,13 @@ export class Highway {
     const tw = open ? (ax1 - ax0) * 0.5 : FW * 0.13;
 
     if (sustained(n)) {
-      drawTail(n, t, y, col, zoneMid, tw, v.fog);
+      // хвост должен оставаться видимым у горизонта — нота ещё звучит
+      const tailFog = (tau: number) => Math.max(v.fog(tau), TAIL_MIN_A * st.vis);
+      drawTail(n, t, y, col, zoneMid, tw, tailFog);
       // второй, аддитивный слой хвоста — «нота звучит прямо сейчас»
       if (lit > 0.01 && st.fx) {
         c.save(); c.globalCompositeOperation = 'lighter';
-        drawTail(n, t, y, this.lite(hue, 0.5), zoneMid, tw, (tau) => v.fog(tau) * 0.6 * lit);
+        drawTail(n, t, y, this.lite(hue, 0.5), zoneMid, tw, (tau) => tailFog(tau) * 0.6 * lit);
         c.restore();
       }
     }
