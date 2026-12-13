@@ -13,6 +13,7 @@ import { useUi } from '../core/store';
 import type { TauriDB } from '../core/tauri/tauriDB';
 import type { SearchMeta } from '../types';
 import { TuningUtils } from '../core/tuningUtils';
+import { previewPlayer } from '../core/previewPlayer';
 
 import '@/css/Search.css';
 
@@ -166,6 +167,8 @@ export const Search: React.FC<SearchProps> = ({
   const isOpen = show !== undefined ? show : internalShow;
 
   const handleShowChange = (nextShow: boolean) => {
+    // При закрытии flyout останавливаем превью при наведении
+    if (!nextShow) previewPlayer.cancel();
     if (show === undefined) {
       setInternalShow(nextShow);
     }
@@ -474,6 +477,8 @@ export const Search: React.FC<SearchProps> = ({
               key={song.id}
               className="row"
               role="row"
+              onMouseEnter={() => previewPlayer.schedule(song.path)}
+              onMouseLeave={() => previewPlayer.cancel()}
               onClick={() => {
                 // Фиксируем время запуска песни (используется для сортировки по последнему запуску)
                 if (db) {

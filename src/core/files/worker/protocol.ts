@@ -33,6 +33,12 @@ export interface ExtractMetadataRequest {
   root: NodeMeta;
 }
 
+export interface PreviewRequest {
+  type: 'preview';
+  id: number;
+  root: NodeMeta;
+}
+
 export interface IoResultMessage {
   type: 'ioResult';
   id: number;
@@ -49,7 +55,7 @@ export interface IoResultMessage {
   children?: NodeMeta[];
 }
 
-export type ClientMessage = ProcessRequest | ExtractMetadataRequest | IoResultMessage;
+export type ClientMessage = ProcessRequest | ExtractMetadataRequest | PreviewRequest | IoResultMessage;
 
 // ── Воркер → основной поток ──────────────────────────────────────────────
 
@@ -101,9 +107,18 @@ export interface ExtractMetadataItemMessage {
   metadata: BatchMetadataResult['items'][number]['metadata'];
 }
 
+export interface PreviewResultMessage {
+  type: 'previewResult';
+  id: number;
+  ok: boolean;
+  blob?: Blob | null;
+  error?: string;
+}
+
 export type WorkerMessage =
   | IoRequest
   | ProcessResultMessage
   | ExtractMetadataResultMessage
   | ExtractMetadataProgressMessage
-  | ExtractMetadataItemMessage;
+  | ExtractMetadataItemMessage
+  | PreviewResultMessage;

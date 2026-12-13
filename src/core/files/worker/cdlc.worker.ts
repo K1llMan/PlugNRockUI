@@ -4,7 +4,7 @@ import type { LoadedSong } from '../../../types';
 import { CDLCProcessor } from '../CDLCProcessor';
 import { clearRegisteredBlobs, collectRegisteredBlobs, installWorkerBlobRegistry } from './blobRegistry';
 import { MainIoBridge, WorkerProxySource } from './ProxySource';
-import type { ClientMessage, ExtractMetadataRequest, ProcessRequest, WorkerSongResult } from './protocol';
+import type { ClientMessage, ExtractMetadataRequest, PreviewRequest, ProcessRequest, WorkerSongResult } from './protocol';
 
 /**
  * Минимальный тип области воркера: в tsconfig проекта подключена только
@@ -154,6 +154,26 @@ async function runExtractMetadata(msg: ExtractMetadataRequest): Promise<void> {
   }
 }
 
+async function runPreview(msg: PreviewRequest): Promise<void> {
+  const bridge = new MainIoBridge(msg.id, (message) => scope.postMessage(message));
+  activeBridge = bridge;
+  const root = new WorkerProxySource(msg.root, bridge);
+
+  try {
+    const blob = await CDLCProcessor.loadPreview(root);
+    scope.postMessage({ type: 'previewResult', id: msg.id, ok: true, blob });
+  } catch (err) {
+    scope.postMessage({
+      type: 'previewResult',
+      id: msg.id,
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  } finally {
+    activeBridge = null;
+  }
+}
+
 scope.onmessage = (ev: MessageEvent) => {
   const msg = ev.data as ClientMessage | undefined;
   if (!msg || typeof msg !== 'object') return;
@@ -172,5 +192,10 @@ scope.onmessage = (ev: MessageEvent) => {
 
   if (msg.type === 'extractMetadata') {
     queue = queue.catch(() => undefined).then(() => runExtractMetadata(msg));
+    return;
+  }
+
+  if (msg.type === 'preview') {
+    queue = queue.catch(() => undefined).then(() => runPreview(msg));
   }
 };

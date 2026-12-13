@@ -27,6 +27,11 @@ export interface IFileProcessor<
   supports(source: IFileSource): boolean | Promise<boolean>;
   extractMetadata(source: IFileSource): Promise<TMetadata>;
   process(source: IFileSource): Promise<TOutput>;
+  /**
+   * Загружает короткое аудио-превью для воспроизведения при наведении.
+   * Возвращает null, если в источнике нет аудио или превью загрузить не удалось.
+   */
+  loadPreview?(source: IFileSource): Promise<Blob | null>;
 }
 
 export interface ExtractedMetadataItem<TMetadata> {

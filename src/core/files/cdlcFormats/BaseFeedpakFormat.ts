@@ -24,6 +24,10 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
 
     protected abstract collectPackageSources(entry: IFileSource): Promise<PackageScanResult>;
 
+    protected async collectPreviewFiles(entry: IFileSource): Promise<IFileSource[]> {
+        return (await this.collectPackageSources(entry)).allFiles;
+    }
+
     async extractMetadata(entry: IFileSource): Promise<SearchMeta> {
         const { files, byBase, manifest } = await this.collectPackageSources(entry);
         const meta = await this.buildMetaFromSources(manifest, files, byBase, entry.fullPath);

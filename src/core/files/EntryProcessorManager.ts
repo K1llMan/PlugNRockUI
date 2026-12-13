@@ -171,6 +171,19 @@ export class EntryProcessorManager<
     return processor.process(source);
   }
 
+  /**
+   * Загружает аудио-превью источника для воспроизведения при наведении.
+   * Возвращает null, если источник не поддерживается или у процессора
+   * нет превью.
+   */
+  async loadPreview(source: IFileSource): Promise<Blob | null> {
+    const processor = await this.resolveProcessor(source);
+    if (!processor?.loadPreview) {
+      return null;
+    }
+    return processor.loadPreview(source);
+  }
+
   async processBatch(sources: IFileSource[]): Promise<TOutput[]> {
     const { matched } = await this.collectProcessableSources(sources);
     return Promise.all(matched.map(({ source, processor }) => processor.process(source)));

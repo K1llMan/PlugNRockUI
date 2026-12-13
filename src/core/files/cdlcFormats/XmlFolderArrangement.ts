@@ -39,6 +39,10 @@ export class XmlFolderArrangement extends BaseCDLCFormat {
         return result.sort((a, b) => a.fullPath.localeCompare(b.fullPath));
     }
 
+    protected async collectPreviewFiles(entry: IFileSource): Promise<IFileSource[]> {
+        return this.collectFiles(entry);
+    }
+
     async supports(entry: IFileSource): Promise<boolean> {
         if (!entry.isDirectory) return false;
 

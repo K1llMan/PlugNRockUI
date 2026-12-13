@@ -1,5 +1,5 @@
 import type { Arrangement, Beat, LoadedSong, LyricLine, Lyrics, SearchMeta, Section, SongMeta, SongPayload, ToneDescription, Tones, } from "../../../types";
-import { BaseCDLCFormat } from "./BaseCDLCFormat";
+import { BaseCDLCFormat, PREVIEW_MAX_DURATION_SEC } from "./BaseCDLCFormat";
 import { XmlArrangement } from "./XmlArrangement";
 import { Psarc } from "../formats/psarc";
 import { Sng, type SngData } from "../formats/sng";
@@ -59,6 +59,34 @@ export class PsarcArrangement extends BaseCDLCFormat {
 
   supports(entry: IFileSource): boolean {
     return this.isFile(entry, /^psarc$/i);
+  }
+
+  protected async collectPreviewFiles(entry: IFileSource): Promise<IFileSource[]> {
+    const archive = await Psarc.fromFileSource(entry);
+    return archive.getAllFileSources();
+  }
+
+  /**
+   * В PSARC у превью-wem нет характерного имени (числовой id), поэтому
+   * ищем его как самый маленький wem: если wem в архиве два и более,
+   * наименьший с длительностью не более PREVIEW_MAX_DURATION_SEC — превью.
+   * Так мы не читаем большой основной wem (до 13 МБ) без необходимости.
+   */
+  protected async findDedicatedPreview(files: IFileSource[]): Promise<IFileSource | null> {
+    const wems = files.filter((f) => this.checkExtensions(f, /^wem$/i));
+    if (wems.length < 2) {
+      return null;
+    }
+
+    const sized: Array<{ file: IFileSource; size: number }> = [];
+    for (const f of wems) {
+      sized.push({ file: f, size: (await f.stat()).size });
+    }
+    sized.sort((a, b) => a.size - b.size);
+
+    const smallest = sized[0].file;
+    const duration = this.wemDuration(await smallest.readBytes());
+    return duration > 0 && duration <= PREVIEW_MAX_DURATION_SEC ? smallest : null;
   }
 
   async extractMetadata(entry: IFileSource): Promise<SearchMeta> {

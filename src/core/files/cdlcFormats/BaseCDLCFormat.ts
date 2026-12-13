@@ -19,7 +19,11 @@ const SEARCH_COVER_MIME = 'image/webp';
 const COVER_RX = /^(cover|album|art|folder|front)/i;
 const AUDIO_NAME_RX = /^(audio|song|guitar|original|mix|full|track|[\d]+)/i;
 
-function convertWem(bytes: Uint8Array) {
+// Максимальная длительность выделенного превью (сек): файл длиннее считается
+// основным аудио, а не превью (замерено: превью 17.7–30.0 с, песни 222+ с).
+export const PREVIEW_MAX_DURATION_SEC = 35;
+
+export function convertWem(bytes: Uint8Array) {
   for (const v of ['aoTuV_603', 'standard']) {
     try {
       return convertWwiseRiffToOgg(bytes, {
@@ -115,6 +119,80 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, Searc
     return /\.wem/.test(audio.name)
       ? new Blob([convertWem(bytes)], { type: 'audio/ogg' })
       : new Blob([bytes as Uint8Array<ArrayBuffer>], { type: getBlobType(audio) });
+  }
+
+  // ── Превью для воспроизведения при наведении ─────────────────────────────
+
+  /**
+   * Собирает файлы источника для поиска аудио-превью.
+   * Форматы, содержимое которых лежит внутри архива/пакета (psarc, feedpak),
+   * переопределяют этот хук; по умолчанию источник сам является папкой.
+   */
+  protected async collectPreviewFiles(entry: IFileSource): Promise<IFileSource[]> {
+    return entry.isDirectory ? entry.readDirectory() : [];
+  }
+
+  /**
+   * Ищет выделенный файл превью среди аудиофайлов.
+   * Общая эвристика: файл со словом "preview" в имени (но не .bnk —
+   * это банк звуков Wwise, а не аудио).
+   */
+  protected async findDedicatedPreview(files: IFileSource[]): Promise<IFileSource | null> {
+    return files.find((f) => /preview/i.test(f.name) && !/\.bnk$/i.test(f.name)) ?? null;
+  }
+
+  /**
+   * Загружает аудио-превью для воспроизведения при наведении:
+   * 1) выделенный файл превью (findDedicatedPreview);
+   * 2) иначе — начало исходного аудио (плеер жёстко останавливает его
+   *    через PREVIEW_MAX_PLAY_SEC).
+   * Возвращает null, если аудио в источнике нет вообще.
+   */
+  async loadPreview(entry: IFileSource): Promise<Blob | null> {
+    const files = await this.collectPreviewFiles(entry);
+    const audioFiles = files.filter(
+      (f) => this.isFile(f, AUDIO_RX) && !/[/\\]stems[/\\]/i.test(f.fullPath)
+    );
+    if (!audioFiles.length) {
+      return null;
+    }
+
+    const preview = await this.findDedicatedPreview(audioFiles);
+    if (preview) {
+      return this.processAudio(preview);
+    }
+
+    const main = await this.pickBest(audioFiles, AUDIO_RX, AUDIO_NAME_RX) ?? audioFiles[0];
+    return this.processAudio(main);
+  }
+
+  /**
+   * Извлекает длительность WEM-файла из RIFF-заголовка: обход чанков от
+   * смещения 12; byteRate — в чанке fmt (смещение 28 от начала файла при
+   * fmt сразу после RIFF), dataSize — из чанка data.
+   * Возвращает 0, если заголовок не распознан.
+   */
+  protected wemDuration(bytes: Uint8Array): number {
+    if (bytes.length < 28) return 0;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const tag = (off: number) =>
+      String.fromCharCode(bytes[off], bytes[off + 1], bytes[off + 2], bytes[off + 3]);
+
+    let byteRate = 0;
+    let dataSize = 0;
+    let off = 12;
+    while (off + 8 <= bytes.length) {
+      const size = view.getUint32(off + 4, true);
+      const name = tag(off);
+      // nAvgBytesPerSec в WAVEFORMATEX — по смещению +8 от данных fmt-чанка
+      if (name === 'fmt ' && off + 20 <= bytes.length) {
+        byteRate = view.getUint32(off + 16, true);
+      } else if (name === 'data') {
+        dataSize = size;
+      }
+      off += 8 + size + (size & 1);
+    }
+    return byteRate > 0 && dataSize > 0 ? dataSize / byteRate : 0;
   }
 
   // ── Поиск обложки и аудиофайлов ───────────────────────────────────────────

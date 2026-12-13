@@ -7,6 +7,7 @@ import type {
   ExtractMetadataResultMessage,
   IoRequest,
   NodeMeta,
+  PreviewResultMessage,
   ProcessResultMessage,
   WorkerMessage,
   WorkerSongResult,
@@ -65,6 +66,7 @@ function spawn(): Worker {
     else if (msg.type === 'metadataResult') handleMetadataResult(msg);
     else if (msg.type === 'metadataProgress') jobs.get(msg.id)?.onProgress?.(msg.done, msg.total);
     else if (msg.type === 'metadataItem') jobs.get(msg.id)?.onItem?.(msg.metadata);
+    else if (msg.type === 'previewResult') handlePreviewResult(msg);
   };
   w.onerror = (ev: ErrorEvent) => {
     ev.preventDefault?.();
@@ -154,6 +156,20 @@ function handleMetadataResult(msg: ExtractMetadataResultMessage): void {
   job.resolve(msg.metadata);
 }
 
+function handlePreviewResult(msg: PreviewResultMessage): void {
+  const job = jobs.get(msg.id);
+  if (!job) return;
+  jobs.delete(msg.id);
+
+  if (!msg.ok) {
+    // Ошибка именно загрузки превью — повторять её в основном потоке бессмысленно.
+    job.reject(new ProcessingError(msg.error || 'CDLC preview loading failed'));
+    return;
+  }
+
+  job.resolve(msg.blob ?? null);
+}
+
 /** Заменяет placeholder-URL воркера (cdlc-blob://worker/N) на настоящие object URL. */
 function materializeSong(song: WorkerSongResult): LoadedSong {
   let cover = song.cover;
@@ -197,6 +213,43 @@ export function processCDLC(source: IFileSource): Promise<LoadedSong> {
 async function fallback(source: IFileSource, cause: unknown): Promise<LoadedSong> {
   console.warn('CDLC worker failed, processing in the page:', cause);
   return CDLCProcessor.process(source);
+}
+
+/**
+ * Загружает аудио-превью источника в фоновом воркере (тот же паттерн,
+ * что processCDLC: при падении воркера — загрузка в основном потоке).
+ * Возвращает null, если превью нет или загрузить его не удалось.
+ */
+export function loadPreview(source: IFileSource): Promise<Blob | null> {
+  let w: Worker;
+  try {
+    w = spawn();
+  } catch (err) {
+    return fallbackPreview(source, err);
+  }
+
+  const id = ++seq;
+  return new Promise<Blob | null>((resolve, reject) => {
+    jobs.set(id, { resolve, reject, sources: new Map([[source.fullPath, source]]) });
+    try {
+      w.postMessage({ type: 'preview', id, root: metaOf(source) });
+    } catch (err) {
+      jobs.delete(id);
+      reject(err instanceof Error ? err : new Error(String(err)));
+    }
+  }).catch((err: unknown) => {
+    if (err instanceof ProcessingError) return null;
+    return fallbackPreview(source, err);
+  });
+}
+
+async function fallbackPreview(source: IFileSource, cause: unknown): Promise<Blob | null> {
+  console.warn('CDLC worker failed, loading preview in the page:', cause);
+  try {
+    return await CDLCProcessor.loadPreview(source);
+  } catch {
+    return null;
+  }
 }
 
 /**
