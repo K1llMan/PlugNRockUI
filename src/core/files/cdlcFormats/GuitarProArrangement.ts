@@ -234,8 +234,8 @@ export class GuitarProArrangement extends BaseCDLCFormat {
 
     const meta = this.buildSongMeta(entry, song, timeline);
     const searchArrangements = this.buildSearchArrangements(song.tracks);
-    // Передаём null в lyrics, чтобы бит вокала в маске arrangements оставался 0
-    const { arrangements, tuning } = this.getSearchArrangements(searchArrangements, null);
+    // Бит вокала в маске arrangements остаётся 0: вокальные дорожки не поддерживаются
+    const { arrangements, tuning } = this.getSearchArrangements(searchArrangements, false);
     const common = await this.fillCommonSearchMeta(entry, meta, null);
 
     return {

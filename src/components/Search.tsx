@@ -436,31 +436,31 @@ export const Search: React.FC<SearchProps> = ({
         <div className="cell col-cover">
         </div>
         <div className="cell col-artist sortable" onClick={() => handleSort('artist')} title={colArtist}>
-          {colArtist} {renderSortIndicator('artist')}
+          {renderSortIndicator('artist')} {colArtist}
         </div>
         <div className="cell col-title sortable" onClick={() => handleSort('title')} title={colTitle}>
-          {colTitle} {renderSortIndicator('title')}
+          {renderSortIndicator('title')} {colTitle}
         </div>
         <div className="cell col-album sortable" onClick={() => handleSort('album')} title={colAlbum}>
-          {colAlbum} {renderSortIndicator('album')}
+          {renderSortIndicator('album')} {colAlbum}
         </div>
         <div className="cell col-year sortable" onClick={() => handleSort('year')} title={colYear}>
-          {colYear} {renderSortIndicator('year')}
+          {renderSortIndicator('year')} {colYear} 
         </div>
         <div className="cell col-duration sortable" onClick={() => handleSort('duration')} title={colDuration}>
-          {colDuration} {renderSortIndicator('duration')}
+          {renderSortIndicator('duration')} {colDuration}
         </div>
         <div className="cell col-tuning sortable" onClick={() => handleSort('tuning')} title={colTuning}>
-          {colTuning} {renderSortIndicator('tuning')}
+          {renderSortIndicator('tuning')} {colTuning}
         </div>
         <div className="cell col-arr">
           {colArrangements}
         </div>
         <div className="cell col-updated sortable" onClick={() => handleSort('updated')} title={colUpdated}>
-          {colUpdated} {renderSortIndicator('updated')}
+          {renderSortIndicator('updated')} {colUpdated}
         </div>
         <div className="cell col-launch sortable" onClick={() => handleSort('lastLaunch')} title={colLastLaunch}>
-          {colLastLaunch} {renderSortIndicator('lastLaunch')}
+          {renderSortIndicator('lastLaunch')} {colLastLaunch}
         </div>
       </div>
 

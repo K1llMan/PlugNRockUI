@@ -3,7 +3,7 @@ import { convertWwiseRiffToOgg, getPackedCodebooks, type CodebooksVariant } from
 import { DdsDecoder } from "../formats/dds";
 
 import type { IFileProcessor, IFileSource } from "../interfaces";
-import type { Arrangement, LoadedSong, Lyrics, SearchMeta, SongMeta } from "../../../types";
+import type { Arrangement, LoadedSong, SearchMeta, SongMeta } from "../../../types";
 import { GuitarTuning, TuningUtils } from "../../tuningUtils";
 import type { InstrumentType } from "../../const";
 import { resizeBlob, toDataUrl, type ImageSize } from "../utils";
@@ -179,17 +179,16 @@ export abstract class BaseCDLCFormat implements IFileProcessor<LoadedSong, Searc
     return hashHex.slice(0, 24);
   }
 
-  protected getSearchArrangements(arrs: Arrangement[], lyrics: Lyrics | null): { arrangements: string, tuning: string } {
+  protected getSearchArrangements(arrs: Arrangement[], hasVocals: boolean): { arrangements: string, tuning: string } {
     // Партии определяем по названию (и id) аранжировки: Lead (включая Combo), Rhythm, Bass
     const findPart = (rx: RegExp) => arrs.find((a) => rx.test(a.name) || rx.test(a.id));
 
     const lead = findPart(/lead|combo/i);
     const rhythm = findPart(/rhythm/i);
     const bass = findPart(/bass/i);
-    const vocals = Boolean(lyrics?.lines.length);
 
     // Сборка аранжировок в строку из нулей и единиц в порядке Lead, Rhythm, Bass, Vocals
-    const arrangements = [lead, rhythm, bass, vocals]
+    const arrangements = [lead, rhythm, bass, hasVocals]
       .map((part) => (part ? '1' : '0'))
       .join('');
 

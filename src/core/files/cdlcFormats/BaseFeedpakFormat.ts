@@ -84,7 +84,7 @@ export abstract class BaseFeedpakFormat extends BaseCDLCFormat {
         }
 
         const common = await this.fillCommonSearchMeta(entry, meta, coverFile);
-        return { ...common, ...this.getSearchArrangements(searchArrs, lyrics) };
+        return { ...common, ...this.getSearchArrangements(searchArrs, Boolean(lyrics?.lines.length)) };
     }
 
     // Лёгкое чтение имени/строя/лирики из JSON-файла аранжировки (без разбора нот)

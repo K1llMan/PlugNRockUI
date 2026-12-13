@@ -339,7 +339,7 @@
 
 .Search .sort-icon {
     font-size: 10px;
-    margin-left: 4px;
+    margin-right: 4px;
 }
 
 .Search .sort-icon.inactive {
@@ -398,7 +398,7 @@
 .Search .col-fav      {  width: 40px; display: flex; align-items: center; justify-content: center; }
 .Search .col-cover    {  width: 52px; justify-content: center; }
 .Search .col-artist   {  width: 150px; font-weight: 500; color: var(--on-surface); }
-.Search .col-title    {  flex-grow: 1; color: var(--primary); font-weight: 500; }
+.Search .col-title    {  width: 250px; color: var(--primary); font-weight: 500; }
 .Search .col-album    {  width: 150px; color: var(--on-surface-variant); }
 .Search .col-year     {  width: 65px; text-align: center; color: var(--on-surface-variant); }
 .Search .col-duration {  width: 65px; text-align: center; color: var(--on-surface-variant); }

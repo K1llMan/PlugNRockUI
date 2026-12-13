@@ -27,6 +27,7 @@ interface ManifestAttributes {
   AlbumName?: string;
   SongYear?: string | number;
   SongLength?: string | number;
+  Tuning?: Record<string, number> | number[];
   ToneBase?: string;
   ToneA?: string;
   ToneB?: string;
@@ -70,74 +71,53 @@ export class PsarcArrangement extends BaseCDLCFormat {
     const coverFile = await this.findCoverFile(files);
     const fallbackTitle = this.stemOf(entry.name);
 
-    let meta: SongMeta | null = null;
-    // Кэш поиска из XML: маска партий и строй (SNG-файлы могут быть битыми)
-    const xmlParts: Array<{ arrangements: string; tuning: string }> = [];
-    // Аранжировки из SNG для кэша поиска
+    // ── Быстрый путь метаданных: без чтения и разбора SNG/XML ──────────────
+    // Всё нужное (партии, строй, длительность, теги песни) уже есть в
+    // манифестах (.json / .hsan) и в именах файлов. Полное чтение SNG/XML
+    // происходит только в process().
+    const manifests = await this.buildManifestIndex(files);
+
+    // 1. Аранжировки — по именам SNG-файлов (быстрый путь), строй и
+    //    длительность берём из манифеста соответствующей аранжировки.
+    const sngFiles = this.filterArrangementSngFiles(files);
     const searchArrs: Arrangement[] = [];
     const seenKeys = new Set<string>();
-
-    // 1. Сначала пробуем извлечь метаданные из XML внутри архива
-    const xmlFiles = files.filter((f) => this.checkExtensions(f, /^xml$/i));
-    if (xmlFiles.length > 0) {
-      const xmlMetas: Array<{ file: IFileSource; meta: SongMeta }> = [];
-      for (const file of xmlFiles) {
-        try {
-          const info = await this.xmlProcessor.extractMetadata(file);
-          xmlMetas.push({ file, meta: info });
-          // Из XML извлекаем партию и строй: SNG-файлы могут быть битыми
-          xmlParts.push({ arrangements: info.arrangements, tuning: info.tuning });
-        } catch {
-          // Пропускаем невалидные XML
-        }
-      }
-      if (xmlMetas.length > 0) {
-        meta = this.mergeXmlMetadata(xmlMetas, fallbackTitle, Boolean(coverFile));
-      }
-    }
-
-    // 2. Иначе извлекаем из манифестов (.json / .hsan) и SNG-файлов
-    const manifests = await this.buildManifestIndex(files);
-    const metaAttrs = this.pickPrimaryManifestAttrs(manifests);
-    const sngFiles = this.filterArrangementSngFiles(files);
-
-    // Читаем SNG-файлы аранжировок: из первого удачного чтения берём
-    // длительность, из каждого — имя партии и строй для кэша поиска
-    let mdDuration = 0;
     for (const sngEntry of sngFiles) {
-      try {
-        const rec = await new Sng(sngEntry).read();
-        if (!mdDuration) mdDuration = rec.MetaData.SongLength || 0;
-
-        const attrs = this.getArrangementManifest(manifests, sngEntry.name);
-        const arrName = attrs.ArrangementName || this.nameFromStem(this.stemOf(sngEntry.name));
-        const arr = this.makeSearchArrangement(arrName, rec.MetaData.Tuning);
-        const key = this.arrangementDedupeKey(arr.name, arr.tuning);
-        if (!seenKeys.has(key)) {
-          seenKeys.add(key);
-          searchArrs.push(arr);
-        }
-      } catch {
-        // Пропускаем битые SNG-файлы
+      const stem = this.stemOf(sngEntry.name);
+      if (!this.isArrangementStem(stem)) continue;
+      const arrName = this.nameFromStem(stem);
+      // Сначала ищем манифест по stem файла, иначе — по имени партии (.hsan)
+      let attrs = this.getArrangementManifest(manifests, sngEntry.name);
+      if (!attrs.ArrangementName) {
+        attrs = this.findManifestByArrangement(manifests, arrName);
       }
+      const tuning = this.manifestTuning(attrs) ?? [0, 0, 0, 0, 0, 0];
+      const arr = this.makeSearchArrangement(attrs.ArrangementName || arrName, tuning);
+      const key = this.arrangementDedupeKey(arr.name, arr.tuning);
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      searchArrs.push(arr);
     }
 
-    meta = this.buildMetaFromManifest(
+    // 2. Лирика — по наличию vocals-файла (SNG или манифест Vocals)
+    const hasVocals = this.hasVocalsTrack(files);
+
+    // 3. Мета песне — из манифеста первой подходящей аранжировки
+    //    в порядке Lead → Rhythm → Bass
+    const metaAttrs = this.pickPrimaryManifestAttrs(manifests);
+    const meta = this.buildMetaFromManifest(
       metaAttrs,
-      mdDuration,
+      0,
       fallbackTitle,
       entry.fullPath,
       Boolean(coverFile)
     );
 
-    let commonSearchMeta = await this.fillCommonSearchMeta(entry, meta, coverFile);
+    const commonSearchMeta = await this.fillCommonSearchMeta(entry, meta, coverFile);
 
-    // Лирика нужна только для бита Vocals в маске партий
-    const lyrics = await this.extractLyricsFromVocalSng(files);
-
-    // Маску партий и строй объединяем из XML и SNG (при равной партии XML приоритетнее)
-    const sngSearch = this.getSearchArrangements(searchArrs, lyrics);
-    const { arrangements, tuning } = this.combineSearchParts([...xmlParts, sngSearch]);
+    // Маску партий и строй объединяем из аранжировок; бит вокала —
+    // по наличию vocals-дорожки (быстрый путь без парсинга лирики)
+    const { arrangements, tuning } = this.getSearchArrangements(searchArrs, hasVocals);
 
     return {
       ...commonSearchMeta,
@@ -455,13 +435,70 @@ export class PsarcArrangement extends BaseCDLCFormat {
   }
 
   private pickPrimaryManifestAttrs(manifests: Map<string, ManifestAttributes>): ManifestAttributes {
-    let best: ManifestAttributes = {};
-    for (const attrs of manifests.values()) {
-      if (attrs.SongName && Object.keys(attrs).length > Object.keys(best).length) {
-        best = attrs;
+    // Приоритет: первая подходящая аранжировка в порядке Lead → Rhythm → Bass
+    for (const wanted of ["Lead", "Rhythm", "Bass"]) {
+      for (const attrs of manifests.values()) {
+        if (attrs.ArrangementName === wanted && attrs.SongName) {
+          return attrs;
+        }
       }
     }
-    return best;
+    // Fallback: первый манифест с заполненным SongName
+    for (const attrs of manifests.values()) {
+      if (attrs.SongName) {
+        return attrs;
+      }
+    }
+    return {};
+  }
+
+  // Извлекает массив строя из манифеста аранжировки:
+  // Tuning может быть объектом {string0..string5} или массивом чисел
+  private manifestTuning(attrs: ManifestAttributes): number[] | null {
+    const t = attrs.Tuning;
+    if (!t) return null;
+    if (Array.isArray(t)) {
+      return t.length ? [...t] : null;
+    }
+    const strings = Object.keys(t)
+      .filter((k) => /^string\d+$/i.test(k))
+      .sort((a, b) => parseInt(a.slice(6), 10) - parseInt(b.slice(6), 10))
+      .map((k) => Number(t[k]));
+    return strings.length ? strings : null;
+  }
+
+  // Fallback-поиск манифеста аранжировки по имени партии (для .hsan,
+  // где ключ индекса — songKey_arrangementName, а не stem файла)
+  private findManifestByArrangement(
+    manifests: Map<string, ManifestAttributes>,
+    arrName: string
+  ): ManifestAttributes {
+    for (const attrs of manifests.values()) {
+      if (attrs.ArrangementName === arrName) return attrs;
+    }
+    return {};
+  }
+
+  // Считает stem аранжировки (Lead/Rhythm/Bass/Combo), исключая вокал и шоулайты
+  private isArrangementStem(stem: string): boolean {
+    if (SKIP_SNG_STEMS.some((skip) => stem.includes(skip))) return false;
+    return /lead|rhythm|bass|combo/.test(stem);
+  }
+
+  // Наличие вокальной дорожки: по SNG-файлу или манифесту Vocals
+  private hasVocalsTrack(files: IFileSource[]): boolean {
+    const hasVocalSng = files.some((f) => {
+      if (!this.checkExtensions(f, /^sng$/i)) return false;
+      const stem = this.stemOf(f.name);
+      return stem.includes("vocals") || stem.includes("jvocals");
+    });
+    if (hasVocalSng) return true;
+    // buildManifestIndex пропускает Vocals, поэтому проверяем по именам файлов манифестов
+    return files.some((f) => {
+      if (!this.checkExtensions(f, /^(json|hsan)$/i)) return false;
+      const stem = this.stemOf(f.name);
+      return stem.includes("vocals") || stem.includes("jvocals");
+    });
   }
 
   private buildMetaFromManifest(

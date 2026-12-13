@@ -205,7 +205,7 @@ export class XmlArrangement extends BaseCDLCFormat {
         }
 
         const common = await this.fillCommonSearchMeta(entry, meta, null);
-        return { ...common, ...this.getSearchArrangements(arrs, lyrics) };
+        return { ...common, ...this.getSearchArrangements(arrs, Boolean(lyrics?.lines.length)) };
     }
 
     async process(entry: IFileSource): Promise<LoadedSong> {
