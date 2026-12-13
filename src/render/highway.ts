@@ -47,6 +47,7 @@ const HOT_FADE = 0.30;   // сек — затухание после того, �
 const HOT_BURST = 0.18;  // сек — время жизни кольца-вспышки
 const HOT_ZERO = { k: 0, b: 0 }; // общий «холодный» результат (только чтение)
 const TAIL_MIN_A = 0.6;  // минимальная видимость хвоста сустейна у горизонта
+const HAND_CHORD_TOL = 0.05; // сек — допуск сопоставления аккорда с началом хэнд-шейпа
 
 /** Один элемент упорядоченного «слоя» нот/аккордов, летящих к камере. */
 interface DrawItem { d: number; n: RNote | null; ev: ChordEv | null }
@@ -473,9 +474,28 @@ export class Highway {
       if (tb - ta < 0.02) continue;
       const an = A[anchorIdx(h.t + 0.002)], z0 = v.zOf(ta), z1 = v.zOf(tb), wd = FW * 0.085;
       const al = (v.fog(ta) + v.fog(tb)) / 2, col = h.arp ? 'rgba(190,170,255,' : 'rgba(70,240,255,';
-      for (const x of [fretX(an.fret - 1), fretX(Math.min(this.cfg.maxFret, an.fret + an.width - 1))])
+      const xL = fretX(an.fret - 1), xR = fretX(Math.min(this.cfg.maxFret, an.fret + an.width - 1));
+      for (const x of [xL, xR])
         this.quad(v.P(x - wd, 0, z0), v.P(x + wd, 0, z0), v.P(x + wd, 0, z1), v.P(x - wd, 0, z1), col + (0.92 * al).toFixed(3) + ')');
+      // Крышка на дальнем торце боковых линий.
+      this.capEnd(v, xL, xR, z1, col, al);
+      // Крышка на ближнем торце («открытие») — только если в начале хэнд-шейпа нет
+      // аккорда: с аккордом торец и так закрыт рамкой аккорда.
+      const ci = lowerBound(st.chords, 't', h.t - HAND_CHORD_TOL);
+      const hasChord = ci < st.chords.length && st.chords[ci].t <= h.t + HAND_CHORD_TOL;
+      if (!hasChord) this.capEnd(v, xL, xR, z0, col, al);
     }
+  }
+
+  /** Горизонтальная крышка, замыкающая торец полосы хэнд-шейпа; толщина — как перекладина рамки аккорда. */
+  private capEnd(v: View, xL: number, xR: number, z: number, col: string, al: number) {
+    const a = v.P(xL, 0, z), b = v.P(xR, 0, z);
+    if (!a || !b) return;
+    const c = this.ctx;
+    c.lineCap = 'butt';
+    c.strokeStyle = col + (0.92 * al).toFixed(3) + ')';
+    c.lineWidth = Math.max(1, clamp(a.s * FW * 0.085, 1.2, 9) * 0.45);
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
   }
 
   /** Номера ладов на самом грифе (у строк с якорями). */
