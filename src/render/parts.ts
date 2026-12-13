@@ -1,4 +1,4 @@
-import { FING_IN, FONT, FW, INLAY, LANE, NUM_FADE0, NUM_FADE1, PITCH, VIB_AMP, VIB_HZ, YLO, ZFAR } from '../core/const';
+import { FING_IN, FONT, FW, INLAY, NUM_FADE0, NUM_FADE1, PITCH, VIB_AMP, VIB_HZ, YLO, ZFAR } from '../core/const';
 import { G, STATE } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, shade, sstep, tint } from '../core/util';
 import { ctx, dpr, glow, quad, rr, seg, W, H } from './surface';
@@ -294,7 +294,7 @@ export function drawChordDiagram(t: number, curA: RAnchor) {
   }
   const yS = (s: number) => gy + (STATE.invert ? nS - 1 - s : s) * sp;
   for (let s = 0; s < nS; s++) {
-    const used = fr[s] >= 0, col = LANE[s] || '#9aa7b2', y = yS(s);
+    const used = fr[s] >= 0, col = STATE.laneColors[s] || '#9aa7b2', y = yS(s);
     ctx.strokeStyle = used ? col : rgba(col, 0.28); ctx.lineWidth = used ? Math.max(1.6, cw * 0.055) : 1.2;
     ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke();
     const mx = MX(gx - cw * 0.42), r = sp * 0.3;
@@ -325,7 +325,7 @@ export function drawChordDiagram(t: number, curA: RAnchor) {
     if (!(f > 0) || f < base || f >= base + nF) continue;
     const m = pills.find((q) => q.f === f && s >= q.s0 && s <= q.s1);
     if (m && m.s1 !== m.s0) continue;
-    const x = cellX(f), y = yS(s), col = LANE[s] || '#9aa7b2';
+    const x = cellX(f), y = yS(s), col = STATE.laneColors[s] || '#9aa7b2';
     ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2);
     ctx.fillStyle = shade(col, 0.62); ctx.fill();
     ctx.strokeStyle = tint(col, 0.55); ctx.lineWidth = Math.max(1.4, R * 0.2); ctx.stroke();

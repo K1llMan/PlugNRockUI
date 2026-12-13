@@ -14,7 +14,7 @@ import { ToneEditor } from "../components/ToneEditor";
 import { useShortcuts } from "../components/ShortcutsContext";
 import { ui, useUi } from "../core/store";
 import { combineClassNames } from "../core/util";
-import { LANE, type InstrumentType } from "../core/const";
+import { type InstrumentType } from "../core/const";
 import { setPref, type PrefKey } from "../core/prefs";
 import { TuningUtils } from "../core/tuningUtils";
 import { modifyPitch } from "../core/chart";
@@ -112,7 +112,7 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
         defaultEnabled={s.enableTuner}
         tuning={TuningUtils.tuning(s.guitarType, s.guitarTuning)}
         currentNote={s.tuner}
-        colors={LANE}
+        colors={s.laneColors}
         onToggle={(enable) => {
           ui.set({ enableTuner: enable });
           host.enableTuner(enable);
@@ -188,7 +188,7 @@ function GuitarControlsComponent({ host }: { host: GuitarHostWsClient }) {
         className={combineClassNames(['status', 'hostStatus', s.guitarHostConnected ? 'connected' : 'disconnected'])}
         title={s.guitarHostConnected ? hostConnected : hostDisconnected}>
       </div>
-      <Tuning tuning={tuning} colors={LANE} />
+      <Tuning tuning={tuning} colors={s.laneColors} />
       <div className='pitchTone'>
         Pitch: {host.pitch}
       </div>

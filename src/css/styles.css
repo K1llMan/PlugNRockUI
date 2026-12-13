@@ -1161,6 +1161,35 @@ input[type=text][inputmode=decimal]:focus {
     border-color: #4a5560
 }
 
+.colorwrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.colorwrap input[type=color] {
+    width: 26px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid var(--outline-variant);
+    border-radius: 3px;
+    background: none;
+    cursor: pointer;
+}
+
+.colorwrap input[type=color]:hover {
+    border-color: var(--on-surface);
+}
+
+.colorwrap input[type=color]::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+.colorwrap input[type=color]::-webkit-color-swatch {
+    border: none;
+    border-radius: 2px;
+}
+
 .offwrap button {
     background: #171b20;
     border: 1px solid #2b3138;

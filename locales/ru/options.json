@@ -13,6 +13,8 @@
     "chordNamesTitle": "Названия аккордов",
     "chordDiagramTitle": "Диаграмма аккордов" ,
     "noteHitLightTitle": "Индикатор удара ноты",
+    "laneColorsTitle": "Цвета струн",
+    "resetColorsTitle": "Сбросить по умолчанию",
 
     "performanceHeader": "Производительность",
     "renderScaleTitle": "Качество отрисовки",

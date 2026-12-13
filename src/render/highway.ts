@@ -1,4 +1,4 @@
-import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LANE, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
+import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
 import { G, STATE, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
 import { ctx, dpr, glow, rr } from './surface';
@@ -32,7 +32,8 @@ export interface HighwayConfig {
 }
 
 export const DEFAULT_HIGHWAY_CONFIG: HighwayConfig = {
-  laneColors: LANE,
+  // Геттер: палитра берётся из STATE — настройка цветов применяется без пересоздания рендера.
+  get laneColors() { return STATE.laneColors; },
   fallbackLane: '#9aa7b2',
   greyColor: GREY_NOTE,
   inlays: INLAY,

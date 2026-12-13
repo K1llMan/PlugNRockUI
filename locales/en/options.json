@@ -13,6 +13,8 @@
     "chordNamesTitle": "Chord names",
     "chordDiagramTitle": "Chord diagram" ,
     "noteHitLightTitle": "Note-hit light",
+    "laneColorsTitle": "String colors",
+    "resetColorsTitle": "Reset to defaults",
 
     "performanceHeader": "Performance",
     "renderScaleTitle": "Render scale",

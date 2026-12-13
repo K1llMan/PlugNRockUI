@@ -3,6 +3,7 @@ import { defaultLocale } from "intlayer";
 import { STATE, updGeom } from './state';
 import { ui } from './store';
 import { clamp } from './util';
+import { LANE } from './const';
 import { AUDIO } from './audio';
 import { SYNTH } from './synth';
 import { syncBeats } from './audio';
@@ -11,7 +12,7 @@ import { TauriContext } from './tauri/tauriContext';
 
 const storageItemName = 'plugNRock.prefs';
 
-export const PREFS: Record<string, [number, number] | 0 | string> = {
+export const PREFS: Record<string, [number, number] | 0 | string | string[]> = {
   speed: [0.6, 2], 
   zoom: [0.55, 3], 
   camRate: [0.3, 2.5], 
@@ -40,7 +41,8 @@ export const PREFS: Record<string, [number, number] | 0 | string> = {
   locale: defaultLocale,
   autoPitch: 0,
   guitarVolume: 0,
-  guitarVolumeBalance: 0
+  guitarVolumeBalance: 0,
+  laneColors: LANE
 };
 export type PrefKey = keyof typeof PREFS;
 
@@ -66,10 +68,14 @@ export async function loadPrefs() {
       p = getStorageItem();
     for (const k in PREFS) {
       const v = p![k], cur = STATE[k];
+      if (Array.isArray(cur)) {
+        if (Array.isArray(v) && v.every((x) => typeof x === 'string')) STATE[k] = v;
+        continue;
+      }
       if (typeof v !== typeof cur) 
         continue;
       const r = PREFS[k];
-      STATE[k] = r ? 
+      STATE[k] = r && !Array.isArray(r) ? 
         (
           typeof r === 'string' 
           ? v || r
@@ -110,12 +116,13 @@ export function pushPrefs() {
     locale: STATE.locale,
     autoPitch: STATE.autoPitch,
     guitarVolume: STATE.guitarVolume,
-    guitarVolumeBalance: STATE.guitarVolumeBalance
+    guitarVolumeBalance: STATE.guitarVolumeBalance,
+    laneColors: STATE.laneColors
   });
   updGeom(); 
   resize();
 }
-export function setPref(key: PrefKey, value: number | boolean | string) {
+export function setPref(key: PrefKey, value: number | boolean | string | string[]) {
   STATE[key] = value;
   switch (key) {
     case 'master': if (!STATE.muted && AUDIO.gain) AUDIO.gain.gain.value = STATE.master; break;

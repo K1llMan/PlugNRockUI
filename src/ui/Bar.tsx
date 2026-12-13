@@ -20,7 +20,6 @@ import { selectArrangement } from '../core/chart';
 import { setPref } from '../core/prefs';
 import { changeStem } from '../core/session';
 import { inputLocked } from '../core/store';
-import { LANE } from '../core/const';
 import { GuitarTuning } from '../core/tuningUtils';
 
 function SeekBar() {
@@ -194,7 +193,7 @@ export default function Bar() {
           <Tuning
             tuning={new GuitarTuning(arrangement?.tuning.slice(0, STATE.nStr))}
             capo={arrangement?.capo}
-            colors={LANE}
+            colors={s.laneColors}
           />
         </div>
       </div>

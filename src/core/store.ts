@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import type { Section } from '../types';
-import type { InstrumentType } from './const';
+import { LANE, type InstrumentType } from './const';
 
 export interface UiState {
   title: string; artist: string; album: string; cover: string; hasArt: boolean; hasSong: boolean;
@@ -13,6 +13,7 @@ export interface UiState {
   showCells: boolean; showNums: boolean; showLabels: boolean; showLyrics: boolean; autoPan: boolean; showFingers: boolean;
   invert: boolean; lefty: boolean; showChord: boolean; showDiagram: boolean; showHit: boolean; fx: boolean;
   autoScale: boolean; rscale: number; hwRenderer: 'canvas2d' | 'webgl'; offMs: number; offMsg: string; tabView: boolean; tabRev: number; cfgOpen: boolean;
+  laneColors: string[];
   msg: string; msgKind: 'busy' | 'plain' | 'hide'; hint: boolean; locked: boolean; dropActive: boolean;
   server: boolean; lyricError: string; secIdx: number; secName: string;
   tone: { label: string; raw: string; descriptors?: string[]; flash: boolean; first: boolean } | null; 
@@ -35,7 +36,8 @@ const initial: UiState = {
   locale: '', guitarCfgOpen: false, guitarHostConnected: false, guitarType: 'guitar', guitarTuning: 0, autoPitch: true,
   pitch: 0, guitarVolume: 1, guitarVolumeBalance: 0, enableTuner: false, tuner: 0,
   searchOpen: false,
-  extractProgress: null
+  extractProgress: null,
+  laneColors: LANE
 };
 let state = initial;
 const subs = new Set<() => void>();

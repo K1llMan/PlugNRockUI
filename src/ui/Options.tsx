@@ -12,6 +12,7 @@ import { IconGear } from './Icons';
 import { ui, useUi } from '../core/store';
 import { STATE } from '../core/state';
 import { setPref, type PrefKey } from '../core/prefs';
+import { LANE } from '../core/const';
 import { applyOffset } from '../core/chart';
 import { clamp } from '../core/util';
 import { resetAutoResolution } from '../core/frame';
@@ -56,6 +57,24 @@ function RendererSelect({ selected }: { selected: string }) {
   />;
 }
 
+function LaneColorsEditor() {
+  const { laneColorsTitle, resetColorsTitle } = useIntlayer("options");
+  const colors = useUi((s) => s.laneColors);
+
+  const setColor = (i: number, hex: string) =>
+    setPref('laneColors', colors.map((c, j) => (j === i ? hex : c)));
+
+  return <div className="row">
+    <label>{laneColorsTitle}</label>
+    <div className="colorwrap">
+      {colors.map((c, i) =>
+        <input key={i} type="color" value={c} onChange={(e) => setColor(i, e.target.value)} />
+      )}
+      <button className="nudge" onClick={() => setPref('laneColors', [...LANE])}>{resetColorsTitle}</button>
+    </div>
+  </div>;
+}
+
 function HighwayContent() {
   const {
     noteSpeedTitle, cameraSpeedTitle, beatLinesTitle, fretNumbersTitle, techniqueMarksTitle, lyricsTitle,
@@ -73,6 +92,7 @@ function HighwayContent() {
       <label htmlFor="fCam">{cameraSpeedTitle}<span className="rv" id="rvCam">{cam}%</span></label>
       <Slider id="fCam" min={30} max={250} value={cam} changeValue={(v) => setPref('camRate', v / 100)} />
     </div>
+    <LaneColorsEditor />
     <Toggle label={beatLinesTitle} k="showCells" />
     <Toggle label={fretNumbersTitle} k="showNums" />
     <Toggle label={techniqueMarksTitle} k="showLabels" />
