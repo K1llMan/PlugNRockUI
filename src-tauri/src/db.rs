@@ -27,6 +27,11 @@ pub struct SearchMeta {
     pub note_offset_ms: f64,
     // Date в JS сериализуется в ISO-строку или null
     pub updated: Option<String>,
+    // Флаг «Избранное» для фильтрации (выставляется интерфейсом; по умолчанию false)
+    #[serde(default)]
+    pub favorite: bool,
+    // Время последнего запуска (ISO-строка или null), для сортировки
+    pub last_launch: Option<String>,
 }
 
 /// Управляемое состояние приложения: соединение с локальной SQLite базой
@@ -47,7 +52,9 @@ CREATE TABLE IF NOT EXISTS search_songs (
     tuning         TEXT NOT NULL,
     arrangements   TEXT NOT NULL,
     note_offset_ms REAL NOT NULL,
-    updated        TEXT
+    updated        TEXT,
+    favorite       INTEGER NOT NULL DEFAULT 0,
+    last_launch    TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_search_songs_title ON search_songs(title);
 CREATE INDEX IF NOT EXISTS idx_search_songs_artist ON search_songs(artist);
@@ -70,6 +77,8 @@ pub fn init_db(path: &Path) -> Result<Connection, String> {
 /// Запись вставляется если её ещё нет в БД, либо обновляется, только если
 /// новое значение `updated` строго больше сохранённого в БД (сравнение ISO-8601 UTC строк,
 /// либо при наличии нового `updated` и отсутствии старого).
+/// Пользовательские поля `favorite` и `last_launch` при обновлении не перезаписываются —
+/// они меняются отдельными командами `set_song_favorite` / `set_song_last_launch`.
 #[tauri::command]
 pub fn save_search_songs(
     songs: Vec<SearchMeta>,
@@ -88,8 +97,8 @@ pub fn save_search_songs(
         let mut stmt = tx
             .prepare_cached(
                 "INSERT INTO search_songs
-                    (id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+                    (id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated, favorite, last_launch)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)
                  ON CONFLICT(id) DO UPDATE SET
                     type           = excluded.type,
                     title          = excluded.title,
@@ -125,6 +134,8 @@ pub fn save_search_songs(
                 song.arrangements,
                 song.note_offset_ms,
                 song.updated,
+                song.favorite,
+                song.last_launch,
             ])
             .map_err(|e| format!("Ошибка записи песни '{}': {}", song.title, e))?;
         }
@@ -146,7 +157,7 @@ pub fn get_search_songs(state: State<'_, DbState>) -> Result<Vec<SearchMeta>, St
 
     let mut stmt = conn
         .prepare(
-            "SELECT id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated
+            "SELECT id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated, favorite, last_launch
              FROM search_songs
              ORDER BY title",
         )
@@ -189,6 +200,40 @@ pub fn clear_search_songs(state: State<'_, DbState>) -> Result<(), String> {
     Ok(())
 }
 
+/// Устанавливает флаг «Избранное» для песни по идентификатору `id`
+#[tauri::command]
+pub fn set_song_favorite(id: String, favorite: bool, state: State<'_, DbState>) -> Result<(), String> {
+    let conn = state
+        .0
+        .lock()
+        .map_err(|e| format!("Ошибка блокировки базы данных: {}", e))?;
+
+    conn.execute(
+        "UPDATE search_songs SET favorite = ?1 WHERE id = ?2",
+        params![favorite, id],
+    )
+    .map_err(|e| format!("Ошибка установки флага избранного: {}", e))?;
+
+    Ok(())
+}
+
+/// Устанавливает время последнего запуска песни по идентификатору `id` (ISO-строка)
+#[tauri::command]
+pub fn set_song_last_launch(id: String, time: String, state: State<'_, DbState>) -> Result<(), String> {
+    let conn = state
+        .0
+        .lock()
+        .map_err(|e| format!("Ошибка блокировки базы данных: {}", e))?;
+
+    conn.execute(
+        "UPDATE search_songs SET last_launch = ?1 WHERE id = ?2",
+        params![time, id],
+    )
+    .map_err(|e| format!("Ошибка установки времени последнего запуска: {}", e))?;
+
+    Ok(())
+}
+
 /// Возвращает список уникальных строев, присутствующих в базе
 #[tauri::command]
 pub fn get_tunings(state: State<'_, DbState>) -> Result<Vec<String>, String> {
@@ -224,7 +269,9 @@ pub struct SearchQuery {
     /// Маска включённых партий (Lead, Rhythm, Bass, Vocals): песня подходит,
     /// если имеет хотя бы одну из включённых партий
     pub arrangements: Option<String>,
-    /// Поле сортировки (artist|title|album|year|duration|type|tuning|updated)
+    /// Фильтр по флагу «Избранное»
+    pub favorite: Option<bool>,
+    /// Поле сортировки (artist|title|album|year|duration|type|tuning|updated|lastLaunch)
     pub sort_field: Option<String>,
     /// Направление сортировки (asc|desc)
     pub sort_order: Option<String>,
@@ -256,11 +303,12 @@ fn sort_column(field: Option<&str>) -> &'static str {
         Some("type") => "type",
         Some("tuning") => "tuning",
         Some("updated") => "updated",
+        Some("lastLaunch") => "last_launch",
         _ => "title",
     }
 }
 
-const SELECT_SONGS: &str = "SELECT id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated
+const SELECT_SONGS: &str = "SELECT id, type, title, artist, album, year, duration, path, cover, cover_image, tuning, arrangements, note_offset_ms, updated, favorite, last_launch
         FROM search_songs";
 
 fn row_to_song(row: &Row<'_>) -> Result<SearchMeta, rusqlite::Error> {
@@ -279,6 +327,8 @@ fn row_to_song(row: &Row<'_>) -> Result<SearchMeta, rusqlite::Error> {
         arrangements: row.get("arrangements")?,
         note_offset_ms: row.get("note_offset_ms")?,
         updated: row.get("updated")?,
+        favorite: row.get("favorite")?,
+        last_launch: row.get("last_launch")?,
     })
 }
 
@@ -339,6 +389,13 @@ pub fn search_songs(
                 .collect();
             conditions.push(format!("({})", parts.join(" OR ")));
         }
+    }
+
+    // Фильтр по флагу «Избранное»
+    if let Some(fav) = params.favorite {
+        conditions.push(format!("favorite = ?{idx}"));
+        values.push(Box::new(fav));
+        idx += 1;
     }
 
     let where_sql = if conditions.is_empty() {

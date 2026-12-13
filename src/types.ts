@@ -52,4 +52,6 @@ export interface SearchMeta extends SongMeta {
   tuning: string;
   arrangements: string;
   updated: string | null; // ISO-строка: Date сериализуется в строку при передаче в БД
+  favorite?: boolean; // Флаг «Избранное» для фильтрации; выставляется действиями пользователя
+  lastLaunch?: string | null; // Время последнего запуска (ISO-строка) для сортировки; выставляется действиями пользователя
 }

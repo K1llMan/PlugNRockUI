@@ -4,9 +4,10 @@ import { useIntlayer } from 'react-intlayer';
 import { FlyoutContainer } from './FlyoutContainer';
 import { HoverCover } from './HoverCover';
 import { Pagination } from './Pagination';
-import { IconClose, IconMic, IconSearch } from '../ui/Icons';
+import { IconClose, IconMic, IconSearch, IconStar } from '../ui/Icons';
 import { DirList } from './DirList';
 import { Select } from './Select';
+import { IconButton } from './IconButton';
 
 import { useUi } from '../core/store';
 import type { TauriDB } from '../core/tauri/tauriDB';
@@ -28,10 +29,10 @@ const ARR_PARTS = [
   { key: 'V', label: 'Vocals' },
 ] as const;
 
-const formatDate = (iso: string | null) =>
+const formatDate = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleDateString() : '—';
 
-type SortField = 'artist' | 'title' | 'album' | 'year' | 'duration' | 'tuning' | 'updated';
+type SortField = 'artist' | 'title' | 'album' | 'year' | 'duration' | 'tuning' | 'updated' | 'lastLaunch';
 type SortOrder = 'asc' | 'desc';
 
 const guitarTunings = TuningUtils.guitar().map(t => t.name);
@@ -68,8 +69,9 @@ export const Search: React.FC<SearchProps> = ({
   const {
     titleRefresh, searchPlaceholder, clearTitle, foundLabel,
     colCover, colArtist, colTitle, colAlbum, colYear, colDuration,
-    colTuning, colArrangements, colUpdated, emptyResults,
-    tuningLabel, allTunings, arrangementsLabel
+    colTuning, colArrangements, colUpdated, colFavorite, colLastLaunch,
+    emptyResults, tuningLabel, allTunings, arrangementsLabel,
+    favoriteOnlyLabel, favAddTitle, favRemoveTitle
   } = useIntlayer('search');
 
   const [internalShow, setInternalShow] = useState(Boolean(show));
@@ -137,6 +139,9 @@ export const Search: React.FC<SearchProps> = ({
   const [tunings, setTunings] = useState<string[]>([]);
   const [tuningFilter, setTuningFilter] = useState<string>('');
   const [arrMask, setArrMask] = useState<string>('1111');
+  // Фильтр «только избранные» и локальные (несохранённые в БД) изменения флага избранного
+  const [favoriteOnly, setFavoriteOnly] = useState(false);
+  const [localFavorites, setLocalFavorites] = useState<Record<string, boolean>>({});
 
   // Список уникальных строев загружаем из локальной БД
   useEffect(() => {
@@ -177,6 +182,27 @@ export const Search: React.FC<SearchProps> = ({
     setCurrentPage(1);
   };
 
+  // Флаг «Избранное» с учётом локальных (несохранённых в БД) изменений
+  const isFavorite = (song: SearchMeta) => localFavorites[song.id] ?? Boolean(song.favorite);
+
+  // Оптимистичное обновление одной песни в результатах БД без повторного запроса
+  const patchDbItem = (id: string, patch: Partial<SearchMeta>) => {
+    setDbResult((prev) => ({
+      ...prev,
+      items: prev.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+    }));
+  };
+
+  // Переключение флага «Избранное»: обновление отображения и сохранение в БД
+  const toggleFavorite = (song: SearchMeta) => {
+    const next = !isFavorite(song);
+    setLocalFavorites((prev) => ({ ...prev, [song.id]: next }));
+    patchDbItem(song.id, { favorite: next });
+    if (!db) return;
+    db.setSongFavorite(song.id, next)
+      .catch((err) => console.warn('Не удалось обновить флаг избранного:', err));
+  };
+
   // Фильтрация и сортировка локального набора данных (fallback-режим)
   const filteredAndSortedItems = useMemo(() => {
     const lowerQuery = query.trim().toLowerCase();
@@ -192,13 +218,15 @@ export const Search: React.FC<SearchProps> = ({
       // Песня подходит, если имеет хотя бы одну из включённых партий
       const matchesArrangements =
         ARR_PARTS.some((_, i) => arrMask[i] === '1' && item.arrangements[i] === '1');
+      const matchesFavorite = !favoriteOnly || (localFavorites[item.id] ?? Boolean(item.favorite));
 
-      return matchesQuery && matchesTuning && matchesArrangements;
+      return matchesQuery && matchesTuning && matchesArrangements && matchesFavorite;
     });
 
     return [...filtered].sort((a, b) => {
-      const valA = a[sortField];
-      const valB = b[sortField];
+      // null/undefined (например, lastLaunch) считаем пустой строкой
+      const valA = a[sortField] ?? '';
+      const valB = b[sortField] ?? '';
 
       if (typeof valA === 'number' && typeof valB === 'number') {
         return sortOrder === 'asc' ? valA - valB : valB - valA;
@@ -207,7 +235,7 @@ export const Search: React.FC<SearchProps> = ({
         ? String(valA).localeCompare(String(valB))
         : String(valB).localeCompare(String(valA));
     });
-  }, [localItems, query, sortField, sortOrder, tuningFilter, arrMask]);
+  }, [localItems, query, sortField, sortOrder, tuningFilter, arrMask, favoriteOnly, localFavorites]);
 
   // Расчёт параметров пагинации
   const totalItems = dbActive ? dbResult.total : filteredAndSortedItems.length;
@@ -227,6 +255,7 @@ export const Search: React.FC<SearchProps> = ({
         pageSize,
         tuning: tuningFilter || undefined,
         arrangements: arrMask,
+        favorite: favoriteOnly ? true : undefined,
       })
         .then((res) => {
           if (cancelled) return;
@@ -235,7 +264,7 @@ export const Search: React.FC<SearchProps> = ({
         .catch((err) => console.warn('Ошибка поиска:', err));
     }, debounce);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [dbActive, db, refreshKey, query, sortField, sortOrder, safeCurrentPage, pageSize, tuningFilter, arrMask]);
+  }, [dbActive, db, refreshKey, query, sortField, sortOrder, safeCurrentPage, pageSize, tuningFilter, arrMask, favoriteOnly]);
 
   const paginatedItems = useMemo(() => {
     if (dbActive) return dbResult.items;
@@ -246,7 +275,7 @@ export const Search: React.FC<SearchProps> = ({
   // Сброс на первую страницу при изменении фильтров
   useEffect(() => {
     setCurrentPage(1);
-  }, [query, pageSize, tuningFilter, arrMask]);
+  }, [query, pageSize, tuningFilter, arrMask, favoriteOnly]);
 
   // Прокрутка тела таблицы вверх при переключении страницы
   const handlePageChange = (page: number) => {
@@ -346,6 +375,11 @@ export const Search: React.FC<SearchProps> = ({
             onChange={(v) => setTuningFilter(v)}
           />
         </div>
+        <div className='favorites-filter'>
+          <IconButton title={favoriteOnlyLabel} on={favoriteOnly} onClick={() => setFavoriteOnly((v) => !v)}>
+            <IconStar />
+          </IconButton>
+        </div>
         <div className="filter-group">
           <label>{arrangementsLabel}</label>
           <div className="arr-toggles" role="group" aria-label={colArrangements}>
@@ -397,32 +431,36 @@ export const Search: React.FC<SearchProps> = ({
 
       {/* Шапка Flex-таблицы */}
       <div className="header" role="row">
-        <div className="cell col-cover">
-          {colCover}
+        <div className="cell col-fav">
         </div>
-        <div className="cell col-artist sortable" onClick={() => handleSort('artist')}>
+        <div className="cell col-cover">
+        </div>
+        <div className="cell col-artist sortable" onClick={() => handleSort('artist')} title={colArtist}>
           {colArtist} {renderSortIndicator('artist')}
         </div>
-        <div className="cell col-title sortable" onClick={() => handleSort('title')}>
+        <div className="cell col-title sortable" onClick={() => handleSort('title')} title={colTitle}>
           {colTitle} {renderSortIndicator('title')}
         </div>
-        <div className="cell col-album sortable" onClick={() => handleSort('album')}>
+        <div className="cell col-album sortable" onClick={() => handleSort('album')} title={colAlbum}>
           {colAlbum} {renderSortIndicator('album')}
         </div>
-        <div className="cell col-year sortable" onClick={() => handleSort('year')}>
+        <div className="cell col-year sortable" onClick={() => handleSort('year')} title={colYear}>
           {colYear} {renderSortIndicator('year')}
         </div>
-        <div className="cell col-duration sortable" onClick={() => handleSort('duration')}>
+        <div className="cell col-duration sortable" onClick={() => handleSort('duration')} title={colDuration}>
           {colDuration} {renderSortIndicator('duration')}
         </div>
-        <div className="cell col-tuning sortable" onClick={() => handleSort('tuning')}>
+        <div className="cell col-tuning sortable" onClick={() => handleSort('tuning')} title={colTuning}>
           {colTuning} {renderSortIndicator('tuning')}
         </div>
         <div className="cell col-arr">
           {colArrangements}
         </div>
-        <div className="cell col-updated sortable" onClick={() => handleSort('updated')}>
+        <div className="cell col-updated sortable" onClick={() => handleSort('updated')} title={colUpdated}>
           {colUpdated} {renderSortIndicator('updated')}
+        </div>
+        <div className="cell col-launch sortable" onClick={() => handleSort('lastLaunch')} title={colLastLaunch}>
+          {colLastLaunch} {renderSortIndicator('lastLaunch')}
         </div>
       </div>
 
@@ -437,10 +475,31 @@ export const Search: React.FC<SearchProps> = ({
               className="row"
               role="row"
               onClick={() => {
+                // Фиксируем время запуска песни (используется для сортировки по последнему запуску)
+                if (db) {
+                  const now = new Date().toISOString();
+                  patchDbItem(song.id, { lastLaunch: now });
+                  db.setSongLastLaunch(song.id, now)
+                    .catch((err) => console.warn('Не удалось записать время запуска:', err));
+                }
                 onSelectSong?.(song);
                 handleShowChange(false);
               }}
             >
+              <div className="cell col-fav">
+                <button
+                  type="button"
+                  className={`fav-star${isFavorite(song) ? ' on' : ''}`}
+                  aria-pressed={isFavorite(song)}
+                  title={isFavorite(song) ? favRemoveTitle : favAddTitle}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleFavorite(song);
+                  }}
+                >
+                  <IconStar />
+                </button>
+              </div>
               <div className="cell col-cover">
                 <div className='cover-container'>
                   <HoverCover src={song.cover && song.coverImage ? song.coverImage : undefined} />
@@ -476,6 +535,9 @@ export const Search: React.FC<SearchProps> = ({
               </div>
               <div className="cell col-updated" title={formatDate(song.updated)}>
                 {formatDate(song.updated)}
+              </div>
+              <div className="cell col-launch" title={formatDate(song.lastLaunch)}>
+                {formatDate(song.lastLaunch)}
               </div>
             </div>
           ))

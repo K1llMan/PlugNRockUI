@@ -18,6 +18,8 @@ export interface SearchQueryParams {
     tuning?: string;
     /// Маска включённых партий (Lead, Rhythm, Bass, Vocals)
     arrangements?: string;
+    /// Фильтр по флагу «Избранное»
+    favorite?: boolean;
 }
 
 /// Страница результатов поиска из локальной БД (элементы — SearchMeta из src/types.ts)

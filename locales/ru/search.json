@@ -21,6 +21,11 @@
   "colDuration": "Длительность",
   "colTuning": "Строй",
   "colUpdated": "Обновлено",
+  "colFavorite": "Избранное",
+  "colLastLaunch": "Последний запуск",
   "colArrangements": "Партии",
+  "favoriteOnlyLabel": "Только избранные",
+  "favAddTitle": "Добавить в избранное",
+  "favRemoveTitle": "Убрать из избранного",
   "emptyResults": "Ничего не найдено по заданным фильтрам"
 }

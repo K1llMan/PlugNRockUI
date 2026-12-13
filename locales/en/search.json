@@ -21,6 +21,11 @@
   "colDuration": "Duration",
   "colTuning": "Tuning",
   "colUpdated": "Updated",
+  "colFavorite": "Favorite",
+  "colLastLaunch": "Last launched",
   "colArrangements": "Arrangements",
+  "favoriteOnlyLabel": "Favorites only",
+  "favAddTitle": "Add to favorites",
+  "favRemoveTitle": "Remove from favorites",
   "emptyResults": "Nothing found matching the selected filters"
 }

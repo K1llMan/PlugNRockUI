@@ -231,6 +231,8 @@ pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         crate::db::get_search_songs,
         crate::db::delete_search_song,
         crate::db::clear_search_songs,
+        crate::db::set_song_favorite,
+        crate::db::set_song_last_launch,
         crate::db::search_songs,
         crate::db::get_tunings
     ])

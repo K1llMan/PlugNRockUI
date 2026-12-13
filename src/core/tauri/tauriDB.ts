@@ -28,6 +28,16 @@ export class TauriDB {
     await invoke('clear_search_songs');
   }
 
+  /// Устанавливает флаг «Избранное» для песни по идентификатору записи (id)
+  async setSongFavorite(id: string, favorite: boolean) {
+    await invoke('set_song_favorite', { id, favorite });
+  }
+
+  /// Устанавливает время последнего запуска песни по идентификатору записи (id) (ISO-строка)
+  async setSongLastLaunch(id: string, time: string) {
+    await invoke('set_song_last_launch', { id, time });
+  }
+
   /// Поиск с фильтрацией, сортировкой и пагинацией на стороне БД
   searchSongs(params: SearchQueryParams) {
     return invoke<SearchPageResult>('search_songs', { params });
