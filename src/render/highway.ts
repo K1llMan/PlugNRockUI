@@ -3,9 +3,9 @@ import { G, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, shade, sstep, sustained, tint } from '../core/util';
 import { SURFACE, type Pt } from './surface';
 import type { Raster, RasterGradient } from './raster';
-import { camera, fretMid, fretX } from './camera';
+import { CAMERA, fretMid, fretX } from './camera';
 import { Sprites } from './sprites';
-import { bendY, chordName, drawChordBox, drawChordDiagram, drawHitLight, drawPhraseBars, drawPill, drawTail, fingerPills, nameY, noteX, numFadeIn, vibY } from './parts';
+import { bendY, fingerPills, nameY, noteX, numFadeIn, Parts, vibY } from './parts';
 import { anchorIdx } from '../core/chart';
 import type { ChordEv, RAnchor, RNote } from '../types';
 import type { GuitarHostWsClient } from '../core/websocket/guitarHostWsClient';
@@ -88,6 +88,8 @@ export class Highway {
   readonly state: EngineState;
   readonly notesDetector: NotesDetector;
   readonly sprites: Sprites;
+  /** Отрисовка частей UI (хвосты, аккорды, пиллюли, оверлеи); зависимости внедрены. */
+  readonly parts: Parts;
 
   private W = 1; private H = 1; private cw = -1;
   private inlayImage: HTMLImageElement;
@@ -112,6 +114,8 @@ export class Highway {
     this.notesDetector = new NotesDetector(state, guitarHost);
     // Кэш и отрисовка спрайтов: растровая поверхность, шрифт и утилиты цвета инжектируются через конструктор.
     this.sprites = new Sprites(SURFACE, FONT, { clamp, rgba, shade, tint });
+    // Части UI: поверхность, камера и геометрия прокрутки инжектируются через конструктор.
+    this.parts = new Parts(SURFACE, CAMERA, G);
 
     // Загрузка всех ладов из одного файла
     this.inlayImage = new Image();
@@ -236,17 +240,17 @@ export class Highway {
     const yOf = (s: number) => { const k = clamp(s, 0, nStr - 1); return YLO + (st.invert ? k : nStr - 1 - k) * PITCH; };
     const A = st.anchors, ai = anchorIdx(t), curA = A[ai];
     // lookAhead = видимый горизонт: кадрируем только позиции, ноты которых видны
-    const camC = camera.update(dt, t, curA, this.cfg.lookBack, G.hor);
-    const cam = camera.build(W, H, nStr, st.zoom);
+    const camC = CAMERA.update(dt, t, curA, this.cfg.lookBack, G.hor);
+    const cam = CAMERA.build(W, H, nStr, st.zoom);
     const zf0 = curA.fret - 1, zf1 = Math.min(this.cfg.maxFret, curA.fret + curA.width - 1);
     const yTop = YLO + (nStr - 1) * PITCH, yBot = YLO;
-    const pNear = camera.project(fretX(camC), yBot, 0), ppf = pNear ? pNear.s * FW : cam.ppf;
+    const pNear = CAMERA.project(fretX(camC), yBot, 0), ppf = pNear ? pNear.s * FW : cam.ppf;
     const off0 = st.offMs / 1000;
     const lpA = st.loop && st.loopB ? st.loopA - off0 - 0.005 : -Infinity;
     const lpB = st.loop && st.loopB ? st.loopB - off0 - 0.005 : Infinity;
     const v: View = {
       W, H, t, tEnd, off0, nStr, A, ai, curA,
-      P: (x, y, z) => camera.project(x, y, z),
+      P: (x, y, z) => CAMERA.project(x, y, z),
       yOf, yTop, yBot,
       zOf: (tau) => -(tau - t) * G.sc,
       fog: (tau) => clamp((tEnd - tau) / (G.hor * 0.3), 0, 1) * st.vis,
@@ -518,7 +522,7 @@ export class Highway {
         const p = v.P(fretMid(f), 0, z); if (!p) continue;
         const fs = p.s * FW * 0.46, nIn = numFadeIn(fs);
         if (nIn <= 0) continue;
-        this.sprites.label(this.state, String(f), p.x, p.y, fs, inZone ? '#a9dcec' : '#1f8f88', (inZone ? 0.85 : 0.75) * al * nIn, null, camera.neckAxes(fretMid(f), 0, z));
+        this.sprites.label(this.state, String(f), p.x, p.y, fs, inZone ? '#a9dcec' : '#1f8f88', (inZone ? 0.85 : 0.75) * al * nIn, null, CAMERA.neckAxes(fretMid(f), 0, z));
       }
     }
   }
@@ -667,7 +671,7 @@ export class Highway {
   /** Струны: прямые либо с колебанием/изгибом; взятая струна горит и дрожит. */
   private drawStrings(v: View) {
     const st = this.state, c = this.ctx, t = v.t;
-    const sxR = Math.max(NECK_END + 3 * FW, camera.camX + 40 * FW);
+    const sxR = Math.max(NECK_END + 3 * FW, CAMERA.camX + 40 * FW);
     const struck: (LaneHit | null)[] = new Array(v.nStr).fill(null);
     for (let i = lowerBound(st.all, 't', t + 1e-6) - 1; i >= 0; i--) {
       const n = st.all[i], age = t - n.t;
@@ -758,14 +762,14 @@ export class Highway {
     if (!ev.rep) { let hiY = -Infinity; for (const cn of ev.notes) hiY = Math.max(hiY, v.yOf(cn.s)); top = hiY + PITCH * 0.95; }
     ev.landed = d < 0;
     const z = d < 0 ? 0 : v.zOf(ev.t), near = clamp(1 - d / 1.2, 0, 1);
-    drawChordBox(this.sprites, this.state, ev, x0, x1, top, z, a, near);
+    this.parts.drawChordBox(this.sprites, this.state, ev, x0, x1, top, z, a, near);
     // «зачёт» аккорда: доля звучащих нот → аддитивная подсветка рамки
     if (st.fx && !v.outside(ev.t) && ev.notes.length) {
       let sum = 0; for (const cn of ev.notes) sum += this.hotK(v, cn).k;
       const lit = clamp(sum / ev.notes.length, 0, 1);
       if (lit > 0.02) {
         c.save(); c.globalCompositeOperation = 'lighter';
-        drawChordBox(this.sprites, this.state, ev, x0, x1, top, z, a * 0.55 * lit, 1);
+        this.parts.drawChordBox(this.sprites, this.state, ev, x0, x1, top, z, a * 0.55 * lit, 1);
         c.restore();
       }
     }
@@ -787,11 +791,11 @@ export class Highway {
     if (sustained(n)) {
       // хвост должен оставаться видимым у горизонта — нота ещё звучит
       const tailFog = (tau: number) => Math.max(v.fog(tau), TAIL_MIN_A * st.vis);
-      drawTail(n, t, y, col, zoneMid, tw, tailFog);
+      this.parts.drawTail(n, t, y, col, zoneMid, tw, tailFog);
       // второй, аддитивный слой хвоста — «нота звучит прямо сейчас»
       if (lit > 0.01 && st.fx) {
         c.save(); c.globalCompositeOperation = 'lighter';
-        drawTail(n, t, y, this.lite(hue, 0.5), zoneMid, tw, (tau) => tailFog(tau) * 0.6 * lit);
+        this.parts.drawTail(n, t, y, this.lite(hue, 0.5), zoneMid, tw, (tau) => tailFog(tau) * 0.6 * lit);
         c.restore();
       }
     }
@@ -862,7 +866,7 @@ export class Highway {
           this.sprites.label(this.state, String(n.f), p.x, p.y, fs,
             grey ? '#aab2ba' : (lit > 0.01 ? this.lite('#ffab1f', 0.6 * lit) : '#ffab1f'), na * nIn,
             !grey && d < 1.2 && na > 0.5 ? 'rgba(255,150,0,0.8)' : null,
-            camera.neckAxes(xc, 0, z + FW * (inChord ? 0.62 : 0.6)));
+            CAMERA.neckAxes(xc, 0, z + FW * (inChord ? 0.62 : 0.6)));
       }
     }
   }
@@ -920,7 +924,7 @@ export class Highway {
     if (st.showFingers && st.holds.length) for (const m of fingerPills(this.state, v.t, v.yOf)) {
       const kk = sstep(m.k) * st.vis, z = (1 - kk) * FING_Z;
       const pa = v.P(m.x, m.ya, z), pb = v.P(m.x, m.yb, z), pt = v.P(m.x, m.yt, z);
-      if (pa && pb && pt && pa.x > -40 && pa.x < v.W + 40) drawPill(this.sprites, this.state, pa, pb, pt, pt.s * FW * 0.15, m.g, kk, camera.neckAxes(m.x, m.yt, z));
+      if (pa && pb && pt && pa.x > -40 && pa.x < v.W + 40) this.parts.drawPill(this.sprites, this.state, pa, pb, pt, pt.s * FW * 0.15, m.g, kk, CAMERA.neckAxes(m.x, m.yt, z));
     }
     if (st.showChord && st.holds.length) {
       const k = lowerBound(st.holds, 't', v.t + 1e-6) - 1, h = st.holds[k], nx = st.holds[k + 1];
@@ -928,7 +932,7 @@ export class Highway {
         let a = clamp((h.t1 + 0.3 - v.t) / 0.3, 0, 1);
         if (nx && nx.name) a = Math.min(a, clamp((nx.t - 0.22 - v.t) / 0.2, 0, 1));
         const an = v.A[anchorIdx(h.t + 0.002)], p = v.P(fretX(an.fret - 1), nameY(this.state), 0);
-        if (p) chordName(this.sprites, this.state, h.name, p, p.s, a * st.vis, camera.neckAxes(fretX(an.fret - 1), nameY(this.state), 0));
+        if (p) this.parts.chordName(this.sprites, this.state, h.name, p, p.s, a * st.vis, CAMERA.neckAxes(fretX(an.fret - 1), nameY(this.state), 0));
       }
     }
   }
@@ -952,7 +956,7 @@ export class Highway {
       if (!p || p.x < -30 || p.x > v.W + 30) continue;
       const fs = p.s * FW * 0.4;
       if (fs < 6) continue;
-      const ax = camera.neckAxes(fretMid(f), 0, FW * 0.4);
+      const ax = CAMERA.neckAxes(fretMid(f), 0, FW * 0.4);
       if (g < 0.999 && inlay.has(f)) this.sprites.label(this.state, String(f), p.x, p.y, fs * 0.92, '#1c8f86', 0.85 * (1 - g), null, ax);
       if (g > 0.001) this.sprites.label(this.state, String(f), p.x, p.y, fs * (0.92 + 0.08 * g), '#ffb01f', g, 'rgba(255,140,0,0.75)', ax);
     }
@@ -961,9 +965,9 @@ export class Highway {
   /** Экран поверх хайвэя: полоса фраз, индикатор попадания, диаграмма аккорда. */
   private drawOverlay(v: View) {
     const st = this.state;
-    drawPhraseBars(this.state, v.t, v.off0);
-    if (st.showHit) drawHitLight(this.state, v.t);
-    if (st.showDiagram && st.holds.length) drawChordDiagram(this.state, v.t, v.curA);
+    this.parts.drawPhraseBars(this.state, v.t, v.off0);
+    if (st.showHit) this.parts.drawHitLight(this.state, v.t);
+    if (st.showDiagram && st.holds.length) this.parts.drawChordDiagram(this.state, v.t, v.curA);
   }
 }
 

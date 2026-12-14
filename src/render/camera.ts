@@ -107,5 +107,5 @@ export class CameraController {
 }
 
 /** Общий экземпляр камеры: Highway и core-модули (audio/chart/session) работают с одним и тем же. */
-export const camera = new CameraController(STATE);
+export const CAMERA = new CameraController(STATE);
 

@@ -6,7 +6,7 @@ import { buildPhrases, loadSongData, resetLyricTold, selectArrangement, resetHud
 import { SEL } from './loop';
 import { REST_HEAD_START } from './const';
 import { SURFACE } from '../render/surface';
-import { camera } from '../render/camera';
+import { CAMERA } from '../render/camera';
 import { FRAMES } from './frame';
 import { SYNTH } from './synth';
 import { loadPrefs } from './prefs';
@@ -79,8 +79,8 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
     cover: state.meta.cover ? coverSrc : '', hasArt: !!state.meta.cover && !!coverSrc,
     hasSong: true, bpm: state.bpm, duration: state.duration, stemId: '',
   });
-  camera.keepOnLoad = camera.active; state.resting = false; state.vis = 0; state.visTo = 1;
-  selectArrangement(0); camera.keepOnLoad = false;
+  CAMERA.keepOnLoad = CAMERA.active; state.resting = false; state.vis = 0; state.visTo = 1;
+  selectArrangement(0); CAMERA.keepOnLoad = false;
   const q = new URLSearchParams(firstSong ? location.search : ''); firstSong = false;
   if (q.has('arr')) selectArrangement(Math.min(parseInt(q.get('arr')!, 10) || 0, Math.max(0, state.arrs.length - 1)));
   if (q.has('t')) seek(Math.min(parseFloat(q.get('t')!) || 0, Math.max(0, state.duration - 0.1)));
