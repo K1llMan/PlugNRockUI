@@ -7,7 +7,7 @@ import { SEL } from './loop';
 import { REST_HEAD_START } from './const';
 import { resize } from '../render/surface';
 import { camera } from '../render/camera';
-import { startFrames } from './frame';
+import { FRAMES } from './frame';
 import { SYNTH } from './synth';
 import { loadPrefs } from './prefs';
 import { TauriContext } from './tauri/tauriContext';
@@ -89,7 +89,7 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
   const cum = +(state.meta.note_offset_ms || 0);
   ui.set({ offMsg: cum ? `this pack has already been shifted ${cum > 0 ? '+' : ''}${cum} ms in total` : 'Positive offset = chart later than the audio.' });
   resize(state);
-  startFrames(state);
+  FRAMES.start();
   busy(noticeMessages.decodingAudio);
   try {
     await loadAudio('');
@@ -171,7 +171,7 @@ export async function boot(state: EngineState) {
 
     restChart(state);
     resize(state);
-    startFrames(state);
+    FRAMES.start();
 
     idle();
     showHint(true);

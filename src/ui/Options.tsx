@@ -15,7 +15,7 @@ import { setPref, type PrefKey } from '../core/prefs';
 import { LANE } from '../core/const';
 import { applyOffset } from '../core/chart';
 import { clamp } from '../core/util';
-import { resetAutoResolution } from '../core/frame';
+import { FRAMES } from '../core/frame';
 import { resize } from '../render/surface';
 import { useShortcuts } from '../components/ShortcutsContext';
 
@@ -128,7 +128,7 @@ function PerformanceContent() {
     <Checkbox
       label={`${autoResolutionTitle} ${auto && dyn < 0.999 ? Math.round(dyn * 100) + '%' : ''}`}
       checked={auto}
-      onChange={(e) => { resetAutoResolution(STATE); setPref(STATE, 'autoScale', e.target.checked); resize(STATE); }}
+      onChange={(e) => { FRAMES.resetAutoResolution(); setPref(STATE, 'autoScale', e.target.checked); resize(STATE); }}
     />
   </div>
 }
