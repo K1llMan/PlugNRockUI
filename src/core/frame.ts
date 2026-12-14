@@ -4,7 +4,7 @@ import { songTime, seek, pump } from './audio';
 import { SYNTH } from './synth';
 import { sectionAt, updateHud } from './chart';
 import { LOOP_LEAD } from './const';
-import { draw } from '../render/highway';
+import type { Highway } from '../render/highway';
 import { SURFACE } from '../render/surface';
 
 const STEPS = [1, 0.85, 0.72, 0.6, 0.5];
@@ -45,8 +45,13 @@ export class FrameLoop {
   private readonly ar = new AutoResolution();
   private running = false;
   private last = 0; private acc = 0; private frames = 0; private fpsT = 0; private skip = 0;
+  /** Экземпляр хайвэя для покадровой отрисовки; внедряется из UI при монтировании canvas. */
+  private hw: Highway | null = null;
 
   constructor(state: EngineState) { this.state = state; }
+
+  /** Подключает хайвей к кадровому циклу (null — отключает отрисовку). */
+  setHighway(hw: Highway | null) { this.hw = hw; }
 
   start() {
     if (this.running)
@@ -72,7 +77,7 @@ export class FrameLoop {
     this.stepLoop();
 
     if (!state.tabView)
-      draw(dt);
+      this.hw?.draw(dt);
 
     emitFrame(state.time);
     updateHud(state.time, chartTime());

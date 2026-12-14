@@ -5,6 +5,7 @@ import { useHTMLRenderer } from "react-intlayer/html";
 import { useUi } from '../core/store';
 import { onFrame } from '../core/store';
 import { STATE, chartTime } from '../core/state';
+import { FRAMES } from '../core/frame';
 import { SURFACE } from '../render/surface';
 import { attachHighway } from '../render/highway';
 import { barAt, barSeek, inBars } from '../render/parts';
@@ -25,10 +26,10 @@ function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
     // Смена типа контекста на том же элементе невозможна — перемонтирование
     // canvas выполняется по key={renderer} в Stage, поэтому эффект намеренно [].
     SURFACE.attach(ref.current!, renderer);
-    attachHighway(ref.current!, STATE);
+    FRAMES.setHighway(attachHighway(ref.current!, STATE));
     const r = () => SURFACE.resize();
     window.addEventListener('resize', r);
-    return () => window.removeEventListener('resize', r);
+    return () => { window.removeEventListener('resize', r); FRAMES.setHighway(null); };
   }, []);
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {

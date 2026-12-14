@@ -982,8 +982,6 @@ export class Highway {
   }
 }
 
-let hw: Highway | null = null;
-
 /**
  * Создаёт рендер для данного canvas; state передаётся явно, а config/guitarHost и
  * зависимости (поверхность, камера, геометрия прокрутки) по умолчанию — общие синглтоны.
@@ -991,9 +989,5 @@ let hw: Highway | null = null;
 export function attachHighway(canvas: HTMLCanvasElement, state: EngineState,
   config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, guitarHost: GuitarHostWsClient = TauriContext.GuitarHost,
   surface: Surface = SURFACE, camera: CameraController = CAMERA, geom: { sc: number; hor: number } = G): Highway {
-  hw = new Highway(canvas, config, state, guitarHost, surface, camera, geom);
-  return hw;
+  return new Highway(canvas, config, state, guitarHost, surface, camera, geom);
 }
-
-/** Один кадр хайвэя; без подключённого canvas ничего не рисует. */
-export function draw(dt: number) { hw?.draw(dt); }
