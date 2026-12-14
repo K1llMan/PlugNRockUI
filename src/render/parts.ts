@@ -4,7 +4,7 @@ import { clamp, lerp, lowerBound, rgba, shade, sstep, tint } from '../core/util'
 import { SURFACE } from './surface';
 import type { RasterGradient } from './raster';
 import { camera, fretMid, fretX, type Axes } from './camera';
-import { label, stamp, textSprite } from './sprites';
+import type { Sprites } from './sprites';
 import { hitFlash } from '../core/chart';
 import { selRange, SEL } from '../core/loop';
 import { HOLD_MS } from '../core/const';
@@ -97,14 +97,14 @@ export function drawTail(n: RNote, t: number, y: number, col: string, zoneMid: n
   for (let i = 1; i < R.length; i++) SURFACE.ctx.lineTo(R[i].x, R[i].y);
   SURFACE.ctx.stroke();
 }
-export function chordName(state: EngineState, name: string, tl: { x: number; y: number }, sc: number, _a: number, ax: Axes | null) {
+export function chordName(sprites: Sprites, state: EngineState, name: string, tl: { x: number; y: number }, sc: number, _a: number, ax: Axes | null) {
   const fs = sc * FW * 0.62, a = numFadeIn(fs);
   if (a <= 0.01) return;
-  const sp = textSprite(state, name, fs, '#eef1f3', null), k = fs / sp.q, tw = (sp.tw || 0) * k;
-  if (state.lefty) stamp(sp, tl.x, tl.y, k, a, ax, Math.min(SURFACE.W - tw - 10, tl.x + fs * 0.45) - tl.x + tw / 2, -fs * 0.36);
-  else stamp(sp, tl.x, tl.y, k, a, ax, Math.max(tw + 10, tl.x - fs * 0.45) - tl.x - tw / 2, -fs * 0.36);
+  const sp = sprites.textSprite(state, name, fs, '#eef1f3', null), k = fs / sp.q, tw = (sp.tw || 0) * k;
+  if (state.lefty) sprites.stamp(sp, tl.x, tl.y, k, a, ax, Math.min(SURFACE.W - tw - 10, tl.x + fs * 0.45) - tl.x + tw / 2, -fs * 0.36);
+  else sprites.stamp(sp, tl.x, tl.y, k, a, ax, Math.max(tw + 10, tl.x - fs * 0.45) - tl.x - tw / 2, -fs * 0.36);
 }
-export function drawChordBox(state: EngineState, ev: ChordEv, x0: number, x1: number, yTop: number, z: number, a: number, near: number) {
+export function drawChordBox(sprites: Sprites, state: EngineState, ev: ChordEv, x0: number, x1: number, yTop: number, z: number, a: number, near: number) {
   const bl = camera.project(x0, 0, z), br = camera.project(x1, 0, z), tr = camera.project(x1, yTop, z), tl = camera.project(x0, yTop, z);
   if (!bl || !br || !tr || !tl) return;
   const lw = clamp(bl.s * FW * 0.085, 1.2, 9), muted = !!(ev.mute || ev.pm);
@@ -126,7 +126,7 @@ export function drawChordBox(state: EngineState, ev: ChordEv, x0: number, x1: nu
   SURFACE.ctx.lineCap = 'butt';
   if (!ev.rep && ev.name && ev.hold !== 2 && !(ev.hold === 1 && ev.landed)) {
     const p = camera.project(x0, nameY(state), z);
-    if (p) chordName(state, ev.name, p, p.s, a, camera.neckAxes(x0, nameY(state), z));
+    if (p) chordName(sprites, state, ev.name, p, p.s, a, camera.neckAxes(x0, nameY(state), z));
   }
 }
 export interface WorldPill { g: string; x: number; ya: number; yb: number; yt: number; k: number }
@@ -154,7 +154,7 @@ export function fingerPills(state: EngineState, t: number, yOf: (s: number) => n
   if (t > h.t1 && !(nx && nx.link)) kk = clamp(1 - (t - h.t1) / FING_IN, 0, 1);
   return kk > 0.01 ? h.pills.map((m) => geo(m, kk)) : [];
 }
-export function drawPill(state: EngineState, pa: { x: number; y: number }, pb: { x: number; y: number }, pt: { x: number; y: number }, r: number, txt: string, a: number, ax: Axes | null) {
+export function drawPill(sprites: Sprites, state: EngineState, pa: { x: number; y: number }, pb: { x: number; y: number }, pt: { x: number; y: number }, r: number, txt: string, a: number, ax: Axes | null) {
   const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x);
   SURFACE.ctx.globalAlpha = a; SURFACE.ctx.lineJoin = 'round';
   SURFACE.ctx.beginPath();
@@ -165,7 +165,7 @@ export function drawPill(state: EngineState, pa: { x: number; y: number }, pb: {
   SURFACE.ctx.strokeStyle = 'rgba(0,0,0,0.55)'; SURFACE.ctx.lineWidth = Math.max(3, r * 0.34); SURFACE.ctx.stroke();
   SURFACE.ctx.strokeStyle = '#fff'; SURFACE.ctx.lineWidth = Math.max(1.4, r * 0.15); SURFACE.ctx.stroke();
   SURFACE.ctx.globalAlpha = 1;
-  label(state, txt, pt.x, pt.y, r * 1.7, '#fff', a, null, ax);
+  sprites.label(state, txt, pt.x, pt.y, r * 1.7, '#fff', a, null, ax);
 }
 export const BARS = { x0: 0, x1: 1, top: 0, h: 1 };
 export function drawPhraseBars(state: EngineState, t: number, off: number) {
