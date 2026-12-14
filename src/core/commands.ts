@@ -103,7 +103,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.KeyT,
             when: undefined,
             action: () => {
-                setPref('tabView', !STATE.tabView);
+                setPref(STATE, 'tabView', !STATE.tabView);
             }
         },
         {
@@ -113,7 +113,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.KeyM,
             when: undefined,
             action: () => {
-                setPref('muted', !STATE.muted);
+                setPref(STATE, 'muted', !STATE.muted);
             }
         },
         {
@@ -123,7 +123,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.KeyC,
             when: undefined,
             action: () => {
-                setPref('clickOn', !STATE.clickOn);
+                setPref(STATE, 'clickOn', !STATE.clickOn);
             }
         },
         {
@@ -133,7 +133,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.KeyN,
             when: undefined,
             action: () => {
-                setPref('synthOn', !STATE.synthOn);
+                setPref(STATE, 'synthOn', !STATE.synthOn);
             }
         },
         {

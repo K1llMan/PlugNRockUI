@@ -1,4 +1,4 @@
-import { STATE } from '../core/state';
+import type { EngineState } from '../core/state';
 import { Raster2D, type Raster, type RasterMode, type RasterPath, type RasterGradient } from './raster';
 import { RasterGL } from './rasterGL';
 
@@ -17,16 +17,16 @@ export function createRaster(el: HTMLCanvasElement, mode: RasterMode): Raster {
   return new Raster2D(el.getContext('2d', { alpha: false }) as CanvasRenderingContext2D);
 }
 
-export function attachCanvas(el: HTMLCanvasElement, mode: RasterMode = 'canvas2d') {
+export function attachCanvas(el: HTMLCanvasElement, state: EngineState, mode: RasterMode = 'canvas2d') {
   canvas = el; 
   ctx = createRaster(el, mode); 
-  resize();
+  resize(state);
 }
-export function resize() {
+export function resize(state: EngineState) {
   if (!canvas) 
     return;
   const r = canvas.getBoundingClientRect();
-  const nd = (window.devicePixelRatio || 1) * STATE.rscale * (STATE.autoScale ? STATE.dynScale : 1);
+  const nd = (window.devicePixelRatio || 1) * state.rscale * (state.autoScale ? state.dynScale : 1);
   W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
   if (nd !== dpr) { 
     dpr = nd; 
@@ -50,8 +50,8 @@ function glowSprite(color: string) {
   g.fillStyle = rg; g.fillRect(0, 0, 64, 64); glows.set(color, c); return c;
 }
 
-export function glow(color: string, x: number, y: number, rw: number, rh: number, a: number, plain?: boolean) {
-  if (!STATE.fx || a <= 0.004 || rw < 1 || rh < 1) return;
+export function glow(state: EngineState, color: string, x: number, y: number, rw: number, rh: number, a: number, plain?: boolean) {
+  if (!state.fx || a <= 0.004 || rw < 1 || rh < 1) return;
   ctx.globalCompositeOperation = plain ? 'source-over' : 'lighter';
   ctx.globalAlpha = Math.min(1, a);
   ctx.drawImage(glowSprite(color), 0, 0, 64, 64, x - rw, y - rh, rw * 2, rh * 2);

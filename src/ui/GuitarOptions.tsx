@@ -16,6 +16,7 @@ import { ui, useUi } from "../core/store";
 import { combineClassNames } from "../core/util";
 import { type InstrumentType } from "../core/const";
 import { setPref, type PrefKey } from "../core/prefs";
+import { STATE } from "../core/state";
 import { TuningUtils } from "../core/tuningUtils";
 import { modifyPitch } from "../core/chart";
 import type { NamConfig, NamModel } from "../core/websocket/transport";
@@ -27,7 +28,7 @@ function Toggle({ label, k, onChange }: { label: string; k: PrefKey, onChange?: 
   const v = useUi((s) => (s as unknown as Record<string, boolean>)[k]);
   return <Checkbox label={label} checked={!!v} onChange={(e) => {
     const value = e.target.checked;
-    setPref(k, value);
+    setPref(STATE, k, value);
     onChange?.(value);
   }} />;
 }
@@ -100,11 +101,11 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
       </div>
       <div className="row">
         <label>{guitarVolumeTitle}<span className="rv">{guitarVolume}%</span></label>
-        <Slider min={0} max={100} value={guitarVolume} changeValue={(v) => setPref('guitarVolume', roundValue(v / 100))} />
+        <Slider min={0} max={100} value={guitarVolume} changeValue={(v) => setPref(STATE, 'guitarVolume', roundValue(v / 100))} />
       </div>
       <div className="row">
         <label>{guitarVolumeBalanceTitle}<span className="rv">{guitarVolumeBalance}%</span></label>
-        <Slider min={-100} max={100} value={guitarVolumeBalance} changeValue={(v) => setPref('guitarVolumeBalance', roundValue(v / 100))} />
+        <Slider min={-100} max={100} value={guitarVolumeBalance} changeValue={(v) => setPref(STATE, 'guitarVolumeBalance', roundValue(v / 100))} />
       </div>
     </div>
     <div className='col'>

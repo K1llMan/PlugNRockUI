@@ -1,5 +1,5 @@
 import type { Arrangement, SongPayload } from '../types';
-import { STATE } from './state';
+import type { EngineState } from './state';
 import { ui, busy, idle, notice, showHint, lockInput } from './store';
 import { AUDIO, loadAudio, pause, play, seek, setWaiting } from './audio';
 import { buildPhrases, loadSongData, resetLyricTold, selectArrangement, resetHud, applyOffset } from './chart';
@@ -28,28 +28,28 @@ export const LOCAL: {
 
 let firstSong = true;
 
-export function fadeTo(v: number) {
-  STATE.visTo = v;
+export function fadeTo(state: EngineState, v: number) {
+  state.visTo = v;
   return new Promise<void>((res) => {
     const t0 = performance.now();
-    const chk = () => { if (Math.abs(STATE.vis - v) < 0.01 || performance.now() - t0 > 900) { STATE.vis = v; res(); } else setTimeout(chk, 40); };
+    const chk = () => { if (Math.abs(state.vis - v) < 0.01 || performance.now() - t0 > 900) { state.vis = v; res(); } else setTimeout(chk, 40); };
     chk();
   });
 }
 export const cameraAtRest = () => new Promise<void>((r) => setTimeout(r, REST_HEAD_START * 1000));
-export function restChart() {
-  STATE.all = []; STATE.chords = []; STATE.hands = []; STATE.holds = []; STATE.hits = []; STATE.syn = []; STATE.phrases = [];
-  STATE.lyrics = []; STATE.lyrPairs = []; STATE.beats = []; STATE.sections = [];
-  STATE.tones = { base: '', changes: [], names: {} };
-  STATE.anchors = [{ t: 0, fret: 6, width: 4, row: false }];
-  STATE.maxSus = 0; STATE.capo = 0; STATE.resting = true; STATE.time = 0; AUDIO.offset = 0;
+export function restChart(state: EngineState) {
+  state.all = []; state.chords = []; state.hands = []; state.holds = []; state.hits = []; state.syn = []; state.phrases = [];
+  state.lyrics = []; state.lyrPairs = []; state.beats = []; state.sections = [];
+  state.tones = { base: '', changes: [], names: {} };
+  state.anchors = [{ t: 0, fret: 6, width: 4, row: false }];
+  state.maxSus = 0; state.capo = 0; state.resting = true; state.time = 0; AUDIO.offset = 0;
   SEL.i0 = SEL.i1 = -1; SEL.drag = null;
-  STATE.loop = false; STATE.loopSel = false; STATE.loopB = 0;
+  state.loop = false; state.loopSel = false; state.loopB = 0;
   resetHud();
   ui.set({ loop: false, loopSel: false, arrs: [], arrIdx: 0, tuning: null, stems: [], stemId: '', sections: [], toneChanges: [], tone: null, secIdx: -1, secName: '', hasSong: false, hasArt: false, cover: '', tabRev: ui.get().tabRev + 1 });
 }
 
-export async function showSong(noPlay?: boolean) {
+export async function showSong(state: EngineState, noPlay?: boolean) {
   const noticeMessages = getLocaleDict('notice');
 
   showHint(false);
@@ -58,43 +58,43 @@ export async function showSong(noPlay?: boolean) {
   if ((d as unknown as { error?: string }).error) throw new Error((d as unknown as { error: string }).error);
   if (AUDIO.playing) pause();
   AUDIO.buf = null; AUDIO.offset = 0; AUDIO.playing = false;
-  STATE.time = 0; STATE.playing = false; STATE.offMs = 0; STATE.bpm = 0; STATE.loopB = 0; STATE.loop = false; STATE.loopSel = false;
+  state.time = 0; state.playing = false; state.offMs = 0; state.bpm = 0; state.loopB = 0; state.loop = false; state.loopSel = false;
   SYNTH.kill();
   resetLyricTold();
   resetHud();
   ui.set({ playing: false, loop: false, loopSel: false, offMs: 0, lyricError: '' });
   loadSongData(d);
-  STATE.duration = +(d.meta && d.meta.duration) || 0;
+  state.duration = +(d.meta && d.meta.duration) || 0;
 
-  if (STATE.beats.length > 3) {
+  if (state.beats.length > 3) {
     const gaps: number[] = [];
-    for (let i = 1; i < STATE.beats.length; i++) { const g = STATE.beats[i].time - STATE.beats[i - 1].time; if (g > 0.08 && g < 2) gaps.push(g); }
+    for (let i = 1; i < state.beats.length; i++) { const g = state.beats[i].time - state.beats[i - 1].time; if (g > 0.08 && g < 2) gaps.push(g); }
     gaps.sort((a, b) => a - b);
-    if (gaps.length) STATE.bpm = 60 / gaps[gaps.length >> 1];
+    if (gaps.length) state.bpm = 60 / gaps[gaps.length >> 1];
   }
   const coverSrc = LOCAL.payload ? LOCAL.cover : '/api/art?' + Date.now();
   ui.set({
-    title: STATE.meta.title || '—', artist: STATE.meta.artist || '—',
-    album: [STATE.meta.album, STATE.meta.year].filter(Boolean).join(' · ') || '',
-    cover: STATE.meta.cover ? coverSrc : '', hasArt: !!STATE.meta.cover && !!coverSrc,
-    hasSong: true, bpm: STATE.bpm, duration: STATE.duration, stemId: '',
+    title: state.meta.title || '—', artist: state.meta.artist || '—',
+    album: [state.meta.album, state.meta.year].filter(Boolean).join(' · ') || '',
+    cover: state.meta.cover ? coverSrc : '', hasArt: !!state.meta.cover && !!coverSrc,
+    hasSong: true, bpm: state.bpm, duration: state.duration, stemId: '',
   });
-  camera.keepOnLoad = camera.active; STATE.resting = false; STATE.vis = 0; STATE.visTo = 1;
+  camera.keepOnLoad = camera.active; state.resting = false; state.vis = 0; state.visTo = 1;
   selectArrangement(0); camera.keepOnLoad = false;
   const q = new URLSearchParams(firstSong ? location.search : ''); firstSong = false;
-  if (q.has('arr')) selectArrangement(Math.min(parseInt(q.get('arr')!, 10) || 0, Math.max(0, STATE.arrs.length - 1)));
-  if (q.has('t')) seek(Math.min(parseFloat(q.get('t')!) || 0, Math.max(0, STATE.duration - 0.1)));
+  if (q.has('arr')) selectArrangement(Math.min(parseInt(q.get('arr')!, 10) || 0, Math.max(0, state.arrs.length - 1)));
+  if (q.has('t')) seek(Math.min(parseFloat(q.get('t')!) || 0, Math.max(0, state.duration - 0.1)));
   if (q.has('cfg')) ui.set({ cfgOpen: true });
   if (q.has('off')) applyOffset(Math.max(-60000, Math.min(60000, Math.round(parseFloat(q.get('off')!) || 0))));
-  const cum = +(STATE.meta.note_offset_ms || 0);
+  const cum = +(state.meta.note_offset_ms || 0);
   ui.set({ offMsg: cum ? `this pack has already been shifted ${cum > 0 ? '+' : ''}${cum} ms in total` : 'Positive offset = chart later than the audio.' });
-  resize();
-  startFrames();
+  resize(state);
+  startFrames(state);
   busy(noticeMessages.decodingAudio);
   try {
     await loadAudio('');
     buildPhrases();
-    ui.set({ duration: STATE.duration, tabRev: ui.get().tabRev + 1 });
+    ui.set({ duration: state.duration, tabRev: ui.get().tabRev + 1 });
   }
   catch (err) {
     console.warn('audio unavailable:', err);
@@ -117,19 +117,19 @@ export async function showSong(noPlay?: boolean) {
     notice(noticeMessages.ready);
   }
 }
-export async function changeStem(id: string) {
+export async function changeStem(state: EngineState, id: string) {
   const noticeMessages = getLocaleDict('notice');
 
-  const keep = STATE.time, was = STATE.playing;
+  const keep = state.time, was = state.playing;
   pause();
   busy(noticeMessages.decodingAudio);
   try { await loadAudio(id); } finally { idle(); }
-  seek(Math.min(keep, STATE.duration - 0.05));
+  seek(Math.min(keep, state.duration - 0.05));
   ui.set({ stemId: id });
   if (was) play();
 }
-export async function saveOffset() {
-  const ms = STATE.offMs;
+export async function saveOffset(state: EngineState) {
+  const ms = state.offMs;
   if (!ms) {
     ui.set({ offMsg: 'offset is 0 - nothing to save.' });
   }
@@ -157,21 +157,21 @@ function initGuitarHostHandlers() {
   });
 }
 
-export async function boot() {
+export async function boot(state: EngineState) {
   const noticeMessages = getLocaleDict('notice');
   
   lockInput(true);
   try {
-    await loadPrefs();
+    await loadPrefs(state);
     busy(noticeMessages.starting);
 
     await TauriContext.init();
     
     initGuitarHostHandlers();
 
-    restChart();
-    resize();
-    startFrames();
+    restChart(state);
+    resize(state);
+    startFrames(state);
 
     idle();
     showHint(true);

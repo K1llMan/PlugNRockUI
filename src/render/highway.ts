@@ -1,5 +1,5 @@
 import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
-import { G, STATE, type EngineState } from '../core/state';
+import { G, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
 import { ctx, dpr, glow, rr } from './surface';
 import type { Pt } from './surface';
@@ -15,8 +15,8 @@ import { TauriContext } from '../core/tauri/tauriContext';
 
 /** Статическая конфигурация рендера: палитра и константы грифа. */
 export interface HighwayConfig {
-  /** Цвета струн, от нижней к верхней. */
-  laneColors: string[];
+  /** Цвета струн, от нижней к верхней; если не заданы — берутся из state.laneColors. */
+  laneColors?: string[];
   /** Цвет струны, для которой в палитре нет места. */
   fallbackLane: string;
   /** Цвет нот вне активного цикла. */
@@ -32,8 +32,6 @@ export interface HighwayConfig {
 }
 
 export const DEFAULT_HIGHWAY_CONFIG: HighwayConfig = {
-  // Геттер: палитра берётся из STATE — настройка цветов применяется без пересоздания рендера.
-  get laneColors() { return STATE.laneColors; },
   fallbackLane: '#9aa7b2',
   greyColor: GREY_NOTE,
   inlays: INLAY,
@@ -199,7 +197,7 @@ export class Highway {
     if (a <= 0.01 || rx <= 0 || ry <= 0) return;
     const c = this.ctx;
     c.save(); c.globalCompositeOperation = 'lighter';
-    glow(col, x, y, rx, ry, clamp(a, 0, 1));
+    glow(this.state, col, x, y, rx, ry, clamp(a, 0, 1));
     c.restore();
   }
 
@@ -314,7 +312,11 @@ export class Highway {
 
   // --- мелкие помощники отрисовки ---------------------------------------------
 
-  private lane(s: number) { return this.cfg.laneColors[s] || this.cfg.fallbackLane; }
+  private lane(s: number) {
+    // Палитра из config либо из переданного состояния (живое обновление цветов без пересоздания рендера).
+    const pal = this.cfg.laneColors ?? this.state.laneColors;
+    return pal[s] || this.cfg.fallbackLane;
+  }
 
   private quad(a: Pt | null, b: Pt | null, c: Pt | null, d: Pt | null, fill: string | RasterGradient) {
     if (!a || !b || !c || !d) return;
@@ -339,7 +341,7 @@ export class Highway {
   private drawBackdrop(v: View) {
     const mid = (fretX(v.curA.fret - 1) + fretX(Math.min(this.cfg.maxFret, v.curA.fret + v.curA.width - 1))) / 2;
     const p = v.P(mid, 0, -ZFAR);
-    if (p) glow('#0a3a6a', p.x, p.y + v.H * 0.05, v.W * 0.3, v.H * 0.2, 0.55);
+    if (p) glow(this.state, '#0a3a6a', p.x, p.y + v.H * 0.05, v.W * 0.3, v.H * 0.2, 0.55);
   }
 
   /** Бирюзовые линии ладов, уходящие вглубь. */
@@ -514,7 +516,7 @@ export class Highway {
         const p = v.P(fretMid(f), 0, z); if (!p) continue;
         const fs = p.s * FW * 0.46, nIn = numFadeIn(fs);
         if (nIn <= 0) continue;
-        label(String(f), p.x, p.y, fs, inZone ? '#a9dcec' : '#1f8f88', (inZone ? 0.85 : 0.75) * al * nIn, null, camera.neckAxes(fretMid(f), 0, z));
+        label(this.state, String(f), p.x, p.y, fs, inZone ? '#a9dcec' : '#1f8f88', (inZone ? 0.85 : 0.75) * al * nIn, null, camera.neckAxes(fretMid(f), 0, z));
       }
     }
   }
@@ -657,7 +659,7 @@ export class Highway {
     const c = this.ctx;
     c.lineCap = 'round'; c.strokeStyle = 'rgba(210,214,222,0.92)'; c.lineWidth = clamp(a.s * FW * 0.16, 3, 16);
     c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); c.lineCap = 'butt';
-    label('CAPO', b.x, b.y - v.ppf * 0.22, clamp(v.ppf * 0.16, 9, 16), '#d2d6de', 0.9, null);
+    label(this.state, 'CAPO', b.x, b.y - v.ppf * 0.22, clamp(v.ppf * 0.16, 9, 16), '#d2d6de', 0.9, null);
   }
 
   /** Струны: прямые либо с колебанием/изгибом; взятая струна горит и дрожит. */
@@ -740,7 +742,7 @@ export class Highway {
     const nm = st.tuneNames;
     for (let s = 0; s < v.nStr; s++) {
       const p = v.P(fretX(-1.2), v.yOf(s), 0), col = this.lane(s);
-      if (p && nm[s] && p.x > -20 && p.x < v.W + 20) label(nm[s], p.x, p.y, clamp(v.ppf * 0.17, 10, 20), col, 0.9 * st.vis, col);
+      if (p && nm[s] && p.x > -20 && p.x < v.W + 20) label(this.state, nm[s], p.x, p.y, clamp(v.ppf * 0.17, 10, 20), col, 0.9 * st.vis, col);
     }
   }
 
@@ -754,14 +756,14 @@ export class Highway {
     if (!ev.rep) { let hiY = -Infinity; for (const cn of ev.notes) hiY = Math.max(hiY, v.yOf(cn.s)); top = hiY + PITCH * 0.95; }
     ev.landed = d < 0;
     const z = d < 0 ? 0 : v.zOf(ev.t), near = clamp(1 - d / 1.2, 0, 1);
-    drawChordBox(ev, x0, x1, top, z, a, near);
+    drawChordBox(this.state, ev, x0, x1, top, z, a, near);
     // «зачёт» аккорда: доля звучащих нот → аддитивная подсветка рамки
     if (st.fx && !v.outside(ev.t) && ev.notes.length) {
       let sum = 0; for (const cn of ev.notes) sum += this.hotK(v, cn).k;
       const lit = clamp(sum / ev.notes.length, 0, 1);
       if (lit > 0.02) {
         c.save(); c.globalCompositeOperation = 'lighter';
-        drawChordBox(ev, x0, x1, top, z, a * 0.55 * lit, 1);
+        drawChordBox(this.state, ev, x0, x1, top, z, a * 0.55 * lit, 1);
         c.restore();
       }
     }
@@ -812,7 +814,7 @@ export class Highway {
       c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(cc.x, cc.y); c.lineTo(e.x, e.y); c.closePath(); c.stroke();
       c.globalAlpha = 1;
       const mx = (a.x + b.x) / 2, my = (a.y + e.y) / 2, rw = Math.abs(b.x - a.x);
-      if (d < 0.9) glow(col, mx, my, rw * 0.6, Math.max(6, a.s * PITCH * 1.2), 0.3 * (1 - d / 0.9) * al);
+      if (d < 0.9) glow(this.state, col, mx, my, rw * 0.6, Math.max(6, a.s * PITCH * 1.2), 0.3 * (1 - d / 0.9) * al);
       if (lit > 0.01) {
         this.hotGlow(this.lite(hue, 0.45), mx, my, rw * 0.8, Math.max(8, a.s * PITCH * 2.4), (0.55 * lit + 0.5 * hb) * al);
         this.hotRing(mx, my, 0, rw * 0.5, Math.max(3, a.s * PITCH * 0.5), hb * al, hue);
@@ -840,14 +842,14 @@ export class Highway {
     }
     setSkew(v.P(xc, y + PITCH * 0.4, z), v.P(xc, y - PITCH * 0.4, z));
     const gk = sstep(1 - d / 1.4);
-    if (gk > 0.01 && !grey) glow(col, cx, cy, hw * 2.3, hh * 3.6, 0.4 * gk * gk * al, true);
+    if (gk > 0.01 && !grey) glow(this.state, col, cx, cy, hw * 2.3, hh * 3.6, 0.4 * gk * gk * al, true);
     if (lit > 0.01) {
       this.hotGlow(this.lite(hue, 0.4), cx, cy, hw * (2.8 + 1.2 * hb), hh * (4.4 + 2.0 * hb), (0.6 * lit + 0.7 * hb) * al);
       const pb = v.P(xc, 0, z);
       if (pb) this.hotGlow(this.lite(hue, 0.3), pb.x, pb.y, hw * 2.4, hh * 1.1, 0.45 * lit * al);
     }
     const swell = 1 + 0.08 * hb;
-    drawHead(cx, cy, rot, hw * swell, hh * swell, col, n, al, grey ? 0 : Math.max(gk, lit));
+    drawHead(this.state, cx, cy, rot, hw * swell, hh * swell, col, n, al, grey ? 0 : Math.max(gk, lit));
     if (lit > 0.01) this.hotRing(cx, cy, rot, hw, hh, hb * al, hue);
 
     if (st.showNums && n.lab) {
@@ -855,7 +857,7 @@ export class Highway {
       if (p) {
         const fs = p.s * FW * 0.5, na = al * clamp((d * G.sc - 0.12) / 0.8, 0, 1), nIn = numFadeIn(fs);
         if (nIn > 0 && na * nIn > 0.02)
-          label(String(n.f), p.x, p.y, fs,
+          label(this.state, String(n.f), p.x, p.y, fs,
             grey ? '#aab2ba' : (lit > 0.01 ? this.lite('#ffab1f', 0.6 * lit) : '#ffab1f'), na * nIn,
             !grey && d < 1.2 && na > 0.5 ? 'rgba(255,150,0,0.8)' : null,
             camera.neckAxes(xc, 0, z + FW * (inChord ? 0.62 : 0.6)));
@@ -885,9 +887,9 @@ export class Highway {
       const sk = setSkew(v.P(xc, yy + PITCH * 0.4, 0), v.P(xc, yy - PITCH * 0.4, 0));
       let hw = Math.hypot(pl.x - pr.x, pl.y - pr.y) / 2, hh = sk > 0 ? sk / 2 : hw * (PITCH * 0.4) / (FW * 0.34);
       let a: number;
-      if (held) { a = 1; glow(col, cx, cy, hw * 2.6, hh * 4.2, 0.55); }
+      if (held) { a = 1; glow(this.state, col, cx, cy, hw * 2.6, hh * 4.2, 0.55); }
       else if (d >= 0) a = 0.25 + 0.75 * (1 - d / 0.75);
-      else { const k = clamp(-d / 0.22, 0, 1); a = 1 - k; hw *= 1 + 0.3 * k; hh *= 1 + 0.22 * k; glow(col, cx, cy, hw * 2.8, hh * 4.6, 0.75 * (1 - k)); }
+      else { const k = clamp(-d / 0.22, 0, 1); a = 1 - k; hw *= 1 + 0.3 * k; hh *= 1 + 0.22 * k; glow(this.state, col, cx, cy, hw * 2.8, hh * 4.6, 0.75 * (1 - k)); }
       if (lit > 0.01) {
         a = Math.max(a, lit);
         this.hotGlow(this.lite(hue, 0.45), cx, cy, hw * (3.0 + 1.4 * hb), hh * (5.0 + 2.4 * hb), (0.65 * lit + 0.8 * hb) * st.vis);
@@ -913,18 +915,18 @@ export class Highway {
   /** Пиллюли пальцев (аппликатура) и имя аккорда у держания. */
   private drawFingers(v: View) {
     const st = this.state;
-    if (st.showFingers && st.holds.length) for (const m of fingerPills(v.t, v.yOf)) {
+    if (st.showFingers && st.holds.length) for (const m of fingerPills(this.state, v.t, v.yOf)) {
       const kk = sstep(m.k) * st.vis, z = (1 - kk) * FING_Z;
       const pa = v.P(m.x, m.ya, z), pb = v.P(m.x, m.yb, z), pt = v.P(m.x, m.yt, z);
-      if (pa && pb && pt && pa.x > -40 && pa.x < v.W + 40) drawPill(pa, pb, pt, pt.s * FW * 0.15, m.g, kk, camera.neckAxes(m.x, m.yt, z));
+      if (pa && pb && pt && pa.x > -40 && pa.x < v.W + 40) drawPill(this.state, pa, pb, pt, pt.s * FW * 0.15, m.g, kk, camera.neckAxes(m.x, m.yt, z));
     }
     if (st.showChord && st.holds.length) {
       const k = lowerBound(st.holds, 't', v.t + 1e-6) - 1, h = st.holds[k], nx = st.holds[k + 1];
       if (h && h.name && v.t <= h.t1 + 0.3) {
         let a = clamp((h.t1 + 0.3 - v.t) / 0.3, 0, 1);
         if (nx && nx.name) a = Math.min(a, clamp((nx.t - 0.22 - v.t) / 0.2, 0, 1));
-        const an = v.A[anchorIdx(h.t + 0.002)], p = v.P(fretX(an.fret - 1), nameY(), 0);
-        if (p) chordName(h.name, p, p.s, a * st.vis, camera.neckAxes(fretX(an.fret - 1), nameY(), 0));
+        const an = v.A[anchorIdx(h.t + 0.002)], p = v.P(fretX(an.fret - 1), nameY(this.state), 0);
+        if (p) chordName(this.state, h.name, p, p.s, a * st.vis, camera.neckAxes(fretX(an.fret - 1), nameY(this.state), 0));
       }
     }
   }
@@ -949,25 +951,25 @@ export class Highway {
       const fs = p.s * FW * 0.4;
       if (fs < 6) continue;
       const ax = camera.neckAxes(fretMid(f), 0, FW * 0.4);
-      if (g < 0.999 && inlay.has(f)) label(String(f), p.x, p.y, fs * 0.92, '#1c8f86', 0.85 * (1 - g), null, ax);
-      if (g > 0.001) label(String(f), p.x, p.y, fs * (0.92 + 0.08 * g), '#ffb01f', g, 'rgba(255,140,0,0.75)', ax);
+      if (g < 0.999 && inlay.has(f)) label(this.state, String(f), p.x, p.y, fs * 0.92, '#1c8f86', 0.85 * (1 - g), null, ax);
+      if (g > 0.001) label(this.state, String(f), p.x, p.y, fs * (0.92 + 0.08 * g), '#ffb01f', g, 'rgba(255,140,0,0.75)', ax);
     }
   }
 
   /** Экран поверх хайвэя: полоса фраз, индикатор попадания, диаграмма аккорда. */
   private drawOverlay(v: View) {
     const st = this.state;
-    drawPhraseBars(v.t, v.off0);
-    if (st.showHit) drawHitLight(v.t);
-    if (st.showDiagram && st.holds.length) drawChordDiagram(v.t, v.curA);
+    drawPhraseBars(this.state, v.t, v.off0);
+    if (st.showHit) drawHitLight(this.state, v.t);
+    if (st.showDiagram && st.holds.length) drawChordDiagram(this.state, v.t, v.curA);
   }
 }
 
 let hw: Highway | null = null;
 
-/** Создаёт рендер для данного canvas (config/state по умолчанию — общие). */
-export function attachHighway(canvas: HTMLCanvasElement, config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG,
-  state: EngineState = STATE, guitarHost: GuitarHostWsClient = TauriContext.GuitarHost): Highway {
+/** Создаёт рендер для данного canvas; state передаётся явно, config/guitarHost по умолчанию — общие. */
+export function attachHighway(canvas: HTMLCanvasElement, state: EngineState,
+  config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, guitarHost: GuitarHostWsClient = TauriContext.GuitarHost): Highway {
   hw = new Highway(canvas, config, state, guitarHost);
   return hw;
 }

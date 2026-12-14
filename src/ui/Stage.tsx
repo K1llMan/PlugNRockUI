@@ -24,9 +24,9 @@ function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
   useEffect(() => {
     // Смена типа контекста на том же элементе невозможна — перемонтирование
     // canvas выполняется по key={renderer} в Stage, поэтому эффект намеренно [].
-    attachCanvas(ref.current!, renderer);
-    attachHighway(ref.current!);
-    const r = () => resize();
+    attachCanvas(ref.current!, STATE, renderer);
+    attachHighway(ref.current!, STATE);
+    const r = () => resize(STATE);
     window.addEventListener('resize', r);
     return () => window.removeEventListener('resize', r);
   }, []);
@@ -42,28 +42,28 @@ function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
         return;
       const [x, y] = pos(e);
       if (SEL.drag) {
-        barDragMove(barAt(x));
+        barDragMove(barAt(STATE, x));
         return;
       }
 
-      e.currentTarget.style.cursor = inBars(x, y) ? 'pointer' : 'default';
+      e.currentTarget.style.cursor = inBars(STATE, x, y) ? 'pointer' : 'default';
     }}
     onPointerDown={(e) => {
       if (inputLocked() || e.button !== 0)
         return;
       const [x, y] = pos(e);
-      if (!inBars(x, y)) {
+      if (!inBars(STATE, x, y)) {
         clearLoopBars();
         return;
       }
-      barDragStart(barAt(x), x);
+      barDragStart(barAt(STATE, x), x);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       }
       catch { /* не поддерживается */ }
     }}
-    onPointerUp={() => barDragEnd(false, barSeek)}
-    onPointerCancel={() => barDragEnd(true, barSeek)} />;
+    onPointerUp={() => barDragEnd(false, (x) => barSeek(STATE, x))}
+    onPointerCancel={() => barDragEnd(true, (x) => barSeek(STATE, x))} />;
 }
 
 function Lyrics() {

@@ -22,7 +22,7 @@ import { useShortcuts } from '../components/ShortcutsContext';
 
 function Toggle({ label, k }: { label: string; k: PrefKey }) {
   const v = useUi((s) => (s as unknown as Record<string, boolean>)[k]);
-  return <Checkbox label={label} checked={!!v} onChange={(e) => setPref(k, e.target.checked)} />;
+  return <Checkbox label={label} checked={!!v} onChange={(e) => setPref(STATE, k, e.target.checked)} />;
 }
 
 function RenderScaleSelect({ selected }: { selected: number }) {
@@ -38,7 +38,7 @@ function RenderScaleSelect({ selected }: { selected: number }) {
   return <Select
     options={opt}
     selectedOption={selected}
-    onChange={(value) => { setPref('rscale', +value) }}
+    onChange={(value) => { setPref(STATE, 'rscale', +value) }}
   />;
 }
 
@@ -53,7 +53,7 @@ function RendererSelect({ selected }: { selected: string }) {
   return <Select
     options={opt}
     selectedOption={selected}
-    onChange={(value) => { setPref('hwRenderer', String(value)) }}
+    onChange={(value) => { setPref(STATE, 'hwRenderer', String(value)) }}
   />;
 }
 
@@ -62,7 +62,7 @@ function LaneColorsEditor() {
   const colors = useUi((s) => s.laneColors);
 
   const setColor = (i: number, hex: string) =>
-    setPref('laneColors', colors.map((c, j) => (j === i ? hex : c)));
+    setPref(STATE, 'laneColors', colors.map((c, j) => (j === i ? hex : c)));
 
   return <div className="row">
     <label>{laneColorsTitle}</label>
@@ -70,7 +70,7 @@ function LaneColorsEditor() {
       {colors.map((c, i) =>
         <input key={i} type="color" value={c} onChange={(e) => setColor(i, e.target.value)} />
       )}
-      <button className="nudge" onClick={() => setPref('laneColors', [...LANE])}>{resetColorsTitle}</button>
+      <button className="nudge" onClick={() => setPref(STATE, 'laneColors', [...LANE])}>{resetColorsTitle}</button>
     </div>
   </div>;
 }
@@ -86,11 +86,11 @@ function HighwayContent() {
   return <div className='col'>
     <div className="row">
       <label htmlFor="fSpeed">{noteSpeedTitle}<span className="rv" id="rvSpeed">{speed}%</span></label>
-      <Slider id="fSpeed" min={60} max={200} value={speed} changeValue={(v) => setPref('speed', v / 100)} />
+      <Slider id="fSpeed" min={60} max={200} value={speed} changeValue={(v) => setPref(STATE, 'speed', v / 100)} />
     </div>
     <div className="row">
       <label htmlFor="fCam">{cameraSpeedTitle}<span className="rv" id="rvCam">{cam}%</span></label>
-      <Slider id="fCam" min={30} max={250} value={cam} changeValue={(v) => setPref('camRate', v / 100)} />
+      <Slider id="fCam" min={30} max={250} value={cam} changeValue={(v) => setPref(STATE, 'camRate', v / 100)} />
     </div>
     <LaneColorsEditor />
     <Toggle label={beatLinesTitle} k="showCells" />
@@ -128,7 +128,7 @@ function PerformanceContent() {
     <Checkbox
       label={`${autoResolutionTitle} ${auto && dyn < 0.999 ? Math.round(dyn * 100) + '%' : ''}`}
       checked={auto}
-      onChange={(e) => { resetAutoResolution(); setPref('autoScale', e.target.checked); resize(); }}
+      onChange={(e) => { resetAutoResolution(STATE); setPref(STATE, 'autoScale', e.target.checked); resize(STATE); }}
     />
   </div>
 }

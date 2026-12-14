@@ -32,7 +32,7 @@ export function useGlobalInput() {
       if (t.id !== "hw") return;
       e.preventDefault();
       STATE.zoom = clamp(STATE.zoom * (e.deltaY < 0 ? 1.06 : 0.94), 0.55, 3);
-      ui.set({ zoom: STATE.zoom }); savePrefs();
+      ui.set({ zoom: STATE.zoom }); savePrefs(STATE);
     };
     const unlock = () => { unlockAudio(); };
     window.addEventListener('wheel', onWheel, { passive: false });

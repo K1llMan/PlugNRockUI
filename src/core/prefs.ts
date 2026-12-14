@@ -1,6 +1,6 @@
 import { defaultLocale } from "intlayer";
 
-import { STATE, updGeom } from './state';
+import { updGeom, type EngineState } from './state';
 import { ui } from './store';
 import { clamp } from './util';
 import { LANE } from './const';
@@ -49,33 +49,33 @@ export type PrefKey = keyof typeof PREFS;
 export const getStorageItem = (): Record<string, unknown> => JSON.parse(localStorage.getItem(storageItemName) || '{}') || {};
 
 let timer = 0;
-export function savePrefs() {
+export function savePrefs(state: EngineState) {
   clearTimeout(timer);
   timer = window.setTimeout(() => {
     const o: Record<string, unknown> = {};
     for (const k in PREFS) 
-      o[k] = STATE[k];
+      o[k] = state[k];
     try { 
       localStorage.setItem(storageItemName, JSON.stringify(o)); 
     } catch { /* приватный режим */ }
   }, 350);
 }
-export async function loadPrefs() {
+export async function loadPrefs(state: EngineState) {
   try {
     let p: Record<string, unknown> | null = null;
 
     if (!p) 
       p = getStorageItem();
     for (const k in PREFS) {
-      const v = p![k], cur = STATE[k];
+      const v = p![k], cur = state[k];
       if (Array.isArray(cur)) {
-        if (Array.isArray(v) && v.every((x) => typeof x === 'string')) STATE[k] = v;
+        if (Array.isArray(v) && v.every((x) => typeof x === 'string')) state[k] = v;
         continue;
       }
       if (typeof v !== typeof cur) 
         continue;
       const r = PREFS[k];
-      STATE[k] = r && !Array.isArray(r) ? 
+      state[k] = r && !Array.isArray(r) ? 
         (
           typeof r === 'string' 
           ? v || r
@@ -84,62 +84,62 @@ export async function loadPrefs() {
         : v;
     }
   } catch { /* значения по умолчанию */ }
-  pushPrefs();
+  pushPrefs(state);
 }
-export function pushPrefs() {
+export function pushPrefs(state: EngineState) {
   ui.set({
-    noteSpeed: Math.round(STATE.speed * 100), 
-    camRate: Math.round(STATE.camRate * 100), 
-    zoom: STATE.zoom,
-    master: Math.round(STATE.master * 100), 
-    clickLevel: Math.round(STATE.clickLevel * 100), 
-    synthLevel: Math.round(STATE.synthLevel * 100),
-    muted: STATE.muted, 
-    clickOn: STATE.clickOn, 
-    synthOn: STATE.synthOn, 
-    showCells: STATE.showCells, 
-    showNums: STATE.showNums,
-    showLabels: STATE.showLabels, 
-    showLyrics: STATE.showLyrics, 
-    autoPan: STATE.autoPan, 
-    showFingers: STATE.showFingers,
-    invert: STATE.invert, 
-    lefty: STATE.lefty, 
-    showChord: STATE.showChord, 
-    showDiagram: STATE.showDiagram, 
-    showHit: STATE.showHit,
-    fx: STATE.fx, 
-    autoScale: STATE.autoScale, 
-    rscale: STATE.rscale, 
-    hwRenderer: STATE.hwRenderer,
-    tabView: STATE.tabView,
-    locale: STATE.locale,
-    autoPitch: STATE.autoPitch,
-    guitarVolume: STATE.guitarVolume,
-    guitarVolumeBalance: STATE.guitarVolumeBalance,
-    laneColors: STATE.laneColors
+    noteSpeed: Math.round(state.speed * 100), 
+    camRate: Math.round(state.camRate * 100), 
+    zoom: state.zoom,
+    master: Math.round(state.master * 100), 
+    clickLevel: Math.round(state.clickLevel * 100), 
+    synthLevel: Math.round(state.synthLevel * 100),
+    muted: state.muted, 
+    clickOn: state.clickOn, 
+    synthOn: state.synthOn, 
+    showCells: state.showCells, 
+    showNums: state.showNums,
+    showLabels: state.showLabels, 
+    showLyrics: state.showLyrics, 
+    autoPan: state.autoPan, 
+    showFingers: state.showFingers,
+    invert: state.invert, 
+    lefty: state.lefty, 
+    showChord: state.showChord, 
+    showDiagram: state.showDiagram, 
+    showHit: state.showHit,
+    fx: state.fx, 
+    autoScale: state.autoScale, 
+    rscale: state.rscale, 
+    hwRenderer: state.hwRenderer,
+    tabView: state.tabView,
+    locale: state.locale,
+    autoPitch: state.autoPitch,
+    guitarVolume: state.guitarVolume,
+    guitarVolumeBalance: state.guitarVolumeBalance,
+    laneColors: state.laneColors
   });
   updGeom(); 
-  resize();
+  resize(state);
 }
-export function setPref(key: PrefKey, value: number | boolean | string | string[]) {
-  STATE[key] = value;
+export function setPref(state: EngineState, key: PrefKey, value: number | boolean | string | string[]) {
+  state[key] = value;
   switch (key) {
-    case 'master': if (!STATE.muted && AUDIO.gain) AUDIO.gain.gain.value = STATE.master; break;
-    case 'muted': if (AUDIO.gain) AUDIO.gain.gain.value = STATE.muted ? 0 : STATE.master; break;
-    case 'clickLevel': if (AUDIO.gainClick) AUDIO.gainClick.gain.value = STATE.clickLevel; break;
-    case 'synthLevel': if (SYNTH.out) SYNTH.out.gain.value = STATE.synthLevel; break;
-    case 'clickOn': if (STATE.clickOn) syncBeats(); break;
-    case 'synthOn': STATE.synthOn ? SYNTH.sync() : SYNTH.kill(); break;
-    case 'rscale': resize(); break;
-    case 'autoScale': STATE.dynScale = 1; resize(); break;
+    case 'master': if (!state.muted && AUDIO.gain) AUDIO.gain.gain.value = state.master; break;
+    case 'muted': if (AUDIO.gain) AUDIO.gain.gain.value = state.muted ? 0 : state.master; break;
+    case 'clickLevel': if (AUDIO.gainClick) AUDIO.gainClick.gain.value = state.clickLevel; break;
+    case 'synthLevel': if (SYNTH.out) SYNTH.out.gain.value = state.synthLevel; break;
+    case 'clickOn': if (state.clickOn) syncBeats(); break;
+    case 'synthOn': state.synthOn ? SYNTH.sync() : SYNTH.kill(); break;
+    case 'rscale': resize(state); break;
+    case 'autoScale': state.dynScale = 1; resize(state); break;
     case 'speed': updGeom(); break;
-    case 'guitarVolume': TauriContext.GuitarHost.setVolume(STATE.guitarVolume); break;
-    case 'guitarVolumeBalance': TauriContext.GuitarHost.setVolumeBalance(STATE.guitarVolumeBalance); break;
-    case 'tabView': if (!value) resize(); break;
+    case 'guitarVolume': TauriContext.GuitarHost.setVolume(state.guitarVolume); break;
+    case 'guitarVolumeBalance': TauriContext.GuitarHost.setVolumeBalance(state.guitarVolumeBalance); break;
+    case 'tabView': if (!value) resize(state); break;
     default: break;
   }
 
-  pushPrefs(); 
-  savePrefs();
+  pushPrefs(state); 
+  savePrefs(state);
 }

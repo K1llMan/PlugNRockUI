@@ -30,8 +30,8 @@ export async function processSource(source: IFileSource) {
     } catch { /* без звука */ }
 
     let song: LoadedSong | null = null;
-    cleared = fadeTo(0).then(() => { 
-      restChart(); 
+    cleared = fadeTo(STATE, 0).then(() => { 
+      restChart(STATE); 
       STATE.visTo = 1; 
       ui.set({ title: source.name, artist: 'opening…', album: '' }); 
     });
@@ -58,17 +58,17 @@ export async function processSource(source: IFileSource) {
       LOCAL.stems = song.stems;
       if (old.startsWith('blob:') && old !== LOCAL.cover) 
         setTimeout(() => URL.revokeObjectURL(old), 2000);
-      await showSong();
+      await showSong(STATE);
       return;
     }
     LOCAL.payload = null; 
     LOCAL.audio = null; 
     LOCAL.stems = null;
     await cleared; 
-    await showSong();
+    await showSong(STATE);
   } catch (err) {
     let back = false;
-    try { await cleared; await showSong(true); back = true; } catch { /* песни не было */ }
+    try { await cleared; await showSong(STATE, true); back = true; } catch { /* песни не было */ }
     notice(`${noticeMessages.cantOpen} ${(err as Error).message}`);
     setTimeout(idle, 8000);
     if (!back) { ui.set({ title: noticeMessages.noSongTitle, artist: noticeMessages.noSongInfoHint }); showHint(true); }

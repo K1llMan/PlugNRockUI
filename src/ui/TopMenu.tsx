@@ -12,6 +12,7 @@ import { Select } from '../components/Select';
 import { AppTour } from "../components/AppTour";
 
 import { setPref } from '../core/prefs';
+import { STATE } from '../core/state';
 import { ui, useUi } from '../core/store';
 
 import { extractMetadataBatch } from "../core/files/worker/cdlcWorker";
@@ -35,7 +36,7 @@ function LocaleSelector({ locale }: { locale: string }) {
     selectedOption={locale}
     onChange={(value) => {
       setLocale(value);
-      setPref('locale', value);
+      setPref(STATE, 'locale', value);
     }}
     options={availableLocales.map((localeItem) => {
       return {

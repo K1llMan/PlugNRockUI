@@ -1,5 +1,5 @@
 import { FING_IN, FONT, FW, INLAY, NUM_FADE0, NUM_FADE1, PITCH, VIB_AMP, VIB_HZ, YLO, ZFAR } from '../core/const';
-import { G, STATE } from '../core/state';
+import { G, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, shade, sstep, tint } from '../core/util';
 import { ctx, dpr, glow, quad, rr, seg, W, H } from './surface';
 import type { RasterGradient } from './raster';
@@ -10,7 +10,7 @@ import { selRange, SEL } from '../core/loop';
 import { HOLD_MS } from '../core/const';
 import type { ChordEv, Hold, RAnchor, RNote } from '../types';
 
-export const nameY = () => YLO + STATE.nStr * PITCH;
+export const nameY = (state: EngineState) => YLO + state.nStr * PITCH;
 export const numFadeIn = (fs: number) => sstep(clamp((fs - NUM_FADE0) / (NUM_FADE1 - NUM_FADE0), 0, 1));
 export function noteX(n: RNote, u: number, zoneMid: number) {
   const tgt = n.sl > 0 ? n.sl : n.slu > 0 ? n.slu : 0;
@@ -97,14 +97,14 @@ export function drawTail(n: RNote, t: number, y: number, col: string, zoneMid: n
   for (let i = 1; i < R.length; i++) ctx.lineTo(R[i].x, R[i].y);
   ctx.stroke();
 }
-export function chordName(name: string, tl: { x: number; y: number }, sc: number, _a: number, ax: Axes | null) {
+export function chordName(state: EngineState, name: string, tl: { x: number; y: number }, sc: number, _a: number, ax: Axes | null) {
   const fs = sc * FW * 0.62, a = numFadeIn(fs);
   if (a <= 0.01) return;
-  const sp = textSprite(name, fs, '#eef1f3', null), k = fs / sp.q, tw = (sp.tw || 0) * k;
-  if (STATE.lefty) stamp(sp, tl.x, tl.y, k, a, ax, Math.min(W - tw - 10, tl.x + fs * 0.45) - tl.x + tw / 2, -fs * 0.36);
+  const sp = textSprite(state, name, fs, '#eef1f3', null), k = fs / sp.q, tw = (sp.tw || 0) * k;
+  if (state.lefty) stamp(sp, tl.x, tl.y, k, a, ax, Math.min(W - tw - 10, tl.x + fs * 0.45) - tl.x + tw / 2, -fs * 0.36);
   else stamp(sp, tl.x, tl.y, k, a, ax, Math.max(tw + 10, tl.x - fs * 0.45) - tl.x - tw / 2, -fs * 0.36);
 }
-export function drawChordBox(ev: ChordEv, x0: number, x1: number, yTop: number, z: number, a: number, near: number) {
+export function drawChordBox(state: EngineState, ev: ChordEv, x0: number, x1: number, yTop: number, z: number, a: number, near: number) {
   const bl = camera.project(x0, 0, z), br = camera.project(x1, 0, z), tr = camera.project(x1, yTop, z), tl = camera.project(x0, yTop, z);
   if (!bl || !br || !tr || !tl) return;
   const lw = clamp(bl.s * FW * 0.085, 1.2, 9), muted = !!(ev.mute || ev.pm);
@@ -114,7 +114,7 @@ export function drawChordBox(ev: ChordEv, x0: number, x1: number, yTop: number, 
   ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(br.x, br.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(tl.x, tl.y); ctx.closePath();
   ctx.fillStyle = muted ? `rgba(10,56,70,${((ev.rep ? 0.45 : 0.35) * a).toFixed(3)})` : `rgba(30,200,220,${((ev.rep ? 0.16 : 0.1) * a).toFixed(3)})`;
   ctx.fill();
-  if (!muted && lw > 2.5 && near > 0.5) glow('#2fe6ff', (bl.x + br.x) / 2, (bl.y + tl.y) / 2, Math.abs(br.x - bl.x) * 0.75, Math.abs(bl.y - tl.y) * 0.95, 0.1 * a * near);
+  if (!muted && lw > 2.5 && near > 0.5) glow(state, '#2fe6ff', (bl.x + br.x) / 2, (bl.y + tl.y) / 2, Math.abs(br.x - bl.x) * 0.75, Math.abs(bl.y - tl.y) * 0.95, 0.1 * a * near);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.strokeStyle = `rgba(${rim},${(rimK * a).toFixed(3)})`; ctx.lineWidth = ev.rep ? lw * 0.55 : lw;
   ctx.beginPath(); seg(bl, tl); seg(br, tr); ctx.stroke();
@@ -125,13 +125,13 @@ export function drawChordBox(ev: ChordEv, x0: number, x1: number, yTop: number, 
   }
   ctx.lineCap = 'butt';
   if (!ev.rep && ev.name && ev.hold !== 2 && !(ev.hold === 1 && ev.landed)) {
-    const p = camera.project(x0, nameY(), z);
-    if (p) chordName(ev.name, p, p.s, a, camera.neckAxes(x0, nameY(), z));
+    const p = camera.project(x0, nameY(state), z);
+    if (p) chordName(state, ev.name, p, p.s, a, camera.neckAxes(x0, nameY(state), z));
   }
 }
 export interface WorldPill { g: string; x: number; ya: number; yb: number; yt: number; k: number }
-export function fingerPills(t: number, yOf: (s: number) => number): WorldPill[] {
-  const Hd = STATE.holds, k = lowerBound(Hd, 'in0', t + 1e-6) - 1;
+export function fingerPills(state: EngineState, t: number, yOf: (s: number) => number): WorldPill[] {
+  const Hd = state.holds, k = lowerBound(Hd, 'in0', t + 1e-6) - 1;
   if (k < 0) return [];
   const h = Hd[k], nx = Hd[k + 1], e = PITCH * 0.2;
   const geo = (m: Hold['pills'][number], kk: number): WorldPill => {
@@ -154,7 +154,7 @@ export function fingerPills(t: number, yOf: (s: number) => number): WorldPill[] 
   if (t > h.t1 && !(nx && nx.link)) kk = clamp(1 - (t - h.t1) / FING_IN, 0, 1);
   return kk > 0.01 ? h.pills.map((m) => geo(m, kk)) : [];
 }
-export function drawPill(pa: { x: number; y: number }, pb: { x: number; y: number }, pt: { x: number; y: number }, r: number, txt: string, a: number, ax: Axes | null) {
+export function drawPill(state: EngineState, pa: { x: number; y: number }, pb: { x: number; y: number }, pt: { x: number; y: number }, r: number, txt: string, a: number, ax: Axes | null) {
   const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x);
   ctx.globalAlpha = a; ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -165,13 +165,13 @@ export function drawPill(pa: { x: number; y: number }, pb: { x: number; y: numbe
   ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = Math.max(3, r * 0.34); ctx.stroke();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.4, r * 0.15); ctx.stroke();
   ctx.globalAlpha = 1;
-  label(txt, pt.x, pt.y, r * 1.7, '#fff', a, null, ax);
+  label(state, txt, pt.x, pt.y, r * 1.7, '#fff', a, null, ax);
 }
 export const BARS = { x0: 0, x1: 1, top: 0, h: 1 };
-export function drawPhraseBars(t: number, off: number) {
+export function drawPhraseBars(state: EngineState, t: number, off: number) {
   BARS.x0 = W * 0.126; BARS.x1 = W * 0.895;
   BARS.h = clamp(H * 0.066, 22, 76); BARS.top = Math.max(8, H * 0.048);
-  const ph = STATE.phrases, D = STATE.duration || 0;
+  const ph = state.phrases, D = state.duration || 0;
   if (!ph.length || D <= 0) return;
   const base = BARS.top + BARS.h, span = BARS.x1 - BARS.x0;
   const tick = Math.max(2, Math.round(BARS.h * 0.065)), lineY = base + Math.max(1, Math.round(tick * 0.6));
@@ -206,8 +206,8 @@ export function drawPhraseBars(t: number, off: number) {
   }
   const lw = Math.max(1.5, BARS.h * 0.035), foot = BARS.h * 0.1, yb = lineY + tick + foot * 0.6;
   const dr = SEL.drag && sel && (SEL.drag.moved || performance.now() - SEL.drag.t0 >= HOLD_MS);
-  const pinA = dr ? ph[sel![0]].t0 : STATE.loop && STATE.loopB > 0 ? STATE.loopA - off : null;
-  const pinB = dr ? ph[sel![1]].t1 : STATE.loop && STATE.loopB > 0 ? STATE.loopB - off : null;
+  const pinA = dr ? ph[sel![0]].t0 : state.loop && state.loopB > 0 ? state.loopA - off : null;
+  const pinB = dr ? ph[sel![1]].t1 : state.loop && state.loopB > 0 ? state.loopB - off : null;
   if (pinB !== null) {
     const xe = X(pinB) - gap * 0.5;
     ctx.strokeStyle = ctx.fillStyle = '#38c8ee'; ctx.lineWidth = lw;
@@ -228,7 +228,7 @@ export function drawPhraseBars(t: number, off: number) {
     ctx.lineTo(xp + pw / 2, py + ph2 * 0.85); ctx.lineTo(xp, py + ph2 * 1.25); ctx.lineTo(xp - pw / 2, py + ph2 * 0.85);
     ctx.closePath(); ctx.fill();
   }
-  const tcs = STATE.tones.changes;
+  const tcs = state.tones.changes;
   if (tcs.length) {
     const r = clamp(BARS.h * 0.1, 3, 6.5), y0 = BARS.top - r * 2.1;
     ctx.fillStyle = '#ffe9a8';
@@ -240,41 +240,41 @@ export function drawPhraseBars(t: number, off: number) {
     ctx.globalAlpha = 1;
   }
 }
-export function drawHitLight(t: number) {
+export function drawHitLight(state: EngineState, t: number) {
   const r = clamp(H * 0.0105, 5, 11), cx = (BARS.x0 + BARS.x1) / 2;
   const cy = BARS.top + BARS.h + Math.max(2, Math.round(BARS.h * 0.055)) * 2 + r * 2.1;
   const k = hitFlash(t);
-  if (k > 0) glow('#49e9ff', cx, cy, r * 4.5, r * 4.5, 0.95 * k);
+  if (k > 0) glow(state, '#49e9ff', cx, cy, r * 4.5, r * 4.5, 0.95 * k);
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = '#0a0d11'; ctx.fill();
   if (k > 0) { ctx.globalAlpha = k; ctx.fillStyle = '#e6fdff'; ctx.fill(); ctx.globalAlpha = 1; }
   ctx.lineWidth = Math.max(1.2, r * 0.22);
   ctx.strokeStyle = k > 0 ? `rgba(120,240,255,${(0.45 + 0.55 * k).toFixed(3)})` : '#3b4753';
   ctx.stroke();
 }
-export const inBars = (x: number, y: number) => STATE.phrases.length > 0 && y >= BARS.top - 8 && y <= BARS.top + BARS.h + 14 && x >= BARS.x0 - 3 && x <= BARS.x1 + 3;
-export function barAt(x: number) {
-  const ph = STATE.phrases, D = STATE.duration || 1;
-  const tc = clamp((x - BARS.x0) / (BARS.x1 - BARS.x0), 0, 1) * D - STATE.offMs / 1000;
+export const inBars = (state: EngineState, x: number, y: number) => state.phrases.length > 0 && y >= BARS.top - 8 && y <= BARS.top + BARS.h + 14 && x >= BARS.x0 - 3 && x <= BARS.x1 + 3;
+export function barAt(state: EngineState, x: number) {
+  const ph = state.phrases, D = state.duration || 1;
+  const tc = clamp((x - BARS.x0) / (BARS.x1 - BARS.x0), 0, 1) * D - state.offMs / 1000;
   let i = 0; while (i < ph.length - 1 && ph[i].t1 <= tc) i++;
   return i;
 }
-export const barSeek = (x: number) => clamp((x - BARS.x0) / (BARS.x1 - BARS.x0), 0, 1) * (STATE.duration || 0);
+export const barSeek = (state: EngineState, x: number) => clamp((x - BARS.x0) / (BARS.x1 - BARS.x0), 0, 1) * (state.duration || 0);
 
-export function drawChordDiagram(t: number, curA: RAnchor) {
-  const Hd = STATE.holds, k = lowerBound(Hd, 't', t + 1e-6) - 1;
+export function drawChordDiagram(state: EngineState, t: number, curA: RAnchor) {
+  const Hd = state.holds, k = lowerBound(Hd, 't', t + 1e-6) - 1;
   if (k < 0) return;
   const h = Hd[k], nx = Hd[k + 1];
   if (!h.frets || !h.frets.some((f) => f >= 0)) return;
   let a = nx && nx.link ? (t < nx.t ? 1 : 0) : clamp((h.t1 + 0.3 - t) / 0.3, 0, 1);
-  a *= STATE.vis; if (a <= 0.01) return;
-  const nS = STATE.nStr, fr = h.frets, fretted = fr.filter((f) => f > 0);
+  a *= state.vis; if (a <= 0.01) return;
+  const nS = state.nStr, fr = h.frets, fretted = fr.filter((f) => f > 0);
   const lo = fretted.length ? Math.min(...fretted) : 1, hi = fretted.length ? Math.max(...fretted) : 1;
   const base = hi <= 5 ? 1 : lo, nF = clamp(hi - base + 1, 4, 7);
   const cw = clamp(H * 0.055, 22, 58), sp = cw * 0.44;
   const x0 = W * 0.08, yName = Math.max(H * 0.335, BARS.top + BARS.h + cw * 2.2);
   const gx = x0 + cw * 0.75, gy = yName + cw * 0.62, gw = nF * cw, gh = (nS - 1) * sp;
-  const MX = STATE.lefty ? (x: number) => 2 * gx + gw - x : (x: number) => x;
-  const padR = STATE.lefty ? cw * 0.85 : cw * 0.45;
+  const MX = state.lefty ? (x: number) => 2 * gx + gw - x : (x: number) => x;
+  const padR = state.lefty ? cw * 0.85 : cw * 0.45;
   const xl = fretX(curA.fret - 1), xr = fretX(Math.min(24, curA.fret + curA.width - 1));
   for (let i = 0; i <= 8 && a > 0.3; i++) for (const xx of [xl, xr]) {
     const p = camera.project(xx, 0, -ZFAR * i / 8);
@@ -292,9 +292,9 @@ export function drawChordDiagram(t: number, curA: RAnchor) {
     ctx.strokeStyle = nut ? '#e9e2cf' : '#58626e'; ctx.lineWidth = nut ? Math.max(3, cw * 0.12) : 1.5;
     ctx.beginPath(); ctx.moveTo(x, gy - sp * 0.25); ctx.lineTo(x, gy + gh + sp * 0.25); ctx.stroke();
   }
-  const yS = (s: number) => gy + (STATE.invert ? nS - 1 - s : s) * sp;
+  const yS = (s: number) => gy + (state.invert ? nS - 1 - s : s) * sp;
   for (let s = 0; s < nS; s++) {
-    const used = fr[s] >= 0, col = STATE.laneColors[s] || '#9aa7b2', y = yS(s);
+    const used = fr[s] >= 0, col = state.laneColors[s] || '#9aa7b2', y = yS(s);
     ctx.strokeStyle = used ? col : rgba(col, 0.28); ctx.lineWidth = used ? Math.max(1.6, cw * 0.055) : 1.2;
     ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke();
     const mx = MX(gx - cw * 0.42), r = sp * 0.3;
@@ -325,7 +325,7 @@ export function drawChordDiagram(t: number, curA: RAnchor) {
     if (!(f > 0) || f < base || f >= base + nF) continue;
     const m = pills.find((q) => q.f === f && s >= q.s0 && s <= q.s1);
     if (m && m.s1 !== m.s0) continue;
-    const x = cellX(f), y = yS(s), col = STATE.laneColors[s] || '#9aa7b2';
+    const x = cellX(f), y = yS(s), col = state.laneColors[s] || '#9aa7b2';
     ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2);
     ctx.fillStyle = shade(col, 0.62); ctx.fill();
     ctx.strokeStyle = tint(col, 0.55); ctx.lineWidth = Math.max(1.4, R * 0.2); ctx.stroke();

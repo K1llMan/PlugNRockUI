@@ -86,7 +86,7 @@ export class CameraController {
     const zc = dx * cam.fx + dy * cam.fy + dz * cam.fz;
     if (zc < 0.03) return null;
     const s = cam.k / zc;
-    return { x: cam.cx + (STATE.lefty ? -1 : 1) * (dx * cam.rx + dy * cam.ry + dz * cam.rz) * s, y: cam.cy - (dx * cam.ux + dy * cam.uy + dz * cam.uz) * s, s };
+    return { x: cam.cx + (this.state.lefty ? -1 : 1) * (dx * cam.rx + dy * cam.ry + dz * cam.rz) * s, y: cam.cy - (dx * cam.ux + dy * cam.uy + dz * cam.uz) * s, s };
   }
   /** Экранные оси грифа в точке (вдоль лада и вдоль струн); null — если точка невидима. */
   neckAxes(x: number, y: number, z: number): Axes | null {
@@ -94,7 +94,7 @@ export class CameraController {
     if (!p || !q || !u) return null;
     const lx = Math.hypot(q.x - p.x, q.y - p.y), ly = Math.hypot(p.x - u.x, p.y - u.y);
     if (lx < 0.5 || ly < 0.5) return null;
-    const k = STATE.lefty ? -1 : 1;
+    const k = this.state.lefty ? -1 : 1;
     return { ex: [k * (q.x - p.x) / lx, k * (q.y - p.y) / lx], ey: [(p.x - u.x) / ly, (p.y - u.y) / ly] };
   }
 

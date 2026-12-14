@@ -141,7 +141,7 @@ function StemSelect({ stems, selected }: { stems: { id: string }[], selected: st
     <Select
       options={opt}
       selectedOption={selected}
-      onChange={(value) => { void changeStem(value); }}
+      onChange={(value) => { void changeStem(STATE, value); }}
     />
   </div>
 }
@@ -208,8 +208,8 @@ export default function Bar() {
       <div id="tools">
         <div className="stack">
           <div className="vol">
-            <button className={'ib' + (s.muted ? ' on' : '')} id="bMute" title={shortcuts.tooltip('mute')} onClick={() => setPref('muted', !STATE.muted)}><IconMute on={s.muted} /></button>
-            <Slider min={0} max={100} value={s.master} changeValue={(v) => setPref('master', v / 100)} />
+            <button className={'ib' + (s.muted ? ' on' : '')} id="bMute" title={shortcuts.tooltip('mute')} onClick={() => setPref(STATE, 'muted', !STATE.muted)}><IconMute on={s.muted} /></button>
+            <Slider min={0} max={100} value={s.master} changeValue={(v) => setPref(STATE, 'master', v / 100)} />
             <span className="val" id="lMaster">{s.master}</span>
           </div>
           <div className="vol" id="spd">
@@ -220,13 +220,13 @@ export default function Bar() {
         </div>
         <div className="stack">
           <div className="vol">
-            <button className={'ib' + (s.clickOn ? ' on' : '')} id="bClick" title={shortcuts.tooltip('metronome')} onClick={() => setPref('clickOn', !STATE.clickOn)}><IconClick /></button>
-            <Slider min={0} max={100} value={s.clickLevel} changeValue={(v) => setPref('clickLevel', v / 100)} />
+            <button className={'ib' + (s.clickOn ? ' on' : '')} id="bClick" title={shortcuts.tooltip('metronome')} onClick={() => setPref(STATE, 'clickOn', !STATE.clickOn)}><IconClick /></button>
+            <Slider min={0} max={100} value={s.clickLevel} changeValue={(v) => setPref(STATE, 'clickLevel', v / 100)} />
             <span className="val" id="lClick">{s.clickLevel}</span>
           </div>
           <div className="vol">
-            <button className={'ib' + (s.synthOn ? ' on' : '')} id="bSynth" title={shortcuts.tooltip('noteSynth')} onClick={() => setPref('synthOn', !STATE.synthOn)}><IconSynth /></button>
-            <Slider min={0} max={100} value={s.synthLevel} changeValue={(v) => setPref('synthLevel', v / 100)} />
+            <button className={'ib' + (s.synthOn ? ' on' : '')} id="bSynth" title={shortcuts.tooltip('noteSynth')} onClick={() => setPref(STATE, 'synthOn', !STATE.synthOn)}><IconSynth /></button>
+            <Slider min={0} max={100} value={s.synthLevel} changeValue={(v) => setPref(STATE, 'synthLevel', v / 100)} />
             <span className="val" id="lSynth">{s.synthLevel}</span>
           </div>
         </div>

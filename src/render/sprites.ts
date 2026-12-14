@@ -1,5 +1,5 @@
 import { FONT } from '../core/const';
-import { STATE } from '../core/state';
+import type { EngineState } from '../core/state';
 import { clamp } from '../core/util';
 import { rgba, shade, tint } from '../core/util';
 import { ctx, dpr, onDprChange, rr } from './surface';
@@ -14,9 +14,9 @@ function sprCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingCon
   c.width = Math.max(1, Math.ceil(w * dpr)); c.height = Math.max(1, Math.ceil(h * dpr));
   const g = c.getContext('2d')!; g.scale(dpr, dpr); return [c, g];
 }
-export function textSprite(txt: string, size: number, color: string, glowCol?: string | null): Sprite {
+export function textSprite(state: EngineState, txt: string, size: number, color: string, glowCol?: string | null): Sprite {
   const q = size <= 14 ? Math.ceil(size) : size <= 30 ? Math.ceil(size / 2) * 2 : Math.ceil(size / 4) * 4;
-  const gl = glowCol && STATE.fx ? glowCol : '';
+  const gl = glowCol && state.fx ? glowCol : '';
   const key = `${txt}|${q}|${color}|${gl}|${dpr}`;
   let sp = TEXT.get(key); if (sp) return sp;
   if (TEXT.size > 1200) TEXT.clear();
@@ -41,9 +41,9 @@ export function stamp(sp: Sprite, x: number, y: number, k: number, a: number, ax
   } else ctx.drawImage(sp.c, x + ox - sp.cx * k, y + oy - sp.cy * k, w, h);
   ctx.globalAlpha = 1;
 }
-export function label(txt: string, x: number, y: number, size: number, color: string, a: number, glowCol?: string | null, ax?: Axes | null) {
+export function label(state: EngineState, txt: string, x: number, y: number, size: number, color: string, a: number, glowCol?: string | null, ax?: Axes | null) {
   if (a <= 0.004 || size < 1) return;
-  const sp = textSprite(txt, size, color, glowCol);
+  const sp = textSprite(state, txt, size, color, glowCol);
   stamp(sp, x, y, size / sp.q, a, ax);
 }
 export const SK = { x: 0, y: 1, on: false };
@@ -58,7 +58,7 @@ export function headFrame(x: number, y: number, ang: number) {
   if (SK.on) ctx.transform(c, s, SK.x, SK.y, x, y); else ctx.transform(c, s, -s, c, x, y);
 }
 const SIZES = [3, 4, 5.5, 7.5, 10, 13, 17, 22, 28, 36, 46, 60, 80, 110];
-export function drawHead(x: number, y: number, ang: number, hw: number, hh: number, col: string, n: RNote, a: number, gk: number) {
+export function drawHead(state: EngineState, x: number, y: number, ang: number, hw: number, hh: number, col: string, n: RNote, a: number, gk: number) {
   if (a <= 0.004) return;
   const c0 = Math.cos(ang), s0 = Math.sin(ang), ex = SK.on ? SK.x : -s0, ey = SK.on ? SK.y : c0;
   const tech = n.pm || n.mt || n.hm || n.hp || n.ho || n.po || n.tp || n.ac || n.bn > 0;
@@ -68,7 +68,7 @@ export function drawHead(x: number, y: number, ang: number, hw: number, hh: numb
     ctx.fillRect(-hw, -Math.max(0.8, hh), hw * 2, Math.max(1.6, hh * 2));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; return;
   }
-  const marks = STATE.showLabels;
+  const marks = state.showLabels;
   let q = SIZES[SIZES.length - 1];
   for (const v of SIZES) if (v >= hw) { q = v; break; }
   const bend = n.bn > 0 ? (n.bn < 1.5 ? 1 : n.bn < 2.5 ? 2 : 3) : 0;
