@@ -5,7 +5,7 @@ import { useHTMLRenderer } from "react-intlayer/html";
 import { useUi } from '../core/store';
 import { onFrame } from '../core/store';
 import { STATE, chartTime } from '../core/state';
-import { attachCanvas, resize } from '../render/surface';
+import { SURFACE } from '../render/surface';
 import { attachHighway } from '../render/highway';
 import { barAt, barSeek, inBars } from '../render/parts';
 import { SEL, barDragEnd, barDragMove, barDragStart, clearLoopBars } from '../core/loop';
@@ -24,9 +24,9 @@ function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
   useEffect(() => {
     // Смена типа контекста на том же элементе невозможна — перемонтирование
     // canvas выполняется по key={renderer} в Stage, поэтому эффект намеренно [].
-    attachCanvas(ref.current!, STATE, renderer);
+    SURFACE.attach(ref.current!, renderer);
     attachHighway(ref.current!, STATE);
-    const r = () => resize(STATE);
+    const r = () => SURFACE.resize();
     window.addEventListener('resize', r);
     return () => window.removeEventListener('resize', r);
   }, []);

@@ -1,8 +1,7 @@
 import { FING_MOVE, FING_Z, FW, GREY_NOTE, INLAY, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
 import { G, type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, sstep, sustained } from '../core/util';
-import { ctx, dpr, glow, rr } from './surface';
-import type { Pt } from './surface';
+import { SURFACE, type Pt } from './surface';
 import type { Raster, RasterGradient } from './raster';
 import { camera, fretMid, fretX } from './camera';
 import { drawHead, headFrame, label, setSkew } from './sprites';
@@ -80,7 +79,7 @@ interface View {
  * Конструктор принимает canvas, конфигурацию и объект состояния; `draw(dt)`
  * выполняет кадр как последовательность независимых проходов (см. draw).
  * Примечание: общие примитивы (parts/sprites/surface) рисуют в тот же 2D-контекст,
- * поэтому canvas должен быть тем же элементом, что передан в attachCanvas.
+ * поэтому canvas должен быть тем же элементом, что передан в surface.attach.
  */
 export class Highway {
   readonly canvas: HTMLCanvasElement;
@@ -105,8 +104,8 @@ export class Highway {
 
   constructor(canvas: HTMLCanvasElement, cfg: HighwayConfig, state: EngineState, guitarHost: GuitarHostWsClient) {
     this.canvas = canvas;
-    // Общий растр создаёт surface.attachCanvas (тот же canvas); parts/sprites рисуют в него же.
-    this.ctx = ctx;
+    // Общий растр создаёт surface.attach (тот же canvas); parts/sprites рисуют в него же.
+    this.ctx = SURFACE.ctx;
     this.cfg = cfg;
     this.state = state;
     this.notesDetector = new NotesDetector(state, guitarHost);
@@ -197,7 +196,7 @@ export class Highway {
     if (a <= 0.01 || rx <= 0 || ry <= 0) return;
     const c = this.ctx;
     c.save(); c.globalCompositeOperation = 'lighter';
-    glow(this.state, col, x, y, rx, ry, clamp(a, 0, 1));
+    SURFACE.glow(col, x, y, rx, ry, clamp(a, 0, 1));
     c.restore();
   }
 
@@ -222,7 +221,7 @@ export class Highway {
     const st = this.state, c = this.ctx;
     this.syncSize();
     const W = this.W, H = this.H;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.setTransform(SURFACE.dpr, 0, 0, SURFACE.dpr, 0, 0);
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
     c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
     if (!st.all.length && !st.resting) {
@@ -341,7 +340,7 @@ export class Highway {
   private drawBackdrop(v: View) {
     const mid = (fretX(v.curA.fret - 1) + fretX(Math.min(this.cfg.maxFret, v.curA.fret + v.curA.width - 1))) / 2;
     const p = v.P(mid, 0, -ZFAR);
-    if (p) glow(this.state, '#0a3a6a', p.x, p.y + v.H * 0.05, v.W * 0.3, v.H * 0.2, 0.55);
+    if (p) SURFACE.glow('#0a3a6a', p.x, p.y + v.H * 0.05, v.W * 0.3, v.H * 0.2, 0.55);
   }
 
   /** Бирюзовые линии ладов, уходящие вглубь. */
@@ -814,7 +813,7 @@ export class Highway {
       c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(cc.x, cc.y); c.lineTo(e.x, e.y); c.closePath(); c.stroke();
       c.globalAlpha = 1;
       const mx = (a.x + b.x) / 2, my = (a.y + e.y) / 2, rw = Math.abs(b.x - a.x);
-      if (d < 0.9) glow(this.state, col, mx, my, rw * 0.6, Math.max(6, a.s * PITCH * 1.2), 0.3 * (1 - d / 0.9) * al);
+      if (d < 0.9) SURFACE.glow(col, mx, my, rw * 0.6, Math.max(6, a.s * PITCH * 1.2), 0.3 * (1 - d / 0.9) * al);
       if (lit > 0.01) {
         this.hotGlow(this.lite(hue, 0.45), mx, my, rw * 0.8, Math.max(8, a.s * PITCH * 2.4), (0.55 * lit + 0.5 * hb) * al);
         this.hotRing(mx, my, 0, rw * 0.5, Math.max(3, a.s * PITCH * 0.5), hb * al, hue);
@@ -842,7 +841,7 @@ export class Highway {
     }
     setSkew(v.P(xc, y + PITCH * 0.4, z), v.P(xc, y - PITCH * 0.4, z));
     const gk = sstep(1 - d / 1.4);
-    if (gk > 0.01 && !grey) glow(this.state, col, cx, cy, hw * 2.3, hh * 3.6, 0.4 * gk * gk * al, true);
+    if (gk > 0.01 && !grey) SURFACE.glow(col, cx, cy, hw * 2.3, hh * 3.6, 0.4 * gk * gk * al, true);
     if (lit > 0.01) {
       this.hotGlow(this.lite(hue, 0.4), cx, cy, hw * (2.8 + 1.2 * hb), hh * (4.4 + 2.0 * hb), (0.6 * lit + 0.7 * hb) * al);
       const pb = v.P(xc, 0, z);
@@ -887,9 +886,9 @@ export class Highway {
       const sk = setSkew(v.P(xc, yy + PITCH * 0.4, 0), v.P(xc, yy - PITCH * 0.4, 0));
       let hw = Math.hypot(pl.x - pr.x, pl.y - pr.y) / 2, hh = sk > 0 ? sk / 2 : hw * (PITCH * 0.4) / (FW * 0.34);
       let a: number;
-      if (held) { a = 1; glow(this.state, col, cx, cy, hw * 2.6, hh * 4.2, 0.55); }
+      if (held) { a = 1; SURFACE.glow(col, cx, cy, hw * 2.6, hh * 4.2, 0.55); }
       else if (d >= 0) a = 0.25 + 0.75 * (1 - d / 0.75);
-      else { const k = clamp(-d / 0.22, 0, 1); a = 1 - k; hw *= 1 + 0.3 * k; hh *= 1 + 0.22 * k; glow(this.state, col, cx, cy, hw * 2.8, hh * 4.6, 0.75 * (1 - k)); }
+      else { const k = clamp(-d / 0.22, 0, 1); a = 1 - k; hw *= 1 + 0.3 * k; hh *= 1 + 0.22 * k; SURFACE.glow(col, cx, cy, hw * 2.8, hh * 4.6, 0.75 * (1 - k)); }
       if (lit > 0.01) {
         a = Math.max(a, lit);
         this.hotGlow(this.lite(hue, 0.45), cx, cy, hw * (3.0 + 1.4 * hb), hh * (5.0 + 2.4 * hb), (0.65 * lit + 0.8 * hb) * st.vis);
@@ -898,7 +897,7 @@ export class Highway {
       }
       c.save(); headFrame(cx, cy, rot);
       c.globalAlpha = clamp(a * st.vis, 0, 1); c.lineJoin = 'round';
-      rr(-hw, -hh, hw * 2, hh * 2, hh * 0.3, c);
+      SURFACE.rr(-hw, -hh, hw * 2, hh * 2, hh * 0.3, c);
       if (held || d < 0 || lit > 0.01) { c.fillStyle = rgba(col, clamp((held ? 0.45 : 0.35) + 0.4 * lit, 0, 1)); c.fill(); }
       c.strokeStyle = held || d < 0.12 ? this.lite(col, 0.55) : col;
       c.lineWidth = Math.max(1.5, hh * (0.34 + 0.3 * lit)); c.stroke();

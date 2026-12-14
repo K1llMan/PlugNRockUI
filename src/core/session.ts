@@ -5,7 +5,7 @@ import { AUDIO, loadAudio, pause, play, seek, setWaiting } from './audio';
 import { buildPhrases, loadSongData, resetLyricTold, selectArrangement, resetHud, applyOffset } from './chart';
 import { SEL } from './loop';
 import { REST_HEAD_START } from './const';
-import { resize } from '../render/surface';
+import { SURFACE } from '../render/surface';
 import { camera } from '../render/camera';
 import { FRAMES } from './frame';
 import { SYNTH } from './synth';
@@ -88,7 +88,7 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
   if (q.has('off')) applyOffset(Math.max(-60000, Math.min(60000, Math.round(parseFloat(q.get('off')!) || 0))));
   const cum = +(state.meta.note_offset_ms || 0);
   ui.set({ offMsg: cum ? `this pack has already been shifted ${cum > 0 ? '+' : ''}${cum} ms in total` : 'Positive offset = chart later than the audio.' });
-  resize(state);
+  SURFACE.resize();
   FRAMES.start();
   busy(noticeMessages.decodingAudio);
   try {
@@ -170,7 +170,7 @@ export async function boot(state: EngineState) {
     initGuitarHostHandlers();
 
     restChart(state);
-    resize(state);
+    SURFACE.resize();
     FRAMES.start();
 
     idle();

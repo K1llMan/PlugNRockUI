@@ -7,7 +7,7 @@ import { LANE } from './const';
 import { AUDIO } from './audio';
 import { SYNTH } from './synth';
 import { syncBeats } from './audio';
-import { resize } from '../render/surface';
+import { SURFACE } from '../render/surface';
 import { TauriContext } from './tauri/tauriContext';
 
 const storageItemName = 'plugNRock.prefs';
@@ -120,7 +120,7 @@ export function pushPrefs(state: EngineState) {
     laneColors: state.laneColors
   });
   updGeom(); 
-  resize(state);
+  SURFACE.resize();
 }
 export function setPref(state: EngineState, key: PrefKey, value: number | boolean | string | string[]) {
   state[key] = value;
@@ -131,12 +131,12 @@ export function setPref(state: EngineState, key: PrefKey, value: number | boolea
     case 'synthLevel': if (SYNTH.out) SYNTH.out.gain.value = state.synthLevel; break;
     case 'clickOn': if (state.clickOn) syncBeats(); break;
     case 'synthOn': state.synthOn ? SYNTH.sync() : SYNTH.kill(); break;
-    case 'rscale': resize(state); break;
-    case 'autoScale': state.dynScale = 1; resize(state); break;
+    case 'rscale': SURFACE.resize(); break;
+    case 'autoScale': state.dynScale = 1; SURFACE.resize(); break;
     case 'speed': updGeom(); break;
     case 'guitarVolume': TauriContext.GuitarHost.setVolume(state.guitarVolume); break;
     case 'guitarVolumeBalance': TauriContext.GuitarHost.setVolumeBalance(state.guitarVolumeBalance); break;
-    case 'tabView': if (!value) resize(state); break;
+    case 'tabView': if (!value) SURFACE.resize(); break;
     default: break;
   }
 

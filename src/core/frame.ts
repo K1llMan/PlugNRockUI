@@ -5,7 +5,7 @@ import { SYNTH } from './synth';
 import { sectionAt, updateHud } from './chart';
 import { LOOP_LEAD } from './const';
 import { draw } from '../render/highway';
-import { resize } from '../render/surface';
+import { SURFACE } from '../render/surface';
 
 const STEPS = [1, 0.85, 0.72, 0.6, 0.5];
 
@@ -26,14 +26,14 @@ class AutoResolution {
     const i = STEPS.findIndex((v) => v <= state.dynScale + 0.001);
     if (this.low >= 1 && i < STEPS.length - 1) {
       if (now - this.upAt < 4000) { this.ceil = STEPS[i + 1]; this.ceilUntil = now + 30000; }
-      state.dynScale = STEPS[i + 1]; this.low = this.high = 0; resize(state);
+      state.dynScale = STEPS[i + 1]; this.low = this.high = 0; SURFACE.resize();
     } else if (this.high >= 4 && i > 0) {
       if (now > this.ceilUntil) this.ceil = 1;
       if (STEPS[i - 1] <= this.ceil + 0.001) {
         state.dynScale = STEPS[i - 1];
         this.low = this.high = 0;
         this.upAt = now;
-        resize(state);
+        SURFACE.resize();
       }
     }
   }
