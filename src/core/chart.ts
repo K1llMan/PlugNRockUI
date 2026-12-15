@@ -5,7 +5,7 @@ import { clamp, lowerBound, mkNote, chordLabel } from './util';
 import { FING_GAP, FING_IN, FING_MOVE, HOLD_GAP, LYR_GAP, LYR_LEAD, NAMED_TUNINGS, NOTE_NAMES, OPEN_BASS, OPEN_GTR, REPEAT_GAP } from './const';
 import { SYNTH, SynthTrack } from './synth';
 import { clearLoopBars, SEL } from './loop';
-import { syncBeats } from './audio';
+import { ENGINE } from './audio';
 import { CAMERA } from '../render/camera';
 import { GuitarTuning, TuningUtils } from './tuningUtils';
 import { TauriContext } from './tauri/tauriContext';
@@ -251,7 +251,7 @@ export function loadSongData(d: SongPayload) {
 export function applyOffset(ms: number) {
   STATE.offMs = Math.round(ms); ui.set({ offMs: STATE.offMs }); resetHud();
   if (STATE.clickOn)
-    syncBeats();
+    ENGINE.syncBeats();
 
   SYNTH.kill();
   SYNTH.sync();

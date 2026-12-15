@@ -4,9 +4,8 @@ import { updGeom, type EngineState } from './state';
 import { ui } from './store';
 import { clamp } from './util';
 import { LANE } from './const';
-import { AUDIO } from './audio';
+import { ENGINE } from './audio';
 import { SYNTH } from './synth';
-import { syncBeats } from './audio';
 import { SURFACE } from '../render/surface';
 import { TauriContext } from './tauri/tauriContext';
 
@@ -125,11 +124,11 @@ export function pushPrefs(state: EngineState) {
 export function setPref(state: EngineState, key: PrefKey, value: number | boolean | string | string[]) {
   state[key] = value;
   switch (key) {
-    case 'master': if (!state.muted && AUDIO.gain) AUDIO.gain.gain.value = state.master; break;
-    case 'muted': if (AUDIO.gain) AUDIO.gain.gain.value = state.muted ? 0 : state.master; break;
-    case 'clickLevel': if (AUDIO.gainClick) AUDIO.gainClick.gain.value = state.clickLevel; break;
+    case 'master': if (!state.muted && ENGINE.gain) ENGINE.gain.gain.value = state.master; break;
+    case 'muted': if (ENGINE.gain) ENGINE.gain.gain.value = state.muted ? 0 : state.master; break;
+    case 'clickLevel': if (ENGINE.gainClick) ENGINE.gainClick.gain.value = state.clickLevel; break;
     case 'synthLevel': if (SYNTH.out) SYNTH.out.gain.value = state.synthLevel; break;
-    case 'clickOn': if (state.clickOn) syncBeats(); break;
+    case 'clickOn': if (state.clickOn) ENGINE.syncBeats(); break;
     case 'synthOn': state.synthOn ? SYNTH.sync() : SYNTH.kill(); break;
     case 'rscale': SURFACE.resize(); break;
     case 'autoScale': state.dynScale = 1; SURFACE.resize(); break;

@@ -1,7 +1,8 @@
 import type { Arrangement, SongPayload } from '../types';
 import type { EngineState } from './state';
 import { ui, busy, idle, notice, showHint, lockInput } from './store';
-import { AUDIO, loadAudio, pause, play, seek, setWaiting } from './audio';
+import { ENGINE } from './audio';
+import { LOCAL } from './songSource';
 import { buildPhrases, loadSongData, resetLyricTold, selectArrangement, resetHud, applyOffset } from './chart';
 import { SEL } from './loop';
 import { REST_HEAD_START } from './const';
@@ -12,19 +13,6 @@ import { SYNTH } from './synth';
 import { loadPrefs } from './prefs';
 import { TauriContext } from './tauri/tauriContext';
 import { getLocaleDict } from './util';
-
-export const LOCAL: {
-  payload: SongPayload | null;
-  cover: string;
-  audio: Blob | null;
-  stems: Map<string, Blob> | null;
-} =
-{
-  payload: null,
-  cover: '',
-  audio: null,
-  stems: null
-};
 
 let firstSong = true;
 
@@ -42,7 +30,7 @@ export function restChart(state: EngineState) {
   state.lyrics = []; state.lyrPairs = []; state.beats = []; state.sections = [];
   state.tones = { base: '', changes: [], names: {} };
   state.anchors = [{ t: 0, fret: 6, width: 4, row: false }];
-  state.maxSus = 0; state.capo = 0; state.resting = true; state.time = 0; AUDIO.offset = 0;
+  state.maxSus = 0; state.capo = 0; state.resting = true; state.time = 0; ENGINE.offset = 0;
   SEL.i0 = SEL.i1 = -1; SEL.drag = null;
   state.loop = false; state.loopSel = false; state.loopB = 0;
   resetHud();
@@ -56,8 +44,8 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
   busy(noticeMessages.readingChart);
   const d: SongPayload = LOCAL.payload!;
   if ((d as unknown as { error?: string }).error) throw new Error((d as unknown as { error: string }).error);
-  if (AUDIO.playing) pause();
-  AUDIO.buf = null; AUDIO.offset = 0; AUDIO.playing = false;
+  if (ENGINE.playing) ENGINE.pause();
+  ENGINE.buf = null; ENGINE.offset = 0; ENGINE.playing = false;
   state.time = 0; state.playing = false; state.offMs = 0; state.bpm = 0; state.loopB = 0; state.loop = false; state.loopSel = false;
   SYNTH.kill();
   resetLyricTold();
@@ -83,7 +71,7 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
   selectArrangement(0); CAMERA.keepOnLoad = false;
   const q = new URLSearchParams(firstSong ? location.search : ''); firstSong = false;
   if (q.has('arr')) selectArrangement(Math.min(parseInt(q.get('arr')!, 10) || 0, Math.max(0, state.arrs.length - 1)));
-  if (q.has('t')) seek(Math.min(parseFloat(q.get('t')!) || 0, Math.max(0, state.duration - 0.1)));
+  if (q.has('t')) ENGINE.seek(Math.min(parseFloat(q.get('t')!) || 0, Math.max(0, state.duration - 0.1)));
   if (q.has('cfg')) ui.set({ cfgOpen: true });
   if (q.has('off')) applyOffset(Math.max(-60000, Math.min(60000, Math.round(parseFloat(q.get('off')!) || 0))));
   const cum = +(state.meta.note_offset_ms || 0);
@@ -92,7 +80,7 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
   FRAMES.start();
   busy(noticeMessages.decodingAudio);
   try {
-    await loadAudio('');
+    await ENGINE.load('');
     buildPhrases();
     ui.set({ duration: state.duration, tabRev: ui.get().tabRev + 1 });
   }
@@ -105,15 +93,15 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
   SYNTH.setAll(d.arrangements.map((v: Arrangement) => ({ a: v })));
   SYNTH.solo(null);
 
-  if (AUDIO.silent) {
+  if (ENGINE.silent) {
     notice(noticeMessages.noAudio);
     setTimeout(idle, 7000);
   }
   if (noPlay || q.has('paused'))
     return;
-  play();
-  if (AUDIO.ctx && AUDIO.ctx.state === 'suspended') {
-    setWaiting(true);
+  ENGINE.play();
+  if (ENGINE.ctx && ENGINE.ctx.state === 'suspended') {
+    ENGINE.setWaiting(true);
     notice(noticeMessages.ready);
   }
 }
@@ -121,12 +109,12 @@ export async function changeStem(state: EngineState, id: string) {
   const noticeMessages = getLocaleDict('notice');
 
   const keep = state.time, was = state.playing;
-  pause();
+  ENGINE.pause();
   busy(noticeMessages.decodingAudio);
-  try { await loadAudio(id); } finally { idle(); }
-  seek(Math.min(keep, state.duration - 0.05));
+  try { await ENGINE.load(id); } finally { idle(); }
+  ENGINE.seek(Math.min(keep, state.duration - 0.05));
   ui.set({ stemId: id });
-  if (was) play();
+  if (was) ENGINE.play();
 }
 export async function saveOffset(state: EngineState) {
   const ms = state.offMs;

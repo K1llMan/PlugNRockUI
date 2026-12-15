@@ -5,7 +5,7 @@ import { useUi, onFrame } from '../core/store';
 import { buildTabLayout, tabTimeAt } from '../tab/model';
 import { createTabDom, tabFollow, tabSvg, type TabDom } from '../tab/svg';
 import { STATE } from '../core/state';
-import { seek } from '../core/audio';
+import { ENGINE } from '../core/audio';
 import { inputLocked } from '../core/store';
 
 export default function TabView() {
@@ -53,7 +53,7 @@ export default function TabView() {
       const t = tabTimeAt(layout, row, e.clientX - r.left);
       if (dom.current) 
         dom.current.holdUntil = 0;
-      seek(Math.max(0, t - 0.05 + STATE.offMs / 1000));
+      ENGINE.seek(Math.max(0, t - 0.05 + STATE.offMs / 1000));
     }}>
     <div id="tabpage" style={{ height: layout ? layout.height : undefined }}>
       {layout ? <div ref={host} dangerouslySetInnerHTML={{ __html: html }} /> : <div className="tabempty">{tabOpen}</div>}

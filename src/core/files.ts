@@ -1,10 +1,11 @@
 import { open } from '@tauri-apps/plugin-dialog';
 
 import type { LoadedSong } from '../types';
-import { LOCAL, showSong, restChart, fadeTo, cameraAtRest } from './session';
+import { showSong, restChart, fadeTo, cameraAtRest } from './session';
+import { LOCAL } from './songSource';
 import { STATE, FLAGS } from './state';
 import { ui, busy, idle, notice, lockInput, showHint } from './store';
-import { audioInit, AUDIO, pause, fadeOutPlaying } from './audio';
+import { ENGINE } from './audio';
 import { FileAdapters } from './files/adapters';
 import { processCDLC } from './files/worker/cdlcWorker';
 import type { IFileSource } from './files/interfaces';
@@ -20,13 +21,13 @@ export async function processSource(source: IFileSource) {
   lockInput(true);
   let cleared: Promise<void> = Promise.resolve();
   try {
-    const faded = await fadeOutPlaying();
+    const faded = await ENGINE.fadeOutPlaying();
     if (STATE.playing) 
-      pause();
+      ENGINE.pause();
     showHint(false);
     try { 
-      audioInit(); 
-      AUDIO.ctx!.resume(); 
+      ENGINE.init(); 
+      ENGINE.ctx!.resume(); 
     } catch { /* без звука */ }
 
     let song: LoadedSong | null = null;

@@ -2,7 +2,7 @@ import { STATE } from './state';
 import { ui } from './store';
 import { HOLD_MS, LOOP_LEAD } from './const';
 import { clamp } from './util';
-import { play, seek } from './audio';
+import { ENGINE } from './audio';
 import { sectionAt } from './chart';
 
 export const SEL = { i0: -1, i1: -1, drag: null as null | { a: number; b: number; t0: number; moved: boolean; x: number } };
@@ -11,7 +11,7 @@ export function selRange(): [number, number] | null {
   if (d && (d.moved || performance.now() - d.t0 >= HOLD_MS)) return [Math.min(d.a, d.b), Math.max(d.a, d.b)];
   return SEL.i0 >= 0 && SEL.i1 < STATE.phrases.length ? [SEL.i0, SEL.i1] : null;
 }
-export function loopStartAt(audioT: number) { seek(Math.max(0, audioT - LOOP_LEAD)); if (!STATE.playing) play(); }
+export function loopStartAt(audioT: number) { ENGINE.seek(Math.max(0, audioT - LOOP_LEAD)); if (!STATE.playing) ENGINE.play(); }
 export function setLoopBars(i0: number, i1: number) {
   const ph = STATE.phrases, off = STATE.offMs / 1000;
   if (!ph[i0] || !ph[i1]) return;
@@ -41,5 +41,5 @@ export function barDragEnd(cancelled: boolean, seekTo: (x: number) => number) {
   const ph = STATE.phrases, off = STATE.offMs / 1000;
   if (held) setLoopBars(Math.min(d.a, d.b), Math.max(d.a, d.b));
   else if (SEL.i0 >= 0) loopStartAt(ph[clamp(d.a, SEL.i0, SEL.i1)].t0 + off);
-  else seek(seekTo(d.x));
+  else ENGINE.seek(seekTo(d.x));
 }

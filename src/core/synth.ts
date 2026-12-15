@@ -1,4 +1,4 @@
-import { AUDIO, songTime } from './audio';
+import { ENGINE } from './audio';
 import { STATE } from './state';
 import { clamp, lowerBound, mkNote, sustained } from './util';
 import { HARMONIC, OPEN_BASS, OPEN_GTR } from './const';
@@ -172,7 +172,7 @@ export class SynthTrack {
   }
 
   private applyGain(ramp = 0.02) {
-    const g = this.gain, c = AUDIO.ctx;
+    const g = this.gain, c = ENGINE.ctx;
     if (!g || !c) return;
     const t = c.currentTime;
     g.gain.cancelScheduledValues(t);
@@ -195,7 +195,7 @@ export class SynthTrack {
 
   pump(now: number, ct: number, bus: Bus) {
     if (this.muted || this.idx >= this.events.length) return;
-    const c = AUDIO.ctx!;
+    const c = ENGINE.ctx!;
     const dest = this.node(c, bus.out);
     const E = this.events, ahead = AHEAD * STATE.rate;
 
@@ -210,7 +210,7 @@ export class SynthTrack {
   }
 
   kill() {
-    const c = AUDIO.ctx;
+    const c = ENGINE.ctx;
     if (!c || !this.voices.length) { this.voices = []; return; }
     const ct = c.currentTime;
     for (const v of this.voices) {
@@ -229,7 +229,7 @@ export class SynthTrack {
   /* ---- один голос (бывшая функция voice) ---- */
 
   private voice(e: SynEvent, when: number, bus: Bus, dest: AudioNode) {
-    const c = AUDIO.ctx!, n = e.n, t0 = when + e.o * STRUM;
+    const c = ENGINE.ctx!, n = e.n, t0 = when + e.o * STRUM;
     const soft = n.ho || n.po || n.tp || n.linked;
     const level = (0.3 / Math.sqrt(e.k)) * (n.ac ? 1.3 : 1) * (soft ? 0.72 : 1);
 
@@ -324,7 +324,7 @@ export class Synth {
 
   /** ленивая инициализация общей шины (пересоздаётся при смене AudioContext) */
   init(): Bus | null {
-    const c = AUDIO.ctx;
+    const c = ENGINE.ctx;
     if (!c) return null;
     if (this.bus && this.ctx === c) return this.bus;
     for (const t of this.tracks.values()) t.detach();
@@ -341,7 +341,7 @@ export class Synth {
     if (!t) { t = new SynthTrack(id, o); this.tracks.set(id, t); }
     else t.configure(o);
     t.build(a, o.notes, o.chords);
-    if (AUDIO.playing) t.sync(songTime() - STATE.offMs / 1000 - 0.03);
+    if (ENGINE.playing) t.sync(ENGINE.songTime() - STATE.offMs / 1000 - 0.03);
     this.publish();
     return t;
   }
@@ -380,7 +380,7 @@ export class Synth {
 
   /** мастер-громкость синтеза (STATE.synthLevel) */
   setMaster(v: number) {
-    const g = this.bus?.out, c = AUDIO.ctx;
+    const g = this.bus?.out, c = ENGINE.ctx;
     if (!g || !c) return;
     const t = c.currentTime;
     g.gain.cancelScheduledValues(t);
@@ -389,16 +389,16 @@ export class Synth {
   }
 
   sync() {
-    const t = songTime() - STATE.offMs / 1000 - 0.03;
+    const t = ENGINE.songTime() - STATE.offMs / 1000 - 0.03;
     for (const tr of this.tracks.values()) tr.sync(t);
   }
 
   pump() {
-    const c = AUDIO.ctx;
-    if (!STATE.synthOn || !AUDIO.playing || !c || c.state !== 'running' || !this.tracks.size) return;
+    const c = ENGINE.ctx;
+    if (!STATE.synthOn || !ENGINE.playing || !c || c.state !== 'running' || !this.tracks.size) return;
     const bus = this.init();
     if (!bus) return;
-    const now = songTime() - STATE.offMs / 1000, ct = c.currentTime;
+    const now = ENGINE.songTime() - STATE.offMs / 1000, ct = c.currentTime;
     for (const tr of this.tracks.values()) tr.pump(now, ct, bus);
   }
 

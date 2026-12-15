@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { CommandItem } from "./shortcutsUtils";
 import { KeyboardKey } from "./keyboardKeys";
 import { ui } from "./store";
-import { seek, togglePlay } from "./audio";
+import { ENGINE } from "./audio";
 import { applyOffset, sectionAt, selectArrangement } from "./chart";
 import { STATE } from "./state";
 import { setPref } from "./prefs";
@@ -53,7 +53,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             title: commandTitles.playPause,
             defaultKey: KeyboardKey.Space,
             when: undefined,
-            action: togglePlay
+            action: () => ENGINE.togglePlay()
         },
         {
             id: 'restart',
@@ -61,7 +61,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             title: commandTitles.restart,
             defaultKey: KeyboardKey.KeyR,
             when: undefined,
-            action: () => seek(0)
+            action: () => ENGINE.seek(0)
         },
         {
             id: 'prevSection',
@@ -71,7 +71,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             when: undefined,
             action: () => {
                 const s = sectionAt(STATE.time - 0.25);
-                seek(s ? (s.start > STATE.time - 0.6 ? (sectionAt(s.start - 0.1) || s).start : s.start) : 0);
+                ENGINE.seek(s ? (s.start > STATE.time - 0.6 ? (sectionAt(s.start - 0.1) || s).start : s.start) : 0);
             }
         },
         {
@@ -83,9 +83,9 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             action: () => {
                 const x = sectionAt(STATE.time + 0.05);
                 if (x && x.idx + 1 < STATE.sections.length)
-                    seek(STATE.sections[x.idx + 1].time);
+                    ENGINE.seek(STATE.sections[x.idx + 1].time);
                 else
-                    seek(STATE.duration - 0.05);
+                    ENGINE.seek(STATE.duration - 0.05);
             }
         },
         {
@@ -143,7 +143,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.ArrowLeft,
             when: undefined,
             action: () => {
-                seek(STATE.time - 1);
+                ENGINE.seek(STATE.time - 1);
             }
         },
         {
@@ -153,7 +153,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: `${KeyboardKey.Shift}+${KeyboardKey.ArrowLeft}`,
             when: undefined,
             action: () => {
-                seek(STATE.time - 5);
+                ENGINE.seek(STATE.time - 5);
             }
         },
         {
@@ -163,7 +163,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.ArrowRight,
             when: undefined,
             action: () => {
-                seek(STATE.time + 1);
+                ENGINE.seek(STATE.time + 1);
             }
         },
         {
@@ -173,7 +173,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: `${KeyboardKey.Shift}+${KeyboardKey.ArrowRight}`,
             when: undefined,
             action: () => {
-                seek(STATE.time + 5);
+                ENGINE.seek(STATE.time + 5);
             }
         },
         {

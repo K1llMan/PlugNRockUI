@@ -1,6 +1,6 @@
 import { FLAGS, chartTime, STATE, type EngineState } from './state';
 import { emitFrame, ui } from './store';
-import { songTime, seek, pump } from './audio';
+import { ENGINE } from './audio';
 import { SYNTH } from './synth';
 import { sectionAt, updateHud } from './chart';
 import { LOOP_LEAD } from './const';
@@ -72,7 +72,7 @@ export class FrameLoop {
     }
 
     const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
-    state.time = songTime();
+    state.time = ENGINE.songTime();
     this.stepVisibility(dt);
     this.stepLoop();
 
@@ -81,7 +81,7 @@ export class FrameLoop {
 
     emitFrame(state.time);
     updateHud(state.time, chartTime());
-    pump();
+    ENGINE.pump();
     SYNTH.pump();
 
     this.acc += dt;
@@ -112,7 +112,7 @@ export class FrameLoop {
       const s = sectionAt(state.time); if (s) { state.loopA = s.start; state.loopB = s.end; }
     }
     if (state.loopB && state.time >= state.loopB - 0.02)
-      seek(Math.max(0, state.loopA - LOOP_LEAD));
+      ENGINE.seek(Math.max(0, state.loopA - LOOP_LEAD));
   }
 }
 

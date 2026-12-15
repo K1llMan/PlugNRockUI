@@ -14,7 +14,7 @@ import { HoverCover } from '../components/HoverCover';
 import { useUi, onFrame } from '../core/store';
 import { STATE } from '../core/state';
 import { clamp, fmt, secColor, secLabel } from '../core/util';
-import { seek, setSongSpeed } from '../core/audio';
+import { ENGINE } from '../core/audio';
 import { sectionAt, toneKeyAt, toneLabel } from '../core/chart';
 import { selectArrangement } from '../core/chart';
 import { setPref } from '../core/prefs';
@@ -53,7 +53,7 @@ function SeekBar() {
   }, [sections, duration, offMs]);
   const D = duration || (STATE.beats.length ? STATE.beats[STATE.beats.length - 1].time + 2 : 1), off = offMs / 1000;
   const cells = sections.map((s, i) => ({ s, i, t0: Math.max(0, s.time + off), t1: i + 1 < sections.length ? sections[i + 1].time + off : D })).filter((c) => c.t1 > c.t0);
-  const seekTo = (cx: number) => { const r = tl.current!.getBoundingClientRect(); seek(clamp((cx - r.left) / r.width, 0, 1) * (STATE.duration || 0)); };
+  const seekTo = (cx: number) => { const r = tl.current!.getBoundingClientRect(); ENGINE.seek(clamp((cx - r.left) / r.width, 0, 1) * (STATE.duration || 0)); };
 
   return <div id="seek">
     <div className="t" id="tcur" ref={curT}>0:00</div>
@@ -213,8 +213,8 @@ export default function Bar() {
             <span className="val" id="lMaster">{s.master}</span>
           </div>
           <div className="vol" id="spd">
-            <button className="ib" id="bSpeed" title={songSpeedHint} onClick={() => { void setSongSpeed(1); }}><IconSpeed /></button>
-            <Slider min={20} max={100} value={s.songRate} changeValue={(v) => { void setSongSpeed(v / 100); }} />
+            <button className="ib" id="bSpeed" title={songSpeedHint} onClick={() => { void ENGINE.setSongSpeed(1); }}><IconSpeed /></button>
+            <Slider min={20} max={100} value={s.songRate} changeValue={(v) => { void ENGINE.setSongSpeed(v / 100); }} />
             <span className="val" id="lSpeed">{s.songRate}%</span>
           </div>
         </div>

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 
 import { STATE } from '../core/state';
 import { ui, inputLocked } from '../core/store';
-import { unlockAudio } from '../core/audio';
+import { ENGINE } from '../core/audio';
 import { savePrefs } from '../core/prefs';
 import { clamp } from '../core/util';
 import { processSource } from '../core/files';
@@ -18,7 +18,7 @@ export function useGlobalInput() {
       const k = e.key;
       if (el.tagName === 'INPUT' && k.startsWith('Arrow'))
         return;
-      if (unlockAudio())
+      if (ENGINE.unlock())
         return;
     };
     window.addEventListener('keydown', onKey);
@@ -34,7 +34,7 @@ export function useGlobalInput() {
       STATE.zoom = clamp(STATE.zoom * (e.deltaY < 0 ? 1.06 : 0.94), 0.55, 3);
       ui.set({ zoom: STATE.zoom }); savePrefs(STATE);
     };
-    const unlock = () => { unlockAudio(); };
+    const unlock = () => { ENGINE.unlock(); };
     window.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('pointerdown', unlock, true);
     return () => { window.removeEventListener('wheel', onWheel); window.removeEventListener('pointerdown', unlock, true); };
