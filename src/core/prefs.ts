@@ -5,7 +5,6 @@ import { ui } from './store';
 import { clamp } from './util';
 import { LANE } from './const';
 import { ENGINE } from './audio';
-import { SYNTH } from './synth';
 import { SURFACE } from '../render/surface';
 import { TauriContext } from './tauri/tauriContext';
 
@@ -127,9 +126,9 @@ export function setPref(state: EngineState, key: PrefKey, value: number | boolea
     case 'master': if (!state.muted && ENGINE.gain) ENGINE.gain.gain.value = state.master; break;
     case 'muted': if (ENGINE.gain) ENGINE.gain.gain.value = state.muted ? 0 : state.master; break;
     case 'clickLevel': if (ENGINE.gainClick) ENGINE.gainClick.gain.value = state.clickLevel; break;
-    case 'synthLevel': if (SYNTH.out) SYNTH.out.gain.value = state.synthLevel; break;
+    case 'synthLevel': if (ENGINE.synth.out) ENGINE.synth.out.gain.value = state.synthLevel; break;
     case 'clickOn': if (state.clickOn) ENGINE.syncBeats(); break;
-    case 'synthOn': state.synthOn ? SYNTH.sync() : SYNTH.kill(); break;
+    case 'synthOn': state.synthOn ? ENGINE.synth.sync() : ENGINE.synth.kill(); break;
     case 'rscale': SURFACE.resize(); break;
     case 'autoScale': state.dynScale = 1; SURFACE.resize(); break;
     case 'speed': updGeom(); break;

@@ -3,7 +3,7 @@ import { STATE, currentArr } from './state';
 import { ui } from './store';
 import { clamp, lowerBound, mkNote, chordLabel } from './util';
 import { FING_GAP, FING_IN, FING_MOVE, HOLD_GAP, LYR_GAP, LYR_LEAD, NAMED_TUNINGS, NOTE_NAMES, OPEN_BASS, OPEN_GTR, REPEAT_GAP } from './const';
-import { SYNTH, SynthTrack } from './synth';
+import { SynthTrack } from './synth';
 import { clearLoopBars, SEL } from './loop';
 import { ENGINE } from './audio';
 import { CAMERA } from '../render/camera';
@@ -111,7 +111,7 @@ export function selectArrangement(i: number) {
   buildHolds(tpl);
 
   // Установка громкости треков синтезатора
-  SYNTH.list()
+  ENGINE.synth.list()
     .forEach((t: SynthTrack) => {
       let isCurArr = t.arrangement?.name == a.name;
       let isBass = /bass/i.test(t.arrangement?.name || '');
@@ -253,8 +253,8 @@ export function applyOffset(ms: number) {
   if (STATE.clickOn)
     ENGINE.syncBeats();
 
-  SYNTH.kill();
-  SYNTH.sync();
+  ENGINE.synth.kill();
+  ENGINE.synth.sync();
 
   if (STATE.loopSel && SEL.i0 >= 0 && STATE.phrases[SEL.i1]) {
     STATE.loopA = Math.max(0, STATE.phrases[SEL.i0].t0 + STATE.offMs / 1000);

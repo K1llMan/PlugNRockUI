@@ -9,7 +9,6 @@ import { REST_HEAD_START } from './const';
 import { SURFACE } from '../render/surface';
 import { CAMERA } from '../render/camera';
 import { FRAMES } from './frame';
-import { SYNTH } from './synth';
 import { loadPrefs } from './prefs';
 import { TauriContext } from './tauri/tauriContext';
 import { getLocaleDict } from './util';
@@ -47,7 +46,7 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
   if (ENGINE.playing) ENGINE.pause();
   ENGINE.buf = null; ENGINE.offset = 0; ENGINE.playing = false;
   state.time = 0; state.playing = false; state.offMs = 0; state.bpm = 0; state.loopB = 0; state.loop = false; state.loopSel = false;
-  SYNTH.kill();
+  ENGINE.synth.kill();
   resetLyricTold();
   resetHud();
   ui.set({ playing: false, loop: false, loopSel: false, offMs: 0, lyricError: '' });
@@ -90,8 +89,8 @@ export async function showSong(state: EngineState, noPlay?: boolean) {
     setTimeout(idle, 6000); return;
   }
   idle();
-  SYNTH.setAll(d.arrangements.map((v: Arrangement) => ({ a: v })));
-  SYNTH.solo(null);
+  ENGINE.synth.setAll(d.arrangements.map((v: Arrangement) => ({ a: v })));
+  ENGINE.synth.solo(null);
 
   if (ENGINE.silent) {
     notice(noticeMessages.noAudio);

@@ -2,7 +2,7 @@ import { STATE, type EngineState } from './state';
 import { ui, idle, busy } from './store';
 import { clamp, getLocaleDict } from './util';
 import { LOOP_LEAD } from './const';
-import { SYNTH, type Synth } from './synth';
+import { Synth } from './synth';
 import { LOCAL } from './songSource';
 import { CAMERA, type CameraController } from '../render/camera';
 
@@ -14,7 +14,6 @@ export type AudioContextFactory = () => AudioContext;
 /** Все зависимости AudioEngine, внедряемые через конструктор. */
 export interface AudioEngineDeps {
   state: EngineState;
-  synth: Synth;
   camera: CameraController;
   song: typeof LOCAL;
   createCtx: AudioContextFactory;
@@ -33,11 +32,14 @@ function browserCtxFactory(): AudioContext {
 
 /**
  * Аудио-движок песни: воспроизведение (буферный/элементный режимы), микширование стемов,
- * метроном, скорость. Зависимости внедряются через конструктор (AudioEngineDeps);
+ * метроном, скорость. Владеет синтезатором нот (Synth) и выступает его источником времени.
+ * Зависимости внедряются через конструктор (AudioEngineDeps);
  * общий экземпляр — ENGINE (синглтон в конце модуля).
  */
 export class AudioEngine {
   private readonly deps: AudioEngineDeps;
+  /** Синтезатор нот: принадлежит движку, источником времени служит сам движок. */
+  readonly synth: Synth;
 
   /* Аудио-состояние (бывший объект AUDIO) */
   private _ctx: AudioContext | null = null;
@@ -55,7 +57,7 @@ export class AudioEngine {
   private _beatIdx = 0;
   private _waitingForGesture = false;
 
-  constructor(deps: AudioEngineDeps) { this.deps = deps; }
+  constructor(deps: AudioEngineDeps) { this.deps = deps; this.synth = new Synth(this); }
 
   private get state(): EngineState { return this.deps.state; }
 
@@ -219,7 +221,7 @@ export class AudioEngine {
     if (this.state.loop) { this.startAt(Math.max(0, this.state.loopA - LOOP_LEAD)); return; }
     this._playing = false;
     this.state.playing = false; this.stopSources();
-    this.deps.synth.kill();
+    this.synth.kill();
     const c = this.deps.camera.centerFret; this.seek(0); this.deps.camera.centerFret = c; ui.set({ playing: false });
   }
 
@@ -238,8 +240,8 @@ export class AudioEngine {
     }
     this._playing = true; this.state.playing = true; ui.set({ playing: true });
     this.syncBeats();
-    this.deps.synth.kill();
-    this.deps.synth.sync();
+    this.synth.kill();
+    this.synth.sync();
   }
 
   play(): void {
@@ -255,7 +257,7 @@ export class AudioEngine {
     if (!this._playing) return;
     this._offset = this.songTime(); this._playing = false; this.state.playing = false;
     this.stopSources();
-    this.deps.synth.kill();
+    this.synth.kill();
     ui.set({ playing: false });
   }
 
@@ -274,7 +276,7 @@ export class AudioEngine {
   async fadeOutPlaying(): Promise<boolean> {
     if (!this.state.playing || !this._ctx) return false;
     const c = this._ctx, now = c.currentTime;
-    for (const g of [this._gain, this._gainClick, this.deps.synth.out]) {
+    for (const g of [this._gain, this._gainClick, this.synth.out]) {
       if (!g) continue;
       g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + SWITCH_FADE_LOCAL);
     }
@@ -282,7 +284,7 @@ export class AudioEngine {
     await new Promise((r) => setTimeout(r, SWITCH_FADE_LOCAL * 1000 + 30));
     this.pause();
     const t = c.currentTime;
-    for (const [g, v] of [[this._gain, this.state.muted ? 0 : this.state.master], [this._gainClick, this.state.clickLevel], [this.deps.synth.out, this.state.synthLevel]] as [GainNode | null, number][]) {
+    for (const [g, v] of [[this._gain, this.state.muted ? 0 : this.state.master], [this._gainClick, this.state.clickLevel], [this.synth.out, this.state.synthLevel]] as [GainNode | null, number][]) {
       if (!g) continue; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(v, t);
     }
     this.state.vis = 0; this.state.visDur = 0;
@@ -297,6 +299,11 @@ export class AudioEngine {
   }
 
   pump(): void {
+    this.pumpMetronome();
+    this.synth.pump();
+  }
+
+  private pumpMetronome(): void {
     if (!this.state.clickOn || !this._ctx || !this._playing) return;
     const now = this.state.time - this.state.offMs / 1000;
     for (let i = this._beatIdx; i < this.state.beats.length; i++) {
@@ -319,13 +326,11 @@ export class AudioEngine {
 }
 
 /**
- * Общий экземпляр движка (композиционный корень).
- * synth — через ленивый геттер: synth.ts импортирует ENGINE из этого модуля (циклическая
- * зависимость), геттер резолвится при первом обращении, когда все модули уже инициализированы.
+ * Общий экземпляр движка (композиционный корень). Синтезатор создаётся внутри AudioEngine
+ * (движок служит его источником времени), поэтому циклической зависимости с synth.ts больше нет.
  */
 export const ENGINE = new AudioEngine({
   state: STATE,
-  get synth() { return SYNTH; },
   camera: CAMERA,
   song: LOCAL,
   createCtx: browserCtxFactory,

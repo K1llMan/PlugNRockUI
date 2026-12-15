@@ -1,7 +1,6 @@
 import { FLAGS, chartTime, STATE, type EngineState } from './state';
 import { emitFrame, ui } from './store';
 import { ENGINE, type AudioEngine } from './audio';
-import { SYNTH, type Synth } from './synth';
 import { sectionAt, updateHud } from './chart';
 import { LOOP_LEAD } from './const';
 import type { Highway } from '../render/highway';
@@ -16,10 +15,8 @@ export interface FrameLoopDeps {
   state: EngineState;
   /** Флаги сессии (FLAGS): opening — пропуск кадров до начала воспроизведения. */
   flags: { opening: boolean };
-  /** Аудио-движок (ENGINE): время песни, метроном, перемотка лупа. */
+  /** Аудио-движок (ENGINE): время песни, метроном, перемотка лупа; pump() также планирует нот синтезатора. */
   engine: AudioEngine;
-  /** Синтезатор (SYNTH): покадровая планировка нот. */
-  synth: Synth;
   /** Поверхность рендера (SURFACE): пересчёт размеров при смене dynScale. */
   surface: Surface;
   /** UI-стор (ui): публикация fps/dynScale. */
@@ -111,7 +108,6 @@ export class FrameLoop {
     emitFrame(state.time);
     updateHud(state.time, chartTime());
     this.deps.engine.pump();
-    this.deps.synth.pump();
 
     this.acc += dt;
     this.frames++;
@@ -150,7 +146,6 @@ export const FRAMES = new FrameLoop({
   state: STATE,
   flags: FLAGS,
   engine: ENGINE,
-  synth: SYNTH,
   surface: SURFACE,
   ui,
 });
