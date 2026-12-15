@@ -1,18 +1,39 @@
 import { FLAGS, chartTime, STATE, type EngineState } from './state';
 import { emitFrame, ui } from './store';
-import { ENGINE } from './audio';
-import { SYNTH } from './synth';
+import { ENGINE, type AudioEngine } from './audio';
+import { SYNTH, type Synth } from './synth';
 import { sectionAt, updateHud } from './chart';
 import { LOOP_LEAD } from './const';
 import type { Highway } from '../render/highway';
-import { SURFACE } from '../render/surface';
+import { SURFACE, type Surface } from '../render/surface';
 
 const STEPS = [1, 0.85, 0.72, 0.6, 0.5];
+
+/* ------------------------- Интерфейсы внедрения зависимостей ------------------------- */
+
+/** Все зависимости FrameLoop, внедряемые через конструктор. */
+export interface FrameLoopDeps {
+  state: EngineState;
+  /** Флаги сессии (FLAGS): opening — пропуск кадров до начала воспроизведения. */
+  flags: { opening: boolean };
+  /** Аудио-движок (ENGINE): время песни, метроном, перемотка лупа. */
+  engine: AudioEngine;
+  /** Синтезатор (SYNTH): покадровая планировка нот. */
+  synth: Synth;
+  /** Поверхность рендера (SURFACE): пересчёт размеров при смене dynScale. */
+  surface: Surface;
+  /** UI-стор (ui): публикация fps/dynScale. */
+  ui: typeof ui;
+}
 
 /** Адаптивное разрешение рендера: подстройка dynScale по истории FPS. */
 class AutoResolution {
   private peak = 0; private low = 0; private high = 0;
   private ceil = 1; private ceilUntil = 0; private upAt = 0;
+  /** Поверхность рендера: resize при смене dynScale; внедрена через конструктор. */
+  private readonly surface: Surface;
+
+  constructor(surface: Surface) { this.surface = surface; }
 
   reset(state: EngineState) { this.ceil = 1; state.dynScale = 1; }
 
@@ -26,29 +47,37 @@ class AutoResolution {
     const i = STEPS.findIndex((v) => v <= state.dynScale + 0.001);
     if (this.low >= 1 && i < STEPS.length - 1) {
       if (now - this.upAt < 4000) { this.ceil = STEPS[i + 1]; this.ceilUntil = now + 30000; }
-      state.dynScale = STEPS[i + 1]; this.low = this.high = 0; SURFACE.resize();
+      state.dynScale = STEPS[i + 1]; this.low = this.high = 0; this.surface.resize();
     } else if (this.high >= 4 && i > 0) {
       if (now > this.ceilUntil) this.ceil = 1;
       if (STEPS[i - 1] <= this.ceil + 0.001) {
         state.dynScale = STEPS[i - 1];
         this.low = this.high = 0;
         this.upAt = now;
-        SURFACE.resize();
+        this.surface.resize();
       }
     }
   }
 }
 
-/** Кадровый цикл: rAF-цикл со временем, видимостью, лупом, отрисовкой и FPS-учётом. */
+/**
+ * Кадровый цикл: rAF-цикл со временем, видимостью, лупом, отрисовкой и FPS-учётом.
+ * Зависимости внедряются через конструктор (FrameLoopDeps); общий экземпляр — FRAMES (синглтон в конце модуля).
+ */
 export class FrameLoop {
-  private readonly state: EngineState;
-  private readonly ar = new AutoResolution();
+  private readonly deps: FrameLoopDeps;
+  private readonly ar: AutoResolution;
   private running = false;
   private last = 0; private acc = 0; private frames = 0; private fpsT = 0; private skip = 0;
   /** Экземпляр хайвэя для покадровой отрисовки; внедряется из UI при монтировании canvas. */
   private hw: Highway | null = null;
 
-  constructor(state: EngineState) { this.state = state; }
+  constructor(deps: FrameLoopDeps) {
+    this.deps = deps;
+    this.ar = new AutoResolution(deps.surface);
+  }
+
+  private get state(): EngineState { return this.deps.state; }
 
   /** Подключает хайвей к кадровому циклу (null — отключает отрисовку). */
   setHighway(hw: Highway | null) { this.hw = hw; }
@@ -66,13 +95,13 @@ export class FrameLoop {
 
   private frame(now: number) {
     const state = this.state;
-    if (FLAGS.opening && !state.playing && ++this.skip & 1) {
+    if (this.deps.flags.opening && !state.playing && ++this.skip & 1) {
       requestAnimationFrame((t) => this.frame(t));
       return;
     }
 
     const dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
-    state.time = ENGINE.songTime();
+    state.time = this.deps.engine.songTime();
     this.stepVisibility(dt);
     this.stepLoop();
 
@@ -81,8 +110,8 @@ export class FrameLoop {
 
     emitFrame(state.time);
     updateHud(state.time, chartTime());
-    ENGINE.pump();
-    SYNTH.pump();
+    this.deps.engine.pump();
+    this.deps.synth.pump();
 
     this.acc += dt;
     this.frames++;
@@ -90,7 +119,7 @@ export class FrameLoop {
     if (now - this.fpsT > 250) {
       state.fps = this.frames / Math.max(0.001, this.acc);
       this.ar.update(state, (now - this.fpsT) / 1000);
-      ui.set({ fps: Math.round(state.fps), dynScale: state.dynScale });
+      this.deps.ui.set({ fps: Math.round(state.fps), dynScale: state.dynScale });
       this.acc = 0; this.frames = 0; this.fpsT = now;
     }
 
@@ -112,9 +141,16 @@ export class FrameLoop {
       const s = sectionAt(state.time); if (s) { state.loopA = s.start; state.loopB = s.end; }
     }
     if (state.loopB && state.time >= state.loopB - 0.02)
-      ENGINE.seek(Math.max(0, state.loopA - LOOP_LEAD));
+      this.deps.engine.seek(Math.max(0, state.loopA - LOOP_LEAD));
   }
 }
 
-/** Общий экземпляр кадрового цикла: session и опции UI работают с одним и тем же STATE. */
-export const FRAMES = new FrameLoop(STATE);
+/** Общий экземпляр кадрового цикла (композиционный корень): session и опции UI работают с одним и тем же STATE. */
+export const FRAMES = new FrameLoop({
+  state: STATE,
+  flags: FLAGS,
+  engine: ENGINE,
+  synth: SYNTH,
+  surface: SURFACE,
+  ui,
+});
