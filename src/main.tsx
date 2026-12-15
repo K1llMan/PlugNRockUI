@@ -11,6 +11,8 @@ import { ShortcutsProvider } from './components/ShortcutsContext';
 import App from './App';
 
 import { getCommands } from './core/commands';
+import { createApp } from './core/app';
+import { AppProvider, useApp } from './ui/AppContext';
 
 import './css/styles.css';
 
@@ -18,7 +20,8 @@ const savedLocale = getStorageItem().locale as LocalesValues || Locales.RUSSIAN_
 
 function Commands() {
     const commandTitles = useIntlayer('commands');
-    const commands = useMemo(() => getCommands(commandTitles), [commandTitles]);
+    const app = useApp();
+    const commands = useMemo(() => getCommands(commandTitles, app), [commandTitles, app]);
 
     return <ShortcutsProvider initialCommands={commands}>
         <App />
@@ -26,9 +29,12 @@ function Commands() {
 }
 
 function Root() {
-    return <IntlayerProvider locale={savedLocale}>
+    const app = useMemo(() => createApp(), []);
+    return <AppProvider app={app}>
+      <IntlayerProvider locale={savedLocale}>
         <Commands />
-    </IntlayerProvider>
+      </IntlayerProvider>
+    </AppProvider>
 }
 
 createRoot(document.getElementById('root')!).render(<Root />);

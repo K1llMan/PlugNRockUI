@@ -1,5 +1,3 @@
-import { useSyncExternalStore } from 'react';
-
 import type { Section } from '../types';
 import { LANE, type InstrumentType } from './const';
 
@@ -39,11 +37,30 @@ const initial: UiState = {
   extractProgress: null,
   laneColors: LANE
 };
-let state = initial;
-const subs = new Set<() => void>();
-export const ui = {
-  get: () => state,
-  set(p: Partial<UiState>) {
+/**
+ * UI-стор: единый экземпляр создаётся фабрикой createUiStore() в композиционном
+ * корне (core/app.ts) и передаётся зависимостям через конструкторы/React Context.
+ */
+export interface UiStore {
+  get(): UiState;
+  set(p: Partial<UiState>): void;
+  sub(f: () => void): () => void;
+  onFrame(f: (t: number) => void): () => void;
+  emitFrame(t: number): void;
+  busy(msg: string): void;
+  notice(msg: string): void;
+  idle(): void;
+  showHint(hint: boolean): void;
+  inputLocked(): boolean;
+  lockInput(on: boolean): void;
+}
+
+export function createUiStore(): UiStore {
+  let state = initial;
+  const subs = new Set<() => void>();
+  const fsubs = new Set<(t: number) => void>();
+  let lock = 0;
+  const set = (p: Partial<UiState>) => {
     let ch = false;
     for (const k in p)
       if (!Object.is(state[k as keyof UiState], p[k as keyof UiState])) {
@@ -52,31 +69,29 @@ export const ui = {
       }
     if (!ch)
       return;
-    state = { ...state, ...p }; 
+    state = { ...state, ...p };
     subs.forEach((f) => f());
-  },
-  sub(f: () => void) { 
-    subs.add(f); 
-    return () => { 
-      subs.delete(f); 
-    }; 
-  },
-};
-export function useUi<T>(sel: (s: UiState) => T): T {
-  return useSyncExternalStore(ui.sub, () => sel(state), () => sel(state));
-}
-const fsubs = new Set<(t: number) => void>();
-export const onFrame = (f: (t: number) => void) => { fsubs.add(f); return () => { fsubs.delete(f); }; };
-export const emitFrame = (t: number) => { fsubs.forEach((f) => f(t)); };
-
-export const busy = (msg: string) => ui.set({ msg, msgKind: 'busy' });
-export const notice = (msg: string) => ui.set({ msg, msgKind: 'plain' });
-export const idle = () => ui.set({ msgKind: 'hide' });
-export const showHint = (hint: boolean) => ui.set({ hint });
-let lock = 0;
-export const inputLocked = () => lock > 0;
-export function lockInput(on: boolean) {
-  lock = Math.max(0, lock + (on ? 1 : -1));
-  ui.set({ locked: lock > 0 });
-  if (lock > 0) { const el = document.activeElement as HTMLElement | null; if (el && el !== document.body) el.blur?.(); }
+  };
+  return {
+    get: () => state,
+    set,
+    sub(f) {
+      subs.add(f);
+      return () => {
+        subs.delete(f);
+      };
+    },
+    onFrame(f) { fsubs.add(f); return () => { fsubs.delete(f); }; },
+    emitFrame(t) { fsubs.forEach((f) => f(t)); },
+    busy: (msg) => set({ msg, msgKind: 'busy' }),
+    notice: (msg) => set({ msg, msgKind: 'plain' }),
+    idle: () => set({ msgKind: 'hide' }),
+    showHint: (hint) => set({ hint }),
+    inputLocked: () => lock > 0,
+    lockInput(on) {
+      lock = Math.max(0, lock + (on ? 1 : -1));
+      set({ locked: lock > 0 });
+      if (lock > 0) { const el = document.activeElement as HTMLElement | null; if (el && el !== document.body) el.blur?.(); }
+    },
+  };
 }

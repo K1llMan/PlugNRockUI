@@ -1,10 +1,10 @@
-import { FLAGS, chartTime, STATE, type EngineState } from './state';
-import { emitFrame, ui } from './store';
-import { ENGINE, type AudioEngine } from './audio';
-import { CHART, type ChartProcessor } from './chart';
+import { chartTime, type EngineState, type Flags } from './state';
+import type { UiStore } from './store';
+import type { AudioEngine } from './audio';
+import type { ChartProcessor } from './chart';
 import { LOOP_LEAD } from './const';
 import type { Highway } from '../render/highway';
-import { SURFACE, type Surface } from '../render/surface';
+import type { Surface } from '../render/surface';
 
 const STEPS = [1, 0.85, 0.72, 0.6, 0.5];
 
@@ -13,16 +13,16 @@ const STEPS = [1, 0.85, 0.72, 0.6, 0.5];
 /** Все зависимости FrameLoop, внедряемые через конструктор. */
 export interface FrameLoopDeps {
   state: EngineState;
-  /** Флаги сессии (FLAGS): opening — пропуск кадров до начала воспроизведения. */
-  flags: { opening: boolean };
+  /** Флаги сессии: opening — пропуск кадров до начала воспроизведения. */
+  flags: Flags;
   /** Аудио-движок (ENGINE): время песни, метроном, перемотка лупа; pump() также планирует нот синтезатора. */
   engine: AudioEngine;
   /** Чартовый процессор (CHART): обновление HUD и определение текущей секции для лупа. */
   chart: ChartProcessor;
   /** Поверхность рендера (SURFACE): пересчёт размеров при смене dynScale. */
   surface: Surface;
-  /** UI-стор (ui): публикация fps/dynScale. */
-  ui: typeof ui;
+  /** UI-стор: публикация fps/dynScale и покадровая рассылка времени (emitFrame). */
+  ui: UiStore;
 }
 
 /** Адаптивное разрешение рендера: подстройка dynScale по истории FPS. */
@@ -61,7 +61,7 @@ class AutoResolution {
 
 /**
  * Кадровый цикл: rAF-цикл со временем, видимостью, лупом, отрисовкой и FPS-учётом.
- * Зависимости внедряются через конструктор (FrameLoopDeps); общий экземпляр — FRAMES (синглтон в конце модуля).
+ * Зависимости внедряются через конструктор (FrameLoopDeps); экземпляр создаётся в композиционном корне (core/app.ts).
  */
 export class FrameLoop {
   private readonly deps: FrameLoopDeps;
@@ -107,8 +107,8 @@ export class FrameLoop {
     if (!state.tabView)
       this.hw?.draw(dt);
 
-    emitFrame(state.time);
-    this.deps.chart.updateHud(state.time, chartTime());
+    this.deps.ui.emitFrame(state.time);
+    this.deps.chart.updateHud(state.time, chartTime(state));
     this.deps.engine.pump();
 
     this.acc += dt;
@@ -143,12 +143,5 @@ export class FrameLoop {
   }
 }
 
-/** Общий экземпляр кадрового цикла (композиционный корень): session и опции UI работают с одним и тем же STATE. */
-export const FRAMES = new FrameLoop({
-  state: STATE,
-  flags: FLAGS,
-  engine: ENGINE,
-  chart: CHART,
-  surface: SURFACE,
-  ui,
-});
+/* Экземпляр кадрового цикла создаётся в композиционном корне (core/app.ts):
+ * session и опции UI работают с одним и тем же состоянием. */

@@ -1,4 +1,4 @@
-import { STATE, type EngineState } from '../core/state';
+import type { EngineState } from '../core/state';
 import { Raster2D, type Raster, type RasterMode, type RasterPath, type RasterGradient } from './raster';
 import { RasterGL } from './rasterGL';
 
@@ -101,5 +101,5 @@ export class Surface {
   }
 }
 
-/** Синглтон для основного канваса; при нескольких канвасах создавать отдельные экземпляры Surface. */
-export const SURFACE = new Surface(STATE);
+/* Экземпляр поверхности для основного канваса создаётся в композиционном корне
+ * (core/app.ts); при нескольких канвасах создавать отдельные экземпляры Surface. */

@@ -1,12 +1,12 @@
 import { defaultLocale } from "intlayer";
 
-import { updGeom, type EngineState } from './state';
-import { ui } from './store';
+import { updGeom, type EngineState, type Geom } from './state';
+import type { UiStore } from './store';
 import { clamp } from './util';
 import { LANE } from './const';
-import { ENGINE } from './audio';
-import { SURFACE } from '../render/surface';
-import { CONTEXT } from './tauri/tauriContext';
+import type { AudioEngine } from './audio';
+import type { Surface } from '../render/surface';
+import type { TauriContext } from './tauri/tauriContext';
 
 const storageItemName = 'plugNRock.prefs';
 
@@ -44,6 +44,15 @@ export const PREFS: Record<string, [number, number] | 0 | string | string[]> = {
 };
 export type PrefKey = keyof typeof PREFS;
 
+/** Зависимости, нужные для применения/сохранения настроек (удовлетворяются App и SessionDeps). */
+export interface PrefsDeps {
+  ui: UiStore;
+  geom: Geom;
+  surface: Surface;
+  engine: AudioEngine;
+  tauri: TauriContext;
+}
+
 export const getStorageItem = (): Record<string, unknown> => JSON.parse(localStorage.getItem(storageItemName) || '{}') || {};
 
 let timer = 0;
@@ -58,7 +67,7 @@ export function savePrefs(state: EngineState) {
     } catch { /* приватный режим */ }
   }, 350);
 }
-export async function loadPrefs(state: EngineState) {
+export async function loadPrefs(state: EngineState, deps: PrefsDeps) {
   try {
     let p: Record<string, unknown> | null = null;
 
@@ -82,10 +91,10 @@ export async function loadPrefs(state: EngineState) {
         : v;
     }
   } catch { /* значения по умолчанию */ }
-  pushPrefs(state);
+  pushPrefs(state, deps);
 }
-export function pushPrefs(state: EngineState) {
-  ui.set({
+export function pushPrefs(state: EngineState, deps: PrefsDeps) {
+  deps.ui.set({
     noteSpeed: Math.round(state.speed * 100), 
     camRate: Math.round(state.camRate * 100), 
     zoom: state.zoom,
@@ -117,27 +126,27 @@ export function pushPrefs(state: EngineState) {
     guitarVolumeBalance: state.guitarVolumeBalance,
     laneColors: state.laneColors
   });
-  updGeom(); 
-  SURFACE.resize();
+  updGeom(state, deps.geom, deps.ui);
+  deps.surface.resize();
 }
-export function setPref(state: EngineState, key: PrefKey, value: number | boolean | string | string[]) {
+export function setPref(state: EngineState, key: PrefKey, value: number | boolean | string | string[], deps: PrefsDeps) {
   state[key] = value;
   switch (key) {
-    case 'master': if (!state.muted && ENGINE.gain) ENGINE.gain.gain.value = state.master; break;
-    case 'muted': if (ENGINE.gain) ENGINE.gain.gain.value = state.muted ? 0 : state.master; break;
-    case 'clickLevel': if (ENGINE.gainClick) ENGINE.gainClick.gain.value = state.clickLevel; break;
-    case 'synthLevel': if (ENGINE.synth.out) ENGINE.synth.out.gain.value = state.synthLevel; break;
-    case 'clickOn': if (state.clickOn) ENGINE.syncBeats(); break;
-    case 'synthOn': state.synthOn ? ENGINE.synth.sync() : ENGINE.synth.kill(); break;
-    case 'rscale': SURFACE.resize(); break;
-    case 'autoScale': state.dynScale = 1; SURFACE.resize(); break;
-    case 'speed': updGeom(); break;
-    case 'guitarVolume': CONTEXT.GuitarHost.setVolume(state.guitarVolume); break;
-    case 'guitarVolumeBalance': CONTEXT.GuitarHost.setVolumeBalance(state.guitarVolumeBalance); break;
-    case 'tabView': if (!value) SURFACE.resize(); break;
+    case 'master': if (!state.muted && deps.engine.gain) deps.engine.gain.gain.value = state.master; break;
+    case 'muted': if (deps.engine.gain) deps.engine.gain.gain.value = state.muted ? 0 : state.master; break;
+    case 'clickLevel': if (deps.engine.gainClick) deps.engine.gainClick.gain.value = state.clickLevel; break;
+    case 'synthLevel': if (deps.engine.synth.out) deps.engine.synth.out.gain.value = state.synthLevel; break;
+    case 'clickOn': if (state.clickOn) deps.engine.syncBeats(); break;
+    case 'synthOn': state.synthOn ? deps.engine.synth.sync() : deps.engine.synth.kill(); break;
+    case 'rscale': deps.surface.resize(); break;
+    case 'autoScale': state.dynScale = 1; deps.surface.resize(); break;
+    case 'speed': updGeom(state, deps.geom, deps.ui); break;
+    case 'guitarVolume': deps.tauri.GuitarHost.setVolume(state.guitarVolume); break;
+    case 'guitarVolumeBalance': deps.tauri.GuitarHost.setVolumeBalance(state.guitarVolumeBalance); break;
+    case 'tabView': if (!value) deps.surface.resize(); break;
     default: break;
   }
 
-  pushPrefs(state); 
+  pushPrefs(state, deps);
   savePrefs(state);
 }

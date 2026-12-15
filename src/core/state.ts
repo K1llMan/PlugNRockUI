@@ -1,6 +1,6 @@
 import type { Arrangement, Beat, ChordEv, Hold, LyricBlock, LyricLine, PhraseBar, RAnchor, RHand, RNote, Section, SongMeta, SynEvent, ToneDescription } from '../types';
 import { LANE, SCROLL_BASE, ZFAR } from './const';
-import { ui } from './store';
+import type { UiStore } from './store';
 
 export interface EngineState {
   meta: Partial<SongMeta>; 
@@ -75,21 +75,33 @@ export interface EngineState {
   [k: string]: unknown;
 }
 
-export const STATE: EngineState = {
-  meta: {}, arrs: [], arrIdx: 0, beats: [], sections: [], stems: [], all: [], chords: [], anchors: [], hands: [],
-  phrases: [], phReal: false, capo: 0, nStr: 6, maxSus: 0, fMin: 1, fMax: 12, duration: 0, time: 0,
-  playing: false, loop: false, muted: false, offMs: 0, master: 1, clickLevel: 0.4, clickOn: false, rate: 1,
-  vis: 1, visTo: 1, visDur: 0, resting: false, synthOn: false, synthLevel: 0.6, syn: [],
-  speed: 2, zoom: 1, showCells: true, showNums: true, showLabels: true, autoPan: true, showFingers: true,
-  invert: false, lefty: false, tabView: false, showChord: true, showDiagram: true, showHit: true, camRate: 0.5,
-  holds: [], hits: [], lyrics: [], lyrPairs: [], showLyrics: true,
-  fx: true, rscale: 1, autoScale: false, dynScale: 1, hwRenderer: 'canvas2d', laneColors: [...LANE],
-  tones: { base: '', changes: [], names: {} }, fps: 0, bpm: 0, loopA: 0, loopB: 0, loopSel: false, tuneNames: [],
-  locale: '', autoPitch: true, guitarVolume: 1, guitarVolumeBalance: 0
-};
+/** Создаёт состояние движка со значениями по умолчанию. */
+export function createState(): EngineState {
+  return {
+    meta: {}, arrs: [], arrIdx: 0, beats: [], sections: [], stems: [], all: [], chords: [], anchors: [], hands: [],
+    phrases: [], phReal: false, capo: 0, nStr: 6, maxSus: 0, fMin: 1, fMax: 12, duration: 0, time: 0,
+    playing: false, loop: false, muted: false, offMs: 0, master: 1, clickLevel: 0.4, clickOn: false, rate: 1,
+    vis: 1, visTo: 1, visDur: 0, resting: false, synthOn: false, synthLevel: 0.6, syn: [],
+    speed: 2, zoom: 1, showCells: true, showNums: true, showLabels: true, autoPan: true, showFingers: true,
+    invert: false, lefty: false, tabView: false, showChord: true, showDiagram: true, showHit: true, camRate: 0.5,
+    holds: [], hits: [], lyrics: [], lyrPairs: [], showLyrics: true,
+    fx: true, rscale: 1, autoScale: false, dynScale: 1, hwRenderer: 'canvas2d', laneColors: [...LANE],
+    tones: { base: '', changes: [], names: {} }, fps: 0, bpm: 0, loopA: 0, loopB: 0, loopSel: false, tuneNames: [],
+    locale: '', autoPitch: true, guitarVolume: 1, guitarVolumeBalance: 0
+  };
+}
 
-export const G = { sc: SCROLL_BASE, hor: ZFAR / SCROLL_BASE };
-export function updGeom() { G.sc = SCROLL_BASE * STATE.speed; G.hor = ZFAR / G.sc; ui.set({ noteSpeed: Math.round(STATE.speed * 100) }); }
-export const chartTime = () => STATE.time - STATE.offMs / 1000;
-export const currentArr = () => STATE.arrs[STATE.arrIdx] || null;
-export const FLAGS = { opening: false };
+/** Флаги сессии: opening — пропуск кадров до начала воспроизведения. */
+export interface Flags { opening: boolean }
+export function createFlags(): Flags { return { opening: false }; }
+
+/** Геометрия прокрутки (sc/hor), обновляется на месте через updGeom. */
+export interface Geom { sc: number; hor: number }
+export function createGeom(): Geom { return { sc: SCROLL_BASE, hor: ZFAR / SCROLL_BASE }; }
+export function updGeom(state: EngineState, geom: Geom, ui: UiStore) {
+  geom.sc = SCROLL_BASE * state.speed; geom.hor = ZFAR / geom.sc;
+  ui.set({ noteSpeed: Math.round(state.speed * 100) });
+}
+
+export const chartTime = (state: EngineState) => state.time - state.offMs / 1000;
+export const currentArr = (state: EngineState) => state.arrs[state.arrIdx] || null;

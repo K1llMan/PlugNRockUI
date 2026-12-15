@@ -1,16 +1,16 @@
 import type { Arrangement, SongPayload } from '../types';
-import { STATE, type EngineState } from './state';
-import { ui, busy, idle, notice, showHint, lockInput } from './store';
-import { ENGINE, type AudioEngine } from './audio';
-import { LOCAL } from './songSource';
-import { CHART, type ChartProcessor } from './chart';
-import { LOOP, type LoopController } from './loop';
+import { type EngineState, type Geom } from './state';
+import type { UiStore } from './store';
+import type { AudioEngine } from './audio';
+import type { SongSource } from './songSource';
+import type { ChartProcessor } from './chart';
+import type { LoopController } from './loop';
 import { REST_HEAD_START } from './const';
-import { SURFACE, type Surface } from '../render/surface';
-import { CAMERA, type CameraController } from '../render/camera';
-import { FRAMES, type FrameLoop } from './frame';
+import type { Surface } from '../render/surface';
+import type { CameraController } from '../render/camera';
+import type { FrameLoop } from './frame';
 import { loadPrefs } from './prefs';
-import { CONTEXT, type TauriContext } from './tauri/tauriContext';
+import type { TauriContext } from './tauri/tauriContext';
 import { getLocaleDict } from './util';
 
 /* ------------------------- Интерфейсы внедрения зависимостей ------------------------- */
@@ -21,8 +21,8 @@ export interface SessionDeps {
   state: EngineState;
   /** Аудио-движок (ENGINE): воспроизведение, загрузка стемов, синтез нот. */
   engine: AudioEngine;
-  /** Локальные данные открытой песни (LOCAL): аудио, стемы, payload, обложка. */
-  song: typeof LOCAL;
+  /** Локальные данные открытой песни: аудио, стемы, payload, обложка. */
+  song: SongSource;
   /** Контроллер лупа (LOOP): сброс выделения фраз при restChart. */
   loop: LoopController;
   /** Поверхность рендера (SURFACE): resize после загрузки песни. */
@@ -33,15 +33,17 @@ export interface SessionDeps {
   chart: ChartProcessor;
   /** Кадровый цикл (FRAMES): запуск после boot и загрузки песни. */
   frames: FrameLoop;
-  /** UI-стор (ui). */
-  ui: typeof ui;
-  /** Tauri-контекст (TauriContext): инициализация и обработчики хоста гитары. */
+  /** UI-стор: публикация title/artist/album/... и статусные сообщения. */
+  ui: UiStore;
+  /** Геометрия прокрутки: нужна для загрузки настроек (pushPrefs/updGeom). */
+  geom: Geom;
+  /** Tauri-контекст: инициализация и обработчики хоста гитары. */
   tauri: TauriContext;
 }
 
 /**
  * Сессия песни: запуск приложения, открытие песни, смена стемов, сброс чарта и камеры.
- * Зависимости внедряются через конструктор (SessionDeps); общий экземпляр — SESSION (синглтон в конце модуля).
+ * Зависимости внедряются через конструктор (SessionDeps); экземпляр создаётся в композиционном корне (core/app.ts).
  */
 export class Session {
   private readonly deps: SessionDeps;
@@ -81,8 +83,8 @@ export class Session {
     const noticeMessages = getLocaleDict('notice');
     const state = this.state;
 
-    showHint(false);
-    busy(noticeMessages.readingChart);
+    this.deps.ui.showHint(false);
+    this.deps.ui.busy(noticeMessages.readingChart);
     const d: SongPayload = this.deps.song.payload!;
     if ((d as unknown as { error?: string }).error) throw new Error((d as unknown as { error: string }).error);
     if (this.deps.engine.playing) this.deps.engine.pause();
@@ -119,7 +121,7 @@ export class Session {
     this.deps.ui.set({ offMsg: cum ? `this pack has already been shifted ${cum > 0 ? '+' : ''}${cum} ms in total` : 'Positive offset = chart later than the audio.' });
     this.deps.surface.resize();
     this.deps.frames.start();
-    busy(noticeMessages.decodingAudio);
+    this.deps.ui.busy(noticeMessages.decodingAudio);
     try {
       await this.deps.engine.load('');
       this.deps.chart.buildPhrases();
@@ -127,23 +129,23 @@ export class Session {
     }
     catch (err) {
       console.warn('audio unavailable:', err);
-      notice(noticeMessages.cantDecodeAudio);
-      setTimeout(idle, 6000); return;
+      this.deps.ui.notice(noticeMessages.cantDecodeAudio);
+      setTimeout(() => this.deps.ui.idle(), 6000); return;
     }
-    idle();
+    this.deps.ui.idle();
     this.deps.engine.synth.setAll(d.arrangements.map((v: Arrangement) => ({ a: v })));
     this.deps.engine.synth.solo(null);
 
     if (this.deps.engine.silent) {
-      notice(noticeMessages.noAudio);
-      setTimeout(idle, 7000);
+      this.deps.ui.notice(noticeMessages.noAudio);
+      setTimeout(() => this.deps.ui.idle(), 7000);
     }
     if (noPlay || q.has('paused'))
       return;
     this.deps.engine.play();
     if (this.deps.engine.ctx && this.deps.engine.ctx.state === 'suspended') {
       this.deps.engine.setWaiting(true);
-      notice(noticeMessages.ready);
+      this.deps.ui.notice(noticeMessages.ready);
     }
   }
 
@@ -153,8 +155,8 @@ export class Session {
 
     const keep = state.time, was = state.playing;
     this.deps.engine.pause();
-    busy(noticeMessages.decodingAudio);
-    try { await this.deps.engine.load(id); } finally { idle(); }
+    this.deps.ui.busy(noticeMessages.decodingAudio);
+    try { await this.deps.engine.load(id); } finally { this.deps.ui.idle(); }
     this.deps.engine.seek(Math.min(keep, state.duration - 0.05));
     this.deps.ui.set({ stemId: id });
     if (was) this.deps.engine.play();
@@ -192,10 +194,10 @@ export class Session {
   async boot(): Promise<void> {
     const noticeMessages = getLocaleDict('notice');
 
-    lockInput(true);
+    this.deps.ui.lockInput(true);
     try {
-      await loadPrefs(this.state);
-      busy(noticeMessages.starting);
+      await loadPrefs(this.state, this.deps);
+      this.deps.ui.busy(noticeMessages.starting);
 
       await this.deps.tauri.init();
 
@@ -205,28 +207,17 @@ export class Session {
       this.deps.surface.resize();
       this.deps.frames.start();
 
-      idle();
-      showHint(true);
+      this.deps.ui.idle();
+      this.deps.ui.showHint(true);
     } catch (err) {
       this.deps.ui.set({ msg: 'Could not start: ' + (err as Error).message, msgKind: 'plain' });
       console.error(err);
     }
     finally {
-      lockInput(false);
+      this.deps.ui.lockInput(false);
     }
   }
 }
 
-/** Общий экземпляр сессии (композиционный корень): UI и core-модули работают с одним и тем же набором синглтонов. */
-export const SESSION = new Session({
-  state: STATE,
-  engine: ENGINE,
-  song: LOCAL,
-  loop: LOOP,
-  surface: SURFACE,
-  camera: CAMERA,
-  chart: CHART,
-  frames: FRAMES,
-  ui,
-  tauri: CONTEXT,
-});
+/* Экземпляр сессии создаётся в композиционном корне (core/app.ts): UI и core-модули
+ * работают с одним и тем же набором зависимостей. */

@@ -12,12 +12,10 @@ import { Select } from '../components/Select';
 import { AppTour } from "../components/AppTour";
 
 import { setPref } from '../core/prefs';
-import { STATE } from '../core/state';
-import { ui, useUi } from '../core/store';
+import { useApp, useUi } from './AppContext';
 
 import { extractMetadataBatch } from "../core/files/worker/cdlcWorker";
 import { FileAdapters } from "../core/files/adapters";
-import { CONTEXT } from "../core/tauri/tauriContext";
 import { processSource } from "../core/files";
 import type { SearchMeta } from "../types";
 
@@ -29,6 +27,7 @@ export interface TopMenuProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 function LocaleSelector({ locale }: { locale: string }) {
+  const app = useApp();
   const { availableLocales, setLocale } = useLocale();
 
   return <Select
@@ -36,7 +35,7 @@ function LocaleSelector({ locale }: { locale: string }) {
     selectedOption={locale}
     onChange={(value) => {
       setLocale(value);
-      setPref(STATE, 'locale', value);
+      setPref(app.state, 'locale', value, app);
     }}
     options={availableLocales.map((localeItem) => {
       return {
@@ -47,7 +46,8 @@ function LocaleSelector({ locale }: { locale: string }) {
   />
 }
 
-export const TopMenu: React.FC<TopMenuProps> = (props) => {
+export const TopMenu: React.FC<TopMenuProps> = () => {
+  const app = useApp();
   const { minimize, maximize, close, restore } = useIntlayer("common");
   const [isMaximized, setIsMaximized] = useState(false);
 
@@ -72,13 +72,14 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
       <GuitarOptions />
       <Search
         show={s.searchOpen}
-        initialDirs={CONTEXT.Settings?.songsPaths || []}
-        db={CONTEXT.DB}
-        onShowChange={(show) => ui.set({ searchOpen: show })}
+        player={app.previewPlayer}
+        initialDirs={app.tauri.Settings?.songsPaths || []}
+        db={app.tauri.DB}
+        onShowChange={(show) => app.ui.set({ searchOpen: show })}
         onChangeDirs={async (d) => {
-          if (CONTEXT.Settings) {
-            CONTEXT.Settings.songsPaths = d;
-            await CONTEXT.saveSettings()
+          if (app.tauri.Settings) {
+            app.tauri.Settings.songsPaths = d;
+            await app.tauri.saveSettings()
               .catch((err) => console.warn('Не удалось сохранить настройки:', err));
           }
         }}
@@ -92,7 +93,7 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
             flushTimer = null;
             if (buffer.length === 0) return;
             const batch = buffer.splice(0, buffer.length);
-            CONTEXT.DB.saveSearchSongs(batch)
+            app.tauri.DB.saveSearchSongs(batch)
               .catch((err) => console.warn('Не удалось сохранить метаданные поиска:', err));
           };
           const scheduleFlush = () => {
@@ -100,7 +101,7 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
           };
           try {
             await extractMetadataBatch(await FileAdapters.fromTauriPath(p), {
-              onProgress: (done, total) => ui.set({ extractProgress: { done, total } }),
+              onProgress: (done, total) => app.ui.set({ extractProgress: { done, total } }),
               onItem: (metadata) => {
                 buffer.push(metadata);
                 scheduleFlush();
@@ -109,10 +110,10 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
           } finally {
             if (flushTimer) clearTimeout(flushTimer);
             flush();
-            ui.set({ extractProgress: null });
+            app.ui.set({ extractProgress: null });
           }
         }}
-        onSelectSong={async (s) => await processSource(await FileAdapters.fromTauriPath(s.path))}
+        onSelectSong={async (s) => await processSource(await FileAdapters.fromTauriPath(s.path), app)}
       />
       <div className='rightControls'>
         <div className='lang'>

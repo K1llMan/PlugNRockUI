@@ -4,12 +4,12 @@ import { useIntlayer } from 'react-intlayer';
 import Stage from './ui/Stage';
 import Bar from './ui/Bar';
 
-import { useUi } from './core/store';
+import { useApp, useUi } from './ui/AppContext';
 import { useGlobalInput } from './ui/hooks';
-import { SESSION } from './core/session';
 import { initTauriDragBridge } from './core/tauri/tauriDragBridge';
 
 export default function App() {
+  const app = useApp();
   const { appName, dropSong, dropMessage } = useIntlayer("common");
   const [ booted, setBooted ] = useState<boolean>(false);
 
@@ -26,9 +26,9 @@ export default function App() {
   useEffect(() => {
     if (booted)
       return;
-    void SESSION.boot()
+    void app.session.boot()
       .then(() => setBooted(true));
-  }, []);
+  }, [app, booted]);
 
   if (booted)
     return <>

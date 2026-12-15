@@ -1,7 +1,7 @@
 import { FING_IN, FONT, FW, HOLD_MS, INLAY, NUM_FADE0, NUM_FADE1, PITCH, VIB_AMP, VIB_HZ, YLO, ZFAR } from '../core/const';
 import { type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, shade, sstep, tint } from '../core/util';
-import { SURFACE, type Surface } from './surface';
+import type { Surface } from './surface';
 import type { RasterGradient } from './raster';
 import { fretMid, fretX, type Axes, type CameraController } from './camera';
 import type { Sprites } from './sprites';
@@ -285,7 +285,7 @@ export class Parts {
       ctx.globalAlpha = 1;
     }
   }
-  drawHitLight(state: EngineState, t: number) {
+  drawHitLight(_state: EngineState, t: number) {
     const r = clamp(this.deps.surface.H * 0.0105, 5, 11), cx = (this.bars.x0 + this.bars.x1) / 2;
     const cy = this.bars.top + this.bars.h + Math.max(2, Math.round(this.bars.h * 0.055)) * 2 + r * 2.1;
     const k = this.deps.chart.hitFlash(t);
@@ -381,18 +381,18 @@ export class Parts {
 
 // --- Хит-тесты фразовой полосы (ввод указателем): раскладка вычисляется из размеров поверхности ---
 
-export const inBars = (state: EngineState, x: number, y: number) => {
+export const inBars = (state: EngineState, surface: Surface, x: number, y: number) => {
   if (!state.phrases.length) return false;
-  const b = barsLayout(SURFACE.W, SURFACE.H);
+  const b = barsLayout(surface.W, surface.H);
   return y >= b.top - 8 && y <= b.top + b.h + 14 && x >= b.x0 - 3 && x <= b.x1 + 3;
 };
-export function barAt(state: EngineState, x: number) {
-  const ph = state.phrases, D = state.duration || 1, b = barsLayout(SURFACE.W, SURFACE.H);
+export function barAt(state: EngineState, surface: Surface, x: number) {
+  const ph = state.phrases, D = state.duration || 1, b = barsLayout(surface.W, surface.H);
   const tc = clamp((x - b.x0) / (b.x1 - b.x0), 0, 1) * D - state.offMs / 1000;
   let i = 0; while (i < ph.length - 1 && ph[i].t1 <= tc) i++;
   return i;
 }
-export const barSeek = (state: EngineState, x: number) => {
-  const b = barsLayout(SURFACE.W, SURFACE.H);
+export const barSeek = (state: EngineState, surface: Surface, x: number) => {
+  const b = barsLayout(surface.W, surface.H);
   return clamp((x - b.x0) / (b.x1 - b.x0), 0, 1) * (state.duration || 0);
 };

@@ -1,14 +1,14 @@
 import type { Arrangement, ChordEv, ChordTemplate, Hold, LyricBlock, PhraseBar, Pill, RAnchor, RNote, SongPayload } from '../types';
-import { STATE, type EngineState } from './state';
-import { ui } from './store';
+import type { EngineState } from './state';
+import type { UiStore } from './store';
 import { clamp, lowerBound, mkNote, chordLabel } from './util';
 import { FING_GAP, FING_IN, FING_MOVE, HOLD_GAP, LYR_GAP, LYR_LEAD, NAMED_TUNINGS, NOTE_NAMES, OPEN_BASS, OPEN_GTR, REPEAT_GAP } from './const';
 import type { SynthTrack } from './synth';
 import type { LoopController } from './loop';
-import { ENGINE, type AudioEngine } from './audio';
-import { CAMERA, type CameraController } from '../render/camera';
+import type { AudioEngine } from './audio';
+import type { CameraController } from '../render/camera';
 import { GuitarTuning, TuningUtils } from './tuningUtils';
-import { CONTEXT, type TauriContext } from './tauri/tauriContext';
+import type { TauriContext } from './tauri/tauriContext';
 
 /* ------------------------- Интерфейсы внедрения зависимостей ------------------------- */
 
@@ -16,8 +16,8 @@ import { CONTEXT, type TauriContext } from './tauri/tauriContext';
 export interface ChartDeps {
   /** Состояние движка (STATE). */
   state: EngineState;
-  /** UI-стор (ui): публикация tune/tone/arrIdx/secIdx/lyricError. */
-  ui: typeof ui;
+  /** UI-стор: публикация tune/tone/arrIdx/secIdx/lyricError. */
+  ui: UiStore;
   /** Аудио-движок (ENGINE): громкость треков синтезатора, синхронизация битов. */
   engine: AudioEngine;
   /** Камера хайвэя (CAMERA): сброс при загрузке аранжировки. */
@@ -30,7 +30,7 @@ export interface ChartDeps {
  * Чартовый процессор: построение чарта из payload песни (ноты, аккорды, анкоры,
  * удержания, фразы, текст), выбор аранжировки, смещение, HUD (секции/тон) и
  * координация камеры с аудио-движком.
- * Зависимости внедряются через конструктор (ChartDeps); общий экземпляр — CHART (синглтон в конце модуля).
+ * Зависимости внедряются через конструктор (ChartDeps); экземпляр создаётся в композиционном корне (core/app.ts).
  */
 export class ChartProcessor {
   private readonly deps: ChartDeps;
@@ -346,11 +346,5 @@ export class ChartProcessor {
 
 const secLabelLocal = (n: string) => String(n || '').replace(/[_-]+/g, ' ').trim();
 
-/** Общий экземпляр чартового процессора (композиционный корень): session, frame и UI работают с одним и тем же чартом. */
-export const CHART = new ChartProcessor({
-  state: STATE,
-  ui,
-  engine: ENGINE,
-  camera: CAMERA,
-  tauri: CONTEXT,
-});
+/* Экземпляр чартового процессора создаётся в композиционном корне (core/app.ts):
+ * session, frame и UI работают с одним и тем же чартом. */

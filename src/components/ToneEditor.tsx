@@ -8,7 +8,7 @@ import { Select } from './Select';
 import { IconCheckmark, IconFolder, IconPick, IconPlus, IconRestart, IconWave } from '../ui/Icons';
 
 import type { NamConfig, NamModel } from '../core/websocket/transport';
-import { CONTEXT } from '../core/tauri/tauriContext';
+import type { TauriContext } from '../core/tauri/tauriContext';
 
 import '@/css/ToneEditor.css';
 import { IconButton } from './IconButton';
@@ -43,10 +43,12 @@ interface ToneEditorProps {
   /** Вызывается после успешного обновления списка моделей (кнопка «Обновить модели»)
       с актуальным списком из TauriContext.Models. */
   onModelsUpdated?: (models: string[]) => void;
+  /** Tauri-контекст (настройки/модели); внедряется родителем из композиционного корня. */
+  context: TauriContext;
 }
 
 export const ToneEditor: React.FC<ToneEditorProps> = ({
-  value, models, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig, onModelsUpdated
+  value, models, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig, onModelsUpdated, context
 }) => {
   const {
     tonesHeader, subtitle, applyTonesBtn, refreshModelsBtn, selectModelsPathBtn,
@@ -161,9 +163,9 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   const selectModelsPath = async () => {
     const modelsPath = await open({ directory: true, multiple: false });
 
-    if (modelsPath && CONTEXT.Settings) {
-      CONTEXT.Settings.modelsPath = modelsPath;
-      await CONTEXT.saveSettings();
+    if (modelsPath && context.Settings) {
+      context.Settings.modelsPath = modelsPath;
+      await context.saveSettings();
       await handleRefreshModels();
     }
   };
@@ -171,7 +173,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   /* --- Обновление списка моделей из каталога --- */
   const handleRefreshModels = async () => {
     try {
-      const list = await CONTEXT.updateModels();
+      const list = await context.updateModels();
       onModelsUpdated?.(list);
       showStatus({
         text: `${statusModelsUpdated.value} (${list.length})`,

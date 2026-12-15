@@ -1,14 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
-import { useUi, onFrame } from '../core/store';
+import { useApp, useUi } from './AppContext';
 import { buildTabLayout, tabTimeAt } from '../tab/model';
 import { createTabDom, tabFollow, tabSvg, type TabDom } from '../tab/svg';
-import { STATE } from '../core/state';
-import { ENGINE } from '../core/audio';
-import { inputLocked } from '../core/store';
 
 export default function TabView() {
+  const app = useApp();
   const { tabOpen } = useIntlayer("tab");
 
   const sectionNames = useIntlayer('sections');
@@ -25,16 +23,16 @@ export default function TabView() {
     return () => ro.disconnect();
   }, []);
 
-  const layout = useMemo(() => { void rev; return on && width >= 320 ? buildTabLayout(width) : null; }, [rev, on, width]);
-  const html = useMemo(() => (layout ? tabSvg(layout, sectionNames) : ''), [layout, sectionNames]);
+  const layout = useMemo(() => { void rev; return on && width >= 320 ? buildTabLayout(width, app.state) : null; }, [rev, on, width, app]);
+  const html = useMemo(() => (layout ? tabSvg(layout, sectionNames, app.state) : ''), [layout, sectionNames, app]);
 
   useLayoutEffect(() => {
     if (!layout || !view.current || !cur.current || !host.current) { dom.current = null; return; }
     dom.current = createTabDom(view.current, cur.current, host.current, layout);
-    tabFollow(dom.current);
-  }, [layout, html]);
+    tabFollow(dom.current, app.state);
+  }, [layout, html, app]);
 
-  useEffect(() => { if (!on) return; return onFrame(() => { if (dom.current) tabFollow(dom.current); }); }, [on]);
+  useEffect(() => { if (!on) return; return app.ui.onFrame(() => { if (dom.current) tabFollow(dom.current, app.state); }); }, [on, app]);
 
   const hold = () => {
     if (dom.current)
@@ -44,7 +42,7 @@ export default function TabView() {
   return <div id="tabview" ref={view} onWheel={hold} onTouchMove={hold}
     onKeyDown={(e) => { if (/Page|Arrow|Home|End/.test(e.key)) hold(); }}
     onClick={(e) => {
-      if (inputLocked() || !layout) 
+      if (app.ui.inputLocked() || !layout) 
         return;
       const svg = (e.target as Element).closest?.('svg.tabrow') as SVGElement | null;
       if (!svg) 
@@ -53,7 +51,7 @@ export default function TabView() {
       const t = tabTimeAt(layout, row, e.clientX - r.left);
       if (dom.current) 
         dom.current.holdUntil = 0;
-      ENGINE.seek(Math.max(0, t - 0.05 + STATE.offMs / 1000));
+      app.engine.seek(Math.max(0, t - 0.05 + app.state.offMs / 1000));
     }}>
     <div id="tabpage" style={{ height: layout ? layout.height : undefined }}>
       {layout ? <div ref={host} dangerouslySetInnerHTML={{ __html: html }} /> : <div className="tabempty">{tabOpen}</div>}

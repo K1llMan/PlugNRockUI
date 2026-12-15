@@ -1,9 +1,9 @@
-import { STATE, type EngineState } from './state';
-import { ui } from './store';
+import type { EngineState } from './state';
+import type { UiStore } from './store';
 import { HOLD_MS, LOOP_LEAD } from './const';
 import { clamp } from './util';
-import { ENGINE, type AudioEngine } from './audio';
-import { CHART, type ChartProcessor } from './chart';
+import type { AudioEngine } from './audio';
+import type { ChartProcessor } from './chart';
 
 /* ------------------------- Интерфейсы внедрения зависимостей ------------------------- */
 
@@ -21,8 +21,8 @@ export interface LoopSelection {
 export interface LoopDeps {
   /** Состояние движка (STATE). */
   state: EngineState;
-  /** UI-стор (ui): публикация loop/loopSel. */
-  ui: typeof ui;
+  /** UI-стор: публикация loop/loopSel. */
+  ui: UiStore;
   /** Аудио-движок (ENGINE): перемотка и запуск воспроизведения при старте лупа. */
   engine: AudioEngine;
   /** Чартовый процессор (CHART): текущая секция для лупа секции. */
@@ -32,7 +32,7 @@ export interface LoopDeps {
 /**
  * Контроллер лупа: выделение фразовой полосы, диапазон лупа (по тактам или по секции),
  * drag указателя по фразовой полосе.
- * Зависимости внедряются через конструктор (LoopDeps); общий экземпляр — LOOP (синглтон в конце модуля).
+ * Зависимости внедряются через конструктор (LoopDeps); экземпляр создаётся в композиционном корне (core/app.ts).
  */
 export class LoopController {
   private readonly deps: LoopDeps;
@@ -100,20 +100,9 @@ export class LoopController {
   }
 }
 
-/**
- * Общий экземпляр контроллера лупа (композиционный корень): chart, session, рендер и UI
- * работают с одним и тем же состоянием выделения и диапазонов лупа.
- */
-export const LOOP = new LoopController({
-  state: STATE,
-  ui,
-  engine: ENGINE,
-  chart: CHART,
-});
-
 /*
+ * Экземпляр контроллера лупа создаётся в композиционном корне (core/app.ts): chart,
+ * session, рендер и UI работают с одним и тем же состоянием выделения и диапазонов лупа.
  * Разрыв цикла chart ↔ loop: chart.ts не импортирует loop.ts на этапе выполнения
- * (только type), поэтому вычисляется раньше и CHART уже создан. Контроллер лупа
- * внедряется в чартовый процессор здесь, после создания синглтона LOOP.
+ * (только type); связь chart.setLoop(loop) выполняется в композиционном корне.
  */
-CHART.setLoop(LOOP);

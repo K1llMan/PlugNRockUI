@@ -1,4 +1,4 @@
-import { STATE } from './state';
+import type { EngineState } from './state';
 import { clamp, lowerBound, mkNote, sustained } from './util';
 import { HARMONIC, OPEN_BASS, OPEN_GTR } from './const';
 import type { Arrangement, RNote, SynEvent, WireNote } from '../types';
@@ -93,15 +93,18 @@ export class SynthTrack {
   private gain: GainNode | null = null;
   private capoOpt?: number;
   private readonly clock: SynthClock;
+  /** Состояние движка: capo/nStr/rate; внедряется через конструктор. */
+  private readonly state: EngineState;
 
-  constructor(id: string, o: TrackOpts, clock: SynthClock) {
+  constructor(id: string, o: TrackOpts, clock: SynthClock, state: EngineState) {
     this.id = id;
     this.level = clamp(o.level ?? 1, 0, 2);
     this.muted = !!o.muted;
     this.transpose = o.transpose ?? 0;
     this.capoOpt = o.capo;
-    this.capo = o.capo ?? STATE.capo;
+    this.capo = o.capo ?? state.capo;
     this.clock = clock;
+    this.state = state;
   }
 
   get arrangement() { return this.arr; }
@@ -120,12 +123,12 @@ export class SynthTrack {
   build(a: Arrangement, notes?: RNote[], chords?: SynthChord[]): this {
     this.arr = a;
     this.tuning = (a.tuning || []) as number[];
-    this.capo = this.capoOpt ?? (a as { capo?: number }).capo ?? STATE.capo;
+    this.capo = this.capoOpt ?? (a as { capo?: number }).capo ?? this.state.capo;
 
     const chs = chords ?? normChords(a);
     const src = (notes ?? wireNotes(a, chs)).slice().sort((p, q) => p.t - q.t);
 
-    const nStr = this.tuning.length || maxString(src) + 1 || STATE.nStr;
+    const nStr = this.tuning.length || maxString(src) + 1 || this.state.nStr;
     this.open = nStr === 4 ? OPEN_BASS : OPEN_GTR;
 
     // длительность звучания: сустейн либо расстояние до следующей ноты на этой струне
@@ -205,14 +208,14 @@ export class SynthTrack {
     if (this.muted || this.idx >= this.events.length) return;
     const c = this.clock.ctx!;
     const dest = this.node(c, bus.out);
-    const E = this.events, ahead = AHEAD * STATE.rate;
+    const E = this.events, ahead = AHEAD * this.state.rate;
 
     while (this.idx < E.length) {
       const e = E[this.idx], dt = e.t - now;
       if (dt > ahead) break;
       this.idx++;
       if (dt < LATE) continue;
-      this.voice(e, ct + Math.max(0, dt) / STATE.rate, bus, dest);
+      this.voice(e, ct + Math.max(0, dt) / this.state.rate, bus, dest);
     }
     if (this.voices.length > MAX_VOICES) this.voices = this.voices.filter((v) => v.end > ct);
   }
@@ -265,7 +268,7 @@ export class SynthTrack {
     else if (n.hp) { midi = e.m + 24; pure = true; }
 
     const f0 = 440 * Math.pow(2, (midi - 69) / 12);
-    const dur = Math.max(0.08, n.ring || 0.3) / STATE.rate, tEnd = t0 + dur;
+    const dur = Math.max(0.08, n.ring || 0.3) / this.state.rate, tEnd = t0 + dur;
 
     const osc = c.createOscillator();
     if (pure) osc.type = 'triangle'; else osc.setPeriodicWave(bus.wave);
@@ -321,8 +324,10 @@ export class Synth {
   private tracks = new Map<string, SynthTrack>();
   /** Источник времени/контекста (AudioEngine); внедряется через конструктор. */
   private readonly clock: SynthClock;
+  /** Состояние движка (synthLevel/offMs/synthOn/syn); внедряется через конструктор. */
+  private readonly state: EngineState;
 
-  constructor(clock: SynthClock) { this.clock = clock; }
+  constructor(clock: SynthClock, state: EngineState) { this.clock = clock; this.state = state; }
 
   get out() { return this.bus?.out ?? null; }
   get wave() { return this.bus?.wave ?? null; }
@@ -342,7 +347,7 @@ export class Synth {
     for (const t of this.tracks.values()) t.detach();
     this.bus?.dispose();
     this.ctx = c;
-    this.bus = new Bus(c, STATE.synthLevel);
+    this.bus = new Bus(c, this.state.synthLevel);
     return this.bus;
   }
 
@@ -350,10 +355,10 @@ export class Synth {
   add(a: Arrangement, o: TrackOpts = {}): SynthTrack {
     const id = o.id ?? idOf(a, this.tracks.size);
     let t = this.tracks.get(id);
-    if (!t) { t = new SynthTrack(id, o, this.clock); this.tracks.set(id, t); }
+    if (!t) { t = new SynthTrack(id, o, this.clock, this.state); this.tracks.set(id, t); }
     else t.configure(o);
     t.build(a, o.notes, o.chords);
-    if (this.clock.playing) t.sync(this.clock.songTime() - STATE.offMs / 1000 - 0.03);
+    if (this.clock.playing) t.sync(this.clock.songTime() - this.state.offMs / 1000 - 0.03);
     this.publish();
     return t;
   }
@@ -401,16 +406,16 @@ export class Synth {
   }
 
   sync() {
-    const t = this.clock.songTime() - STATE.offMs / 1000 - 0.03;
+    const t = this.clock.songTime() - this.state.offMs / 1000 - 0.03;
     for (const tr of this.tracks.values()) tr.sync(t);
   }
 
   pump() {
     const c = this.clock.ctx;
-    if (!STATE.synthOn || !this.clock.playing || !c || c.state !== 'running' || !this.tracks.size) return;
+    if (!this.state.synthOn || !this.clock.playing || !c || c.state !== 'running' || !this.tracks.size) return;
     const bus = this.init();
     if (!bus) return;
-    const now = this.clock.songTime() - STATE.offMs / 1000, ct = c.currentTime;
+    const now = this.clock.songTime() - this.state.offMs / 1000, ct = c.currentTime;
     for (const tr of this.tracks.values()) tr.pump(now, ct, bus);
   }
 
@@ -423,9 +428,9 @@ export class Synth {
     this.ctx = null;
   }
 
-  /** совместимость: STATE.syn — события основной (активной) партии */
+  /** совместимость: state.syn — события основной (активной) партии */
   private publish() {
-    STATE.syn = this.tracks.get(MAIN_ID)?.events ?? this.list()[0]?.events ?? [];
+    this.state.syn = this.tracks.get(MAIN_ID)?.events ?? this.list()[0]?.events ?? [];
   }
 }
 

@@ -22,7 +22,7 @@ export class TauriContext {
   constructor() {
   }
 
-  private getResource(dir: string) {
+  private _getResource(dir: string) {
     return join(this.portableDir, dir);
   }
 
@@ -121,6 +121,4 @@ export class TauriContext {
   }
 }
 
-const CONTEXT = new TauriContext();
-
-export { CONTEXT };
+/* Экземпляр Tauri-контекста создаётся в композиционном корне (core/app.ts). */

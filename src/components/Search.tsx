@@ -9,11 +9,11 @@ import { DirList } from './DirList';
 import { Select } from './Select';
 import { IconButton } from './IconButton';
 
-import { useUi } from '../core/store';
+import { useUi } from '../ui/AppContext';
 import type { TauriDB } from '../core/tauri/tauriDB';
 import type { SearchMeta } from '../types';
 import { TuningUtils } from '../core/tuningUtils';
-import { previewPlayer } from '../core/previewPlayer';
+import type { PreviewPlayer } from '../core/previewPlayer';
 
 import '@/css/Search.css';
 
@@ -50,6 +50,8 @@ export interface SearchProps extends Omit<React.InputHTMLAttributes<HTMLInputEle
   onChangeDirs?: (dirs: string[]) => Promise<void>;
   onUpdate?: (path: string) => Promise<void>;
   onSelectSong?: (song: SearchMeta) => void;
+  /** Плеер превью (внедряется из композиционного корня). */
+  player?: PreviewPlayer;
 }
 
 export const Search: React.FC<SearchProps> = ({
@@ -64,13 +66,14 @@ export const Search: React.FC<SearchProps> = ({
   onChangeDirs,
   onUpdate,
   onSelectSong,
+  player,
   placeholder,
   ...inputProps
 }) => {
   const {
     titleRefresh, searchPlaceholder, clearTitle, foundLabel,
-    colCover, colArtist, colTitle, colAlbum, colYear, colDuration,
-    colTuning, colArrangements, colUpdated, colFavorite, colLastLaunch,
+    colArtist, colTitle, colAlbum, colYear, colDuration,
+    colTuning, colArrangements, colUpdated, colLastLaunch,
     emptyResults, tuningLabel, allTunings, arrangementsLabel,
     favoriteOnlyLabel, favAddTitle, favRemoveTitle
   } = useIntlayer('search');
@@ -168,7 +171,7 @@ export const Search: React.FC<SearchProps> = ({
 
   const handleShowChange = (nextShow: boolean) => {
     // При закрытии flyout останавливаем превью при наведении
-    if (!nextShow) previewPlayer.cancel();
+    if (!nextShow) player?.cancel();
     if (show === undefined) {
       setInternalShow(nextShow);
     }
@@ -477,8 +480,8 @@ export const Search: React.FC<SearchProps> = ({
               key={song.id}
               className="row"
               role="row"
-              onMouseEnter={() => previewPlayer.schedule(song.path)}
-              onMouseLeave={() => previewPlayer.cancel()}
+              onMouseEnter={() => player?.schedule(song.path)}
+              onMouseLeave={() => player?.cancel()}
               onClick={() => {
                 // Фиксируем время запуска песни (используется для сортировки по последнему запуску)
                 if (db) {

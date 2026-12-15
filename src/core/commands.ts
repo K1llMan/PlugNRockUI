@@ -2,14 +2,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import type { CommandItem } from "./shortcutsUtils";
 import { KeyboardKey } from "./keyboardKeys";
-import { ui } from "./store";
-import { ENGINE } from "./audio";
-import { CHART } from "./chart";
-import { STATE } from "./state";
 import { setPref } from "./prefs";
-import { LOOP } from "./loop";
+import type { App } from "./app";
 
-export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
+export function getCommands(commandTitles: Record<string, any>, app: App): CommandItem[] {
+    // Локальные алиасы внедрённых зависимостей (композиционный корень) для таблицы команд.
+    const { engine: ENGINE, chart: CHART, state: STATE, loop: LOOP, ui } = app;
     const commands: CommandItem[] = [
         {
             id: 'fullScreen',
@@ -103,7 +101,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.KeyT,
             when: undefined,
             action: () => {
-                setPref(STATE, 'tabView', !STATE.tabView);
+                setPref(STATE, 'tabView', !STATE.tabView, app);
             }
         },
         {
@@ -113,7 +111,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.KeyM,
             when: undefined,
             action: () => {
-                setPref(STATE, 'muted', !STATE.muted);
+                setPref(STATE, 'muted', !STATE.muted, app);
             }
         },
         {
@@ -123,7 +121,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.KeyC,
             when: undefined,
             action: () => {
-                setPref(STATE, 'clickOn', !STATE.clickOn);
+                setPref(STATE, 'clickOn', !STATE.clickOn, app);
             }
         },
         {
@@ -133,7 +131,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.KeyN,
             when: undefined,
             action: () => {
-                setPref(STATE, 'synthOn', !STATE.synthOn);
+                setPref(STATE, 'synthOn', !STATE.synthOn, app);
             }
         },
         {

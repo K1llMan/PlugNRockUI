@@ -1,5 +1,5 @@
 import { CAM_EASE, CAM_ELEV, CAM_YAW, FOV, FW, PITCH, YLO } from '../core/const';
-import { STATE, type EngineState } from '../core/state';
+import type { EngineState } from '../core/state';
 import type { RAnchor } from '../types';
 import type { Pt } from './surface';
 
@@ -106,6 +106,6 @@ export class CameraController {
   }
 }
 
-/** Общий экземпляр камеры: Highway и core-модули (audio/chart/session) работают с одним и тем же. */
-export const CAMERA = new CameraController(STATE);
+/* Экземпляр камеры создаётся в композиционном корне (core/app.ts): Highway и core-модули
+ * (audio/chart/session) работают с одним и тем же. */
 

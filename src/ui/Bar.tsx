@@ -11,17 +11,13 @@ import { IconButton } from '../components/IconButton';
 import { Tuning } from '../components/Tuning';
 import { HoverCover } from '../components/HoverCover';
 
-import { useUi, onFrame } from '../core/store';
-import { STATE } from '../core/state';
+import { useApp, useUi } from './AppContext';
 import { clamp, fmt, secColor, secLabel } from '../core/util';
-import { ENGINE } from '../core/audio';
-import { CHART } from '../core/chart';
 import { setPref } from '../core/prefs';
-import { SESSION } from '../core/session';
-import { inputLocked } from '../core/store';
 import { GuitarTuning } from '../core/tuningUtils';
 
 function SeekBar() {
+  const app = useApp();
   const sectionNames = useIntlayer('sections');
 
   const sections = useUi((s) => s.sections), tones = useUi((s) => s.toneChanges);
@@ -29,11 +25,11 @@ function SeekBar() {
   const tl = useRef<HTMLDivElement>(null), head = useRef<HTMLDivElement>(null), played = useRef<HTMLDivElement>(null);
   const curT = useRef<HTMLDivElement>(null), durT = useRef<HTMLDivElement>(null), hint = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   const drag = useRef(false);
-  useEffect(() => onFrame((t) => {
+  useEffect(() => app.ui.onFrame((t) => {
     if (curT.current) curT.current.textContent = fmt(t);
-    if (durT.current) durT.current.textContent = fmt(STATE.duration);
+    if (durT.current) durT.current.textContent = fmt(app.state.duration);
     if (!tl.current || !head.current || !played.current) return;
-    const x = Math.round(clamp(t / (STATE.duration || 1), 0, 1) * tl.current.clientWidth);
+    const x = Math.round(clamp(t / (app.state.duration || 1), 0, 1) * tl.current.clientWidth);
     head.current.style.transform = `translateX(${x}px)`;
     played.current.style.width = x + 'px';
   }), []);
@@ -50,15 +46,15 @@ function SeekBar() {
     const ro = new ResizeObserver(fit); ro.observe(tl.current);
     return () => ro.disconnect();
   }, [sections, duration, offMs]);
-  const D = duration || (STATE.beats.length ? STATE.beats[STATE.beats.length - 1].time + 2 : 1), off = offMs / 1000;
+  const D = duration || (app.state.beats.length ? app.state.beats[app.state.beats.length - 1].time + 2 : 1), off = offMs / 1000;
   const cells = sections.map((s, i) => ({ s, i, t0: Math.max(0, s.time + off), t1: i + 1 < sections.length ? sections[i + 1].time + off : D })).filter((c) => c.t1 > c.t0);
-  const seekTo = (cx: number) => { const r = tl.current!.getBoundingClientRect(); ENGINE.seek(clamp((cx - r.left) / r.width, 0, 1) * (STATE.duration || 0)); };
+  const seekTo = (cx: number) => { const r = tl.current!.getBoundingClientRect(); app.engine.seek(clamp((cx - r.left) / r.width, 0, 1) * (app.state.duration || 0)); };
 
   return <div id="seek">
     <div className="t" id="tcur" ref={curT}>0:00</div>
     <div id="tl" ref={tl}
       onPointerDown={(e) => {
-        if (inputLocked())
+        if (app.ui.inputLocked())
           return;
         drag.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -66,11 +62,11 @@ function SeekBar() {
       }}
       onPointerMove={(e) => {
         const r = tl.current!.getBoundingClientRect(), h = hint.current!;
-        const tt = clamp((e.clientX - r.left) / r.width, 0, 1) * (STATE.duration || 0), sec = CHART.sectionAt(tt);
+        const tt = clamp((e.clientX - r.left) / r.width, 0, 1) * (app.state.duration || 0), sec = app.chart.sectionAt(tt);
         h.style.display = 'block';
         h.style.left = clamp(e.clientX, 60, window.innerWidth - 60) + 'px';
         h.style.top = r.top - 7 + 'px';
-        const tone = STATE.tones.changes.length ? CHART.toneLabel(CHART.toneKeyAt(tt - STATE.offMs / 1000)) : '';
+        const tone = app.state.tones.changes.length ? app.chart.toneLabel(app.chart.toneKeyAt(tt - app.state.offMs / 1000)) : '';
         (h.firstElementChild as HTMLElement).textContent = fmt(tt);
         (h.lastElementChild as HTMLElement).textContent = [sec ? secLabel(sec.name, sectionNames) : '', tone].filter(Boolean).join(' · ');
         if (drag.current)
@@ -102,6 +98,7 @@ function SeekBar() {
 }
 
 function ArrangementSelect({ arrangements, selected }: { arrangements: { name: string }[], selected: number }) {
+  const app = useApp();
   let opt = [{ value: 0, name: '-' }];
   if (arrangements.length)
     opt = arrangements
@@ -117,12 +114,13 @@ function ArrangementSelect({ arrangements, selected }: { arrangements: { name: s
     <Select
       options={opt}
       selectedOption={selected}
-      onChange={(value) => { CHART.selectArrangement(+value); }}
+      onChange={(value) => { app.chart.selectArrangement(+value); }}
     />
   </div>
 }
 
 function StemSelect({ stems, selected }: { stems: { id: string }[], selected: string }) {
+  const app = useApp();
   let opt = [{ value: "", name: "Full mix" }];
 
   if (stems.length)
@@ -140,7 +138,7 @@ function StemSelect({ stems, selected }: { stems: { id: string }[], selected: st
     <Select
       options={opt}
       selectedOption={selected}
-      onChange={(value) => { void SESSION.changeStem(value); }}
+      onChange={(value) => { void app.session.changeStem(value); }}
     />
   </div>
 }
@@ -172,10 +170,11 @@ function PlayControls() {
 }
 
 export default function Bar() {
+  const app = useApp();
   const { songSpeedHint } = useIntlayer("common");
   const { noSongTitle, noSongInfoHint } = useIntlayer("notice");
 
-  const arrangement = STATE.arrs[STATE.arrIdx];
+  const arrangement = app.state.arrs[app.state.arrIdx];
   const shortcuts = useShortcuts();
   const s = useUi((x) => x);
 
@@ -190,7 +189,7 @@ export default function Bar() {
           <div id="title">{s.title || noSongTitle}</div>
           <div id="sub"><span id="artist">{s.artist || noSongInfoHint}</span><span id="album">{s.album}</span></div>
           <Tuning
-            tuning={new GuitarTuning(arrangement?.tuning.slice(0, STATE.nStr))}
+            tuning={new GuitarTuning(arrangement?.tuning.slice(0, app.state.nStr))}
             capo={arrangement?.capo}
             colors={s.laneColors}
           />
@@ -207,25 +206,25 @@ export default function Bar() {
       <div id="tools">
         <div className="stack">
           <div className="vol">
-            <button className={'ib' + (s.muted ? ' on' : '')} id="bMute" title={shortcuts.tooltip('mute')} onClick={() => setPref(STATE, 'muted', !STATE.muted)}><IconMute on={s.muted} /></button>
-            <Slider min={0} max={100} value={s.master} changeValue={(v) => setPref(STATE, 'master', v / 100)} />
+            <button className={'ib' + (s.muted ? ' on' : '')} id="bMute" title={shortcuts.tooltip('mute')} onClick={() => setPref(app.state, 'muted', !app.state.muted, app)}><IconMute on={s.muted} /></button>
+            <Slider min={0} max={100} value={s.master} changeValue={(v) => setPref(app.state, 'master', v / 100, app)} />
             <span className="val" id="lMaster">{s.master}</span>
           </div>
           <div className="vol" id="spd">
-            <button className="ib" id="bSpeed" title={songSpeedHint} onClick={() => { void ENGINE.setSongSpeed(1); }}><IconSpeed /></button>
-            <Slider min={20} max={100} value={s.songRate} changeValue={(v) => { void ENGINE.setSongSpeed(v / 100); }} />
+            <button className="ib" id="bSpeed" title={songSpeedHint} onClick={() => { void app.engine.setSongSpeed(1); }}><IconSpeed /></button>
+            <Slider min={20} max={100} value={s.songRate} changeValue={(v) => { void app.engine.setSongSpeed(v / 100); }} />
             <span className="val" id="lSpeed">{s.songRate}%</span>
           </div>
         </div>
         <div className="stack">
           <div className="vol">
-            <button className={'ib' + (s.clickOn ? ' on' : '')} id="bClick" title={shortcuts.tooltip('metronome')} onClick={() => setPref(STATE, 'clickOn', !STATE.clickOn)}><IconClick /></button>
-            <Slider min={0} max={100} value={s.clickLevel} changeValue={(v) => setPref(STATE, 'clickLevel', v / 100)} />
+            <button className={'ib' + (s.clickOn ? ' on' : '')} id="bClick" title={shortcuts.tooltip('metronome')} onClick={() => setPref(app.state, 'clickOn', !app.state.clickOn, app)}><IconClick /></button>
+            <Slider min={0} max={100} value={s.clickLevel} changeValue={(v) => setPref(app.state, 'clickLevel', v / 100, app)} />
             <span className="val" id="lClick">{s.clickLevel}</span>
           </div>
           <div className="vol">
-            <button className={'ib' + (s.synthOn ? ' on' : '')} id="bSynth" title={shortcuts.tooltip('noteSynth')} onClick={() => setPref(STATE, 'synthOn', !STATE.synthOn)}><IconSynth /></button>
-            <Slider min={0} max={100} value={s.synthLevel} changeValue={(v) => setPref(STATE, 'synthLevel', v / 100)} />
+            <button className={'ib' + (s.synthOn ? ' on' : '')} id="bSynth" title={shortcuts.tooltip('noteSynth')} onClick={() => setPref(app.state, 'synthOn', !app.state.synthOn, app)}><IconSynth /></button>
+            <Slider min={0} max={100} value={s.synthLevel} changeValue={(v) => setPref(app.state, 'synthLevel', v / 100, app)} />
             <span className="val" id="lSynth">{s.synthLevel}</span>
           </div>
         </div>

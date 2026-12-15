@@ -2,15 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useIntlayer, } from 'react-intlayer';
 import { useHTMLRenderer } from "react-intlayer/html";
 
-import { useUi } from '../core/store';
-import { onFrame } from '../core/store';
-import { STATE, chartTime } from '../core/state';
-import { FRAMES } from '../core/frame';
-import { SURFACE } from '../render/surface';
+import { useApp, useUi } from './AppContext';
+import { chartTime } from '../core/state';
 import { attachHighway } from '../render/highway';
 import { barAt, barSeek, inBars } from '../render/parts';
-import { LOOP } from '../core/loop';
-import { inputLocked } from '../core/store';
 import { clamp, secLabel } from '../core/util';
 import { pickFiles } from '../core/files';
 import type { LyricBlock } from '../types';
@@ -21,15 +16,19 @@ import { TopMenu } from './TopMenu';
 
 function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const app = useApp();
 
   useEffect(() => {
     // Смена типа контекста на том же элементе невозможна — перемонтирование
     // canvas выполняется по key={renderer} в Stage, поэтому эффект намеренно [].
-    SURFACE.attach(ref.current!, renderer);
-    FRAMES.setHighway(attachHighway(ref.current!, STATE));
-    const r = () => SURFACE.resize();
+    app.surface.attach(ref.current!, renderer);
+    app.frames.setHighway(attachHighway(ref.current!, {
+      state: app.state, guitarHost: app.tauri.GuitarHost, surface: app.surface,
+      camera: app.camera, geom: app.geom, chart: app.chart, loop: app.loop,
+    }));
+    const r = () => app.surface.resize();
     window.addEventListener('resize', r);
-    return () => { window.removeEventListener('resize', r); FRAMES.setHighway(null); };
+    return () => { window.removeEventListener('resize', r); app.frames.setHighway(null); };
   }, []);
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -39,40 +38,41 @@ function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
 
   return <canvas id="hw" ref={ref}
     onPointerMove={(e) => {
-      if (inputLocked())
+      if (app.ui.inputLocked())
         return;
       const [x, y] = pos(e);
-      if (LOOP.sel.drag) {
-        LOOP.barDragMove(barAt(STATE, x));
+      if (app.loop.sel.drag) {
+        app.loop.barDragMove(barAt(app.state, app.surface, x));
         return;
       }
 
-      e.currentTarget.style.cursor = inBars(STATE, x, y) ? 'pointer' : 'default';
+      e.currentTarget.style.cursor = inBars(app.state, app.surface, x, y) ? 'pointer' : 'default';
     }}
     onPointerDown={(e) => {
-      if (inputLocked() || e.button !== 0)
+      if (app.ui.inputLocked() || e.button !== 0)
         return;
       const [x, y] = pos(e);
-      if (!inBars(STATE, x, y)) {
-        LOOP.clearLoopBars();
+      if (!inBars(app.state, app.surface, x, y)) {
+        app.loop.clearLoopBars();
         return;
       }
-      LOOP.barDragStart(barAt(STATE, x), x);
+      app.loop.barDragStart(barAt(app.state, app.surface, x), x);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       }
       catch { /* не поддерживается */ }
     }}
-    onPointerUp={() => LOOP.barDragEnd(false, (x) => barSeek(STATE, x))}
-    onPointerCancel={() => LOOP.barDragEnd(true, (x) => barSeek(STATE, x))} />;
+    onPointerUp={() => app.loop.barDragEnd(false, (x) => barSeek(app.state, app.surface, x))}
+    onPointerCancel={() => app.loop.barDragEnd(true, (x) => barSeek(app.state, app.surface, x))} />;
 }
 
 function Lyrics() {
+  const app = useApp();
   const box = useRef<HTMLDivElement>(null), track = useRef<HTMLDivElement>(null);
   const lines = useRef<HTMLDivElement[]>([]);
   const idx = useRef(-1), pending = useRef<{ k: number } | null>(null);
   const [bi, setBi] = useState(-1);
-  const block: LyricBlock | null = bi >= 0 ? STATE.lyrPairs[bi] || null : null;
+  const block: LyricBlock | null = bi >= 0 ? app.state.lyrPairs[bi] || null : null;
   const place = (b: LyricBlock, k: number, instant: boolean) => {
     const tr = track.current; if (!tr) return;
     const jump = instant || b.k === undefined || b.k < 0 || k !== b.k + 1;
@@ -100,16 +100,16 @@ function Lyrics() {
 
   useLayoutEffect(() => {
     lines.current = Array.from(track.current?.children || []) as HTMLDivElement[];
-    const b = bi >= 0 ? STATE.lyrPairs[bi] : null;
+    const b = bi >= 0 ? app.state.lyrPairs[bi] : null;
     if (b && pending.current) {
       place(b, pending.current.k, true);
-      const t = chartTime();
+      const t = chartTime(app.state);
       for (let j = 0; j < b.lines.length; j++) paint(b, j, t);
       pending.current = null;
     }
   }, [bi]);
 
-  useEffect(() => onFrame(() => {
+  useEffect(() => app.ui.onFrame(() => {
     const el = box.current;
     if (!el)
       return;
@@ -121,10 +121,10 @@ function Lyrics() {
       el.style.display = 'none';
     };
 
-    if (!STATE.showLyrics || !STATE.lyrPairs.length)
+    if (!app.state.showLyrics || !app.state.lyrPairs.length)
       return hide();
 
-    const t = chartTime(), Bs = STATE.lyrPairs;
+    const t = chartTime(app.state), Bs = app.state.lyrPairs;
     let lo = 0, hi = Bs.length - 1, i = -1;
     while (lo <= hi) { const m = (lo + hi) >> 1; if (Bs[m].show <= t) { i = m; lo = m + 1; } else hi = m - 1; }
     if (i < 0)
@@ -150,7 +150,7 @@ function Lyrics() {
 
     if (k !== b.k)
       place(b, k, false);
-    el.style.opacity = (clamp(Math.min((t - b.show) / 0.3, (b.gone - t) / 0.6), 0, 1) * STATE.vis).toFixed(3);
+    el.style.opacity = (clamp(Math.min((t - b.show) / 0.3, (b.gone - t) / 0.6), 0, 1) * app.state.vis).toFixed(3);
     for (let j = Math.max(0, k - 1); j <= Math.min(b.lines.length - 1, k + 2); j++)
       paint(b, j, t);
   }), []);
@@ -183,7 +183,8 @@ function Hud() {
   </div>;
 }
 
-export default function Stage({ children }: { children?: React.ReactNode }) {
+export default function Stage() {
+  const app = useApp();
   const { appName } = useIntlayer("common");
   const {
     lyricError, dropSong, dropMsg1, dropMsg2, chooseFile, legalHint
@@ -216,7 +217,7 @@ export default function Stage({ children }: { children?: React.ReactNode }) {
       <h2>{dropSong}</h2>
       <p>{dropMsg1}</p>
       <p className="sub">{dropMsg2}</p>
-      <button id="hintPick" onClick={pickFiles}>{chooseFile}</button>
+      <button id="hintPick" onClick={() => pickFiles(app)}>{chooseFile}</button>
       <div id="hintLegal">{renderHTML(legalHintText)}</div>
     </div>
   </div>;

@@ -1,10 +1,10 @@
-import { STATE, type EngineState } from './state';
-import { ui, idle, busy } from './store';
+import type { EngineState } from './state';
+import type { UiStore } from './store';
 import { clamp, getLocaleDict } from './util';
 import { LOOP_LEAD } from './const';
 import { Synth } from './synth';
-import { LOCAL } from './songSource';
-import { CAMERA, type CameraController } from '../render/camera';
+import type { SongSource } from './songSource';
+import type { CameraController } from '../render/camera';
 
 /* ------------------------- Интерфейсы внедрения зависимостей ------------------------- */
 
@@ -15,8 +15,10 @@ export type AudioContextFactory = () => AudioContext;
 export interface AudioEngineDeps {
   state: EngineState;
   camera: CameraController;
-  song: typeof LOCAL;
+  song: SongSource;
   createCtx: AudioContextFactory;
+  /** UI-стор: публикация duration/songRate/playing и статусы busy/idle. */
+  ui: UiStore;
 }
 
 /* ------------------------------ Утилиты модуля ------------------------------ */
@@ -25,7 +27,7 @@ const SWITCH_FADE_LOCAL = 1;
 const breathe = () => new Promise((r) => setTimeout(r, 0));
 
 /** Браузерная фабрика AudioContext с webkit-фолбэком. */
-function browserCtxFactory(): AudioContext {
+export function browserCtxFactory(): AudioContext {
   const C = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   return new C();
 }
@@ -34,7 +36,7 @@ function browserCtxFactory(): AudioContext {
  * Аудио-движок песни: воспроизведение (буферный/элементный режимы), микширование стемов,
  * метроном, скорость. Владеет синтезатором нот (Synth) и выступает его источником времени.
  * Зависимости внедряются через конструктор (AudioEngineDeps);
- * общий экземпляр — ENGINE (синглтон в конце модуля).
+ * экземпляр создаётся в композиционном корне (core/app.ts).
  */
 export class AudioEngine {
   private readonly deps: AudioEngineDeps;
@@ -57,9 +59,11 @@ export class AudioEngine {
   private _beatIdx = 0;
   private _waitingForGesture = false;
 
-  constructor(deps: AudioEngineDeps) { this.deps = deps; this.synth = new Synth(this); }
+  constructor(deps: AudioEngineDeps) { this.deps = deps; this.synth = new Synth(this, deps.state); }
 
   private get state(): EngineState { return this.deps.state; }
+
+  private get ui(): UiStore { return this.deps.ui; }
 
   /* ---- Публичное состояние: внешняя поверхность (бывш. AUDIO.*) ---- */
 
@@ -83,7 +87,7 @@ export class AudioEngine {
     this._gain.connect(this._ctx.destination); this._gainClick.connect(this._ctx.destination);
     this._gain.gain.value = this.state.muted ? 0 : this.state.master;
     this._gainClick.gain.value = this.state.clickLevel;
-    this._ctx.onstatechange = () => { if (this._ctx?.state === 'running' && this._waitingForGesture) { this._waitingForGesture = false; idle(); } };
+    this._ctx.onstatechange = () => { if (this._ctx?.state === 'running' && this._waitingForGesture) { this._waitingForGesture = false; this.ui.idle(); } };
   }
 
   unlock(): boolean {
@@ -118,7 +122,7 @@ export class AudioEngine {
     const blobs = [...(stems as Map<string, Blob>).values()];
     const SLICE = 1 << 20, POOL = Math.max(1, Math.min(2, blobs.length));
     let out: AudioBuffer | null = null, done = 0, next = 0, adding: Promise<void> = Promise.resolve();
-    busy(`${noticeMessages.mixingStems} 0/${blobs.length}`);
+    this.ui.busy(`${noticeMessages.mixingStems} 0/${blobs.length}`);
     const add = async (buf: AudioBuffer) => {
       if (!out || buf.length > out.length) {
         const bigger = ctx.createBuffer(2, buf.length, buf.sampleRate);
@@ -133,7 +137,7 @@ export class AudioEngine {
         for (let k = k0; k < k1; k++) { L[k] += l[k]; R[k] += r[k]; }
         await breathe();
       }
-      busy(`${noticeMessages.mixingStems} ${++done}/${blobs.length}`);
+      this.ui.busy(`${noticeMessages.mixingStems} ${++done}/${blobs.length}`);
     };
     const lane = async () => {
       while (next < blobs.length) {
@@ -165,7 +169,7 @@ export class AudioEngine {
     this.slowForget();
     this.state.duration = Math.max(this.state.duration, this._buf!.duration);
     this._offset = keep; this._playing = false;
-    ui.set({ duration: this.state.duration });
+    this.ui.set({ duration: this.state.duration });
   }
 
   private wavBlob(buf: AudioBuffer): Blob {
@@ -192,7 +196,7 @@ export class AudioEngine {
 
     const noticeMessages = getLocaleDict('notice');
 
-    busy(noticeMessages.preparingPlayback);
+    this.ui.busy(noticeMessages.preparingPlayback);
     await new Promise((r) => setTimeout(r, 30));
     this._elUrl = URL.createObjectURL(this.wavBlob(this._buf));
     if (!this._el) {
@@ -202,7 +206,7 @@ export class AudioEngine {
     }
     this._el.src = this._elUrl;
     await new Promise<void>((res) => { this._el!.onloadedmetadata = () => res(); this._el!.onerror = () => res(); });
-    idle();
+    this.ui.idle();
   }
 
   /* ---- Скорость и воспроизведение ---- */
@@ -212,7 +216,7 @@ export class AudioEngine {
     if (Math.abs(r - this.state.rate) < 0.001) return;
     const was = this._playing, t = this.songTime();
     if (was) this.stopSources();
-    this.state.rate = r; this._offset = t; ui.set({ songRate: Math.round(r * 100) });
+    this.state.rate = r; this._offset = t; this.ui.set({ songRate: Math.round(r * 100) });
     if (this.slow()) await this.slowReady();
     if (was) this.startAt(t);
   }
@@ -222,7 +226,7 @@ export class AudioEngine {
     this._playing = false;
     this.state.playing = false; this.stopSources();
     this.synth.kill();
-    const c = this.deps.camera.centerFret; this.seek(0); this.deps.camera.centerFret = c; ui.set({ playing: false });
+    const c = this.deps.camera.centerFret; this.seek(0); this.deps.camera.centerFret = c; this.ui.set({ playing: false });
   }
 
   private startAt(t: number): void {
@@ -238,7 +242,7 @@ export class AudioEngine {
       this._startAtCtx = this._ctx!.currentTime; this._src.start(0, this._offset);
       this._src.onended = () => { if (this._playing && this._mode === 'buf') this.songEnded(); };
     }
-    this._playing = true; this.state.playing = true; ui.set({ playing: true });
+    this._playing = true; this.state.playing = true; this.ui.set({ playing: true });
     this.syncBeats();
     this.synth.kill();
     this.synth.sync();
@@ -258,7 +262,7 @@ export class AudioEngine {
     this._offset = this.songTime(); this._playing = false; this.state.playing = false;
     this.stopSources();
     this.synth.kill();
-    ui.set({ playing: false });
+    this.ui.set({ playing: false });
   }
 
   seek(t: number): void {
@@ -325,13 +329,6 @@ export class AudioEngine {
   }
 }
 
-/**
- * Общий экземпляр движка (композиционный корень). Синтезатор создаётся внутри AudioEngine
- * (движок служит его источником времени), поэтому циклической зависимости с synth.ts больше нет.
- */
-export const ENGINE = new AudioEngine({
-  state: STATE,
-  camera: CAMERA,
-  song: LOCAL,
-  createCtx: browserCtxFactory,
-});
+/* Экземпляр движка создаётся в композиционном корне (core/app.ts). Синтезатор
+ * создаётся внутри AudioEngine (движок служит его источником времени), поэтому
+ * циклической зависимости с synth.ts нет. */

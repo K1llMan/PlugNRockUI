@@ -1,4 +1,4 @@
-import { STATE, chartTime } from '../core/state';
+import { chartTime, type EngineState } from '../core/state';
 import { clamp, lowerBound, secLabel } from '../core/util';
 import { TABK, tabBarAt, tabXAt, type TabLayout, type TabRow } from './model';
 
@@ -15,7 +15,7 @@ function nextOn(l: TabLayout, idx: number, s: number, tEnd: number, fret: number
   }
   return null;
 }
-export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout, sectionNames: any) {
+export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout, sectionNames: any, state: EngineState) {
   const ST = TABK.STR, sTop = row.staffTop, sBot = row.staffBot;
   const yS = (s: number) => sTop + (nStr - 1 - s) * ST;
   const L: string[] = [], x0 = row.bars[0].x0, x1 = row.bars[row.bars.length - 1].x1;
@@ -27,7 +27,7 @@ export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout
   L.push(`<line x1="${x1}" x2="${x1}" y1="${sTop}" y2="${sBot}" class="tb"/>`);
   const rt0 = row.bars[0].t0, rt1 = row.bars[row.bars.length - 1].t1;
   let lastSecX = -1e9;
-  for (const sec of STATE.sections) {
+  for (const sec of state.sections) {
     if (sec.time < rt0 - 1e-3 || sec.time >= rt1) continue;
     const b = tabBarAt(l, sec.time); if (!b || b.row !== row.idx) continue;
     const x = Math.max(tabXAt(b, sec.time) - 6, lastSecX + 70); lastSecX = x;
@@ -131,7 +131,7 @@ export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout
   }
   const yL = rBot + TABK.LYR + 4;
   let lastEnd = -1e9;
-  for (const ln of STATE.lyrics) {
+  for (const ln of state.lyrics) {
     if (ln.end < rt0 || ln.t >= rt1) continue;
     for (const sy of ln.syl) {
       const [t, , text] = sy;
@@ -149,7 +149,7 @@ export function tabRowSvg(row: TabRow, width: number, nStr: number, l: TabLayout
   }
   return `<svg class="tabrow" data-row="${row.idx}" style="top:${row.top}px" width="${width}" height="${row.h}" viewBox="0 0 ${width} ${row.h}">${L.join('')}</svg>`;
 }
-export const tabSvg = (l: TabLayout, sectionNames: any) => l.rows.map((r) => tabRowSvg(r, l.width, l.nStr, l, sectionNames)).join('');
+export const tabSvg = (l: TabLayout, sectionNames: any, state: EngineState) => l.rows.map((r) => tabRowSvg(r, l.width, l.nStr, l, sectionNames, state)).join('');
 
 export interface TabDom { view: HTMLElement; cur: HTMLElement; groups: (SVGGElement | undefined)[]; sylEls: (SVGGElement | undefined)[]; lit: Set<number>; sylOn: number; curRow: number; holdUntil: number; snap: boolean; layout: TabLayout }
 export function createTabDom(view: HTMLElement, cur: HTMLElement, host: HTMLElement, layout: TabLayout): TabDom {
@@ -169,9 +169,9 @@ export function createTabDom(view: HTMLElement, cur: HTMLElement, host: HTMLElem
   });
   return { view, cur, groups, sylEls, lit: new Set(), sylOn: -1, curRow: -1, holdUntil: 0, snap: true, layout };
 }
-export function tabFollow(d: TabDom) {
+export function tabFollow(d: TabDom, state: EngineState) {
   const l = d.layout; if (!l.evs.length) return;
-  const t = chartTime(), b = tabBarAt(l, t);
+  const t = chartTime(state), b = tabBarAt(l, t);
   if (!b || t < l.bars[0].t0) d.cur.style.display = 'none';
   else {
     const row = l.rows[b.row], x = tabXAt(b, Math.min(t, b.t1));
@@ -194,7 +194,7 @@ export function tabFollow(d: TabDom) {
   for (const k of now) if (!d.lit.has(k)) d.groups[k]?.classList.add('on');
   d.lit = now;
   let sOn = -1;
-  if (l.syls.length && STATE.showLyrics) {
+  if (l.syls.length && state.showLyrics) {
     const k = lowerBound(l.syls, 't', t + 0.005) - 1;
     if (k >= 0 && t < l.syls[k].end) sOn = k;
   }

@@ -12,28 +12,27 @@ import { Slider } from "../components/Slider";
 import { ToneEditor } from "../components/ToneEditor";
 
 import { useShortcuts } from "../components/ShortcutsContext";
-import { ui, useUi } from "../core/store";
+import { useApp, useUi } from "./AppContext";
 import { combineClassNames } from "../core/util";
 import { type InstrumentType } from "../core/const";
 import { setPref, type PrefKey } from "../core/prefs";
-import { STATE } from "../core/state";
 import { TuningUtils } from "../core/tuningUtils";
-import { CHART } from "../core/chart";
 import type { NamConfig, NamModel } from "../core/websocket/transport";
 import { GuitarTuner } from "../components/GuitarTuner";
-import { CONTEXT } from "../core/tauri/tauriContext";
 import type { GuitarHostWsClient } from "../core/websocket/guitarHostWsClient";
 
 function Toggle({ label, k, onChange }: { label: string; k: PrefKey, onChange?: (value: boolean) => void }) {
+  const app = useApp();
   const v = useUi((s) => (s as unknown as Record<string, boolean>)[k]);
   return <Checkbox label={label} checked={!!v} onChange={(e) => {
     const value = e.target.checked;
-    setPref(STATE, k, value);
+    setPref(app.state, k, value, app);
     onChange?.(value);
   }} />;
 }
 
 function RenderDriverSelect({ host, selected }: { host: GuitarHostWsClient, selected: string }) {
+  const app = useApp();
   const { driverTitle } = useIntlayer("options");
 
   let opt = host.drivers.map((d: string) => ({ value: d, name: d }));
@@ -44,13 +43,14 @@ function RenderDriverSelect({ host, selected }: { host: GuitarHostWsClient, sele
       options={opt}
       selectedOption={selected}
       onChange={(value) => {
-        CONTEXT.setDriver(value);
+        app.tauri.setDriver(value);
       }}
     />
   </div>;
 }
 
 function RenderTuningSelect({ type, selected }: { type: InstrumentType, selected: number }) {
+  const app = useApp();
   const { tuningTitle } = useIntlayer("options");
 
   const opt = TuningUtils.tunings(type)
@@ -62,14 +62,15 @@ function RenderTuningSelect({ type, selected }: { type: InstrumentType, selected
       options={opt}
       selectedOption={selected}
       onChange={(value) => {
-        ui.set({ guitarTuning: value });
-        CHART.modifyPitch();
+        app.ui.set({ guitarTuning: value });
+        app.chart.modifyPitch();
       }}
     />
   </div>;
 }
 
 function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
+  const app = useApp();
   const {
     autoPitchTitle, guitarVolumeTitle, guitarVolumeBalanceTitle
   } = useIntlayer("options");
@@ -77,8 +78,8 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
   const s = useUi((s) => s);
   const roundValue = (v: number) => Number(v.toFixed(2));
   const driver = useMemo(
-      () => CONTEXT.Settings?.driver || '',
-      [CONTEXT.Settings?.driver]
+      () => app.tauri.Settings?.driver || '',
+      [app.tauri.Settings?.driver]
   );
   const guitarVolume = roundValue(s.guitarVolume * 100);
   const guitarVolumeBalance = roundValue(s.guitarVolumeBalance * 100);
@@ -87,25 +88,25 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
     <div className='col'>
       <RenderDriverSelect host={host} selected={driver} />
       <InstrumentSwitcher value={s.guitarType} onChange={(value) => {
-        ui.set({ guitarType: value, guitarTuning: 0 });
-        CHART.modifyPitch();
+        app.ui.set({ guitarType: value, guitarTuning: 0 });
+        app.chart.modifyPitch();
       }} />
       <RenderTuningSelect type={s.guitarType} selected={s.guitarTuning} />
-      <Toggle label={autoPitchTitle} k="autoPitch" onChange={(_) => CHART.modifyPitch()} />
+      <Toggle label={autoPitchTitle} k="autoPitch" onChange={(_) => app.chart.modifyPitch()} />
       <div className="row">
         <label>Pitch<span className="rv">{host.pitch}</span></label>
         <Slider disabled={s.autoPitch} min={-12} max={12} value={s.pitch} changeValue={(v) => {
-          ui.set({ pitch: v });
+          app.ui.set({ pitch: v });
           host.setPitch(v);
         }} />
       </div>
       <div className="row">
         <label>{guitarVolumeTitle}<span className="rv">{guitarVolume}%</span></label>
-        <Slider min={0} max={100} value={guitarVolume} changeValue={(v) => setPref(STATE, 'guitarVolume', roundValue(v / 100))} />
+        <Slider min={0} max={100} value={guitarVolume} changeValue={(v) => setPref(app.state, 'guitarVolume', roundValue(v / 100), app)} />
       </div>
       <div className="row">
         <label>{guitarVolumeBalanceTitle}<span className="rv">{guitarVolumeBalance}%</span></label>
-        <Slider min={-100} max={100} value={guitarVolumeBalance} changeValue={(v) => setPref(STATE, 'guitarVolumeBalance', roundValue(v / 100))} />
+        <Slider min={-100} max={100} value={guitarVolumeBalance} changeValue={(v) => setPref(app.state, 'guitarVolumeBalance', roundValue(v / 100), app)} />
       </div>
     </div>
     <div className='col'>
@@ -115,7 +116,7 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
         currentNote={s.tuner}
         colors={s.laneColors}
         onToggle={(enable) => {
-          ui.set({ enableTuner: enable });
+          app.ui.set({ enableTuner: enable });
           host.enableTuner(enable);
         }}
       />
@@ -124,16 +125,18 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
 }
 
 function TonesContent({ host }: { host: GuitarHostWsClient }) {
-  const [tones, setTones] = useState<NamConfig>(CONTEXT.NAMConfig);
-  const [models, setModels] = useState<string[]>(CONTEXT.Models);
+  const app = useApp();
+  const [tones, setTones] = useState<NamConfig>(app.tauri.NAMConfig);
+  const [models, setModels] = useState<string[]>(app.tauri.Models);
 
   return <div className="toneEditorContainer">
     <ToneEditor
       value={tones}
       models={models}
+      context={app.tauri}
       onModelsUpdated={(list) => setModels(list)}
       onChange={(c) => {
-        CONTEXT.saveTonesConfig(c)
+        app.tauri.saveTonesConfig(c)
           .then(() => setTones(c));
       }}
       onApplyConfig={(c) => { 
@@ -154,7 +157,6 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
 
 function GuitarControlsFlyout({ host }: { host: GuitarHostWsClient }) {
   const { guitarMainHeader, tonesHeader } = useIntlayer("options");
-  const connected = ui.get().guitarHostConnected;
 
   const tabsData: TabItem[] = [
     {
@@ -198,13 +200,14 @@ function GuitarControlsComponent({ host }: { host: GuitarHostWsClient }) {
 }
 
 export default function GuitarOptions() {
-  const host = CONTEXT.GuitarHost;
+  const app = useApp();
+  const host = app.tauri.GuitarHost;
   const open = useUi((s) => s.guitarCfgOpen);
 
   return <FlyoutContainer
     show={open}
     component={<GuitarControlsComponent host={host} />}
     flyout={<GuitarControlsFlyout host={host} />}
-    onShowChange={(show) => ui.set({ guitarCfgOpen: show })}
+    onShowChange={(show) => app.ui.set({ guitarCfgOpen: show })}
   />
 }

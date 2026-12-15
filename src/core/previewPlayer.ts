@@ -1,6 +1,6 @@
 import { FileAdapters } from './files/adapters';
 import { loadPreview } from './files/worker/cdlcWorker';
-import { STATE } from './state';
+import type { EngineState } from './state';
 
 /** Задержка перед началом проигрывания превью при наведении (мс). */
 const HOVER_DELAY_MS = 400;
@@ -14,7 +14,8 @@ const PREVIEW_MAX_PLAY_SEC = 30;
 const PREVIEW_VOLUME = 0.45;
 
 /**
- * Синглтон-плеер короткого превью песни при наведении на строку списка.
+ * Плеер короткого превью песни при наведении на строку списка.
+ * Экземпляр создаётся в композиционном корне (core/app.ts).
  *
  * Особенности:
  * - загрузка ставится в очередь только после истечения задержки наведения
@@ -24,7 +25,12 @@ const PREVIEW_VOLUME = 0.45;
  * - ошибки (битый архив, нет превью) молча игнорируются: превью не критично
  *   для основного потока.
  */
-class PreviewPlayer {
+export class PreviewPlayer {
+  /** Состояние движка: playing/muted; внедряется через конструктор. */
+  private readonly state: EngineState;
+
+  constructor(state: EngineState) { this.state = state; }
+
   private timer: ReturnType<typeof setTimeout> | null = null;
   private stopTimer: ReturnType<typeof setTimeout> | null = null;
   private audio: HTMLAudioElement | null = null;
@@ -35,7 +41,7 @@ class PreviewPlayer {
   schedule(path: string): void {
     this.cancel();
     // Не мешаем основному воспроизведению и молчаливому режиму
-    if (STATE.playing || STATE.muted) return;
+    if (this.state.playing || this.state.muted) return;
 
     const gen = ++this.generation;
     this.timer = setTimeout(() => {
@@ -97,4 +103,4 @@ class PreviewPlayer {
   }
 }
 
-export const previewPlayer = new PreviewPlayer();
+/* Экземпляр плеера превью создаётся в композиционном корне (core/app.ts). */

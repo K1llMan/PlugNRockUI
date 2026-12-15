@@ -1,17 +1,16 @@
 import { FING_MOVE, FING_Z, FONT, FW, GREY_NOTE, INLAY, LOOK_BACK, NECK_END, PITCH, YLO, ZFAR } from '../core/const';
-import { G, type EngineState } from '../core/state';
+import type { EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, shade, sstep, sustained, tint } from '../core/util';
-import { SURFACE, type Pt, type Surface } from './surface';
+import type { Pt, Surface } from './surface';
 import type { Raster, RasterGradient } from './raster';
-import { CAMERA, fretMid, fretX, type CameraController } from './camera';
+import { fretMid, fretX, type CameraController } from './camera';
 import { Sprites } from './sprites';
 import { bendY, fingerPills, nameY, noteX, numFadeIn, Parts, vibY } from './parts';
-import { CHART, type ChartProcessor } from '../core/chart';
-import { LOOP, type LoopController } from '../core/loop';
+import type { ChartProcessor } from '../core/chart';
+import type { LoopController } from '../core/loop';
 import type { ChordEv, RAnchor, RNote } from '../types';
 import type { GuitarHostWsClient } from '../core/websocket/guitarHostWsClient';
 import { NotesDetector } from '../core/noteDetector';
-import { CONTEXT } from '../core/tauri/tauriContext';
 
 /** Статическая конфигурация рендера: палитра и константы грифа. */
 export interface HighwayConfig {
@@ -1006,12 +1005,10 @@ export class Highway {
 }
 
 /**
- * Создаёт рендер для данного canvas; state передаётся явно, а config/guitarHost и
- * зависимости (поверхность, камера, геометрия прокрутки, чартовый процессор, контроллер лупа) по умолчанию — общие синглтоны.
+ * Создаёт рендер для данного canvas. Все зависимости (состояние, гитарный хост,
+ * поверхность, камера, геометрия прокрутки, чартовый процессор, контроллер лупа)
+ * передаются через HighwayDeps; config — по умолчанию.
  */
-export function attachHighway(canvas: HTMLCanvasElement, state: EngineState,
-  config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, guitarHost: GuitarHostWsClient = CONTEXT.GuitarHost,
-  surface: Surface = SURFACE, camera: CameraController = CAMERA, geom: { sc: number; hor: number } = G,
-  chart: ChartProcessor = CHART, loop: LoopController = LOOP): Highway {
-  return new Highway(canvas, config, { state, guitarHost, surface, camera, geom, chart, loop });
+export function attachHighway(canvas: HTMLCanvasElement, deps: HighwayDeps, config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG): Highway {
+  return new Highway(canvas, config, deps);
 }
