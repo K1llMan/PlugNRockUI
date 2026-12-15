@@ -7,9 +7,9 @@ import { ENGINE } from "./audio";
 import { CHART } from "./chart";
 import { STATE } from "./state";
 import { setPref } from "./prefs";
-import type { LoopController } from "./loop";
+import { LOOP } from "./loop";
 
-export function getCommands(commandTitles: Record<string, any>, loop: LoopController): CommandItem[] {
+export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
     const commands: CommandItem[] = [
         {
             id: 'fullScreen',
@@ -94,7 +94,7 @@ export function getCommands(commandTitles: Record<string, any>, loop: LoopContro
             title: commandTitles.loopSection,
             defaultKey: KeyboardKey.KeyL,
             when: undefined,
-            action: () => loop.toggleSectionLoop()
+            action: () => LOOP.toggleSectionLoop()
         },
         {
             id: 'tabView',
