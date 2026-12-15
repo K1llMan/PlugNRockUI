@@ -3,7 +3,7 @@ import { ui } from './store';
 import { HOLD_MS, LOOP_LEAD } from './const';
 import { clamp } from './util';
 import { ENGINE } from './audio';
-import { sectionAt } from './chart';
+import { CHART } from './chart';
 
 export const SEL = { i0: -1, i1: -1, drag: null as null | { a: number; b: number; t0: number; moved: boolean; x: number } };
 export function selRange(): [number, number] | null {
@@ -29,7 +29,7 @@ export function clearLoopBars() {
 export function toggleSectionLoop() {
   if (STATE.loopSel) { clearLoopBars(); return; }
   STATE.loop = !STATE.loop; ui.set({ loop: STATE.loop });
-  const s = sectionAt(STATE.time);
+  const s = CHART.sectionAt(STATE.time);
   if (STATE.loop && s) { STATE.loopA = s.start; STATE.loopB = s.end; } else STATE.loopB = 0;
 }
 export const barDragStart = (i: number, x: number) => { SEL.drag = { a: i, b: i, t0: performance.now(), moved: false, x }; };

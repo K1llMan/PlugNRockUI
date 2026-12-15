@@ -1,7 +1,7 @@
 import { FLAGS, chartTime, STATE, type EngineState } from './state';
 import { emitFrame, ui } from './store';
 import { ENGINE, type AudioEngine } from './audio';
-import { sectionAt, updateHud } from './chart';
+import { CHART, type ChartProcessor } from './chart';
 import { LOOP_LEAD } from './const';
 import type { Highway } from '../render/highway';
 import { SURFACE, type Surface } from '../render/surface';
@@ -17,6 +17,8 @@ export interface FrameLoopDeps {
   flags: { opening: boolean };
   /** Аудио-движок (ENGINE): время песни, метроном, перемотка лупа; pump() также планирует нот синтезатора. */
   engine: AudioEngine;
+  /** Чартовый процессор (CHART): обновление HUD и определение текущей секции для лупа. */
+  chart: ChartProcessor;
   /** Поверхность рендера (SURFACE): пересчёт размеров при смене dynScale. */
   surface: Surface;
   /** UI-стор (ui): публикация fps/dynScale. */
@@ -106,7 +108,7 @@ export class FrameLoop {
       this.hw?.draw(dt);
 
     emitFrame(state.time);
-    updateHud(state.time, chartTime());
+    this.deps.chart.updateHud(state.time, chartTime());
     this.deps.engine.pump();
 
     this.acc += dt;
@@ -134,7 +136,7 @@ export class FrameLoop {
     const state = this.state;
     if (!state.loop || !state.playing || !state.duration) return;
     if (!state.loopSel && (!state.loopB || state.time < state.loopA - LOOP_LEAD - 0.3 || state.time > state.loopB + 0.3)) {
-      const s = sectionAt(state.time); if (s) { state.loopA = s.start; state.loopB = s.end; }
+      const s = this.deps.chart.sectionAt(state.time); if (s) { state.loopA = s.start; state.loopB = s.end; }
     }
     if (state.loopB && state.time >= state.loopB - 0.02)
       this.deps.engine.seek(Math.max(0, state.loopA - LOOP_LEAD));
@@ -146,6 +148,7 @@ export const FRAMES = new FrameLoop({
   state: STATE,
   flags: FLAGS,
   engine: ENGINE,
+  chart: CHART,
   surface: SURFACE,
   ui,
 });

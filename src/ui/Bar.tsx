@@ -15,8 +15,7 @@ import { useUi, onFrame } from '../core/store';
 import { STATE } from '../core/state';
 import { clamp, fmt, secColor, secLabel } from '../core/util';
 import { ENGINE } from '../core/audio';
-import { sectionAt, toneKeyAt, toneLabel } from '../core/chart';
-import { selectArrangement } from '../core/chart';
+import { CHART } from '../core/chart';
 import { setPref } from '../core/prefs';
 import { SESSION } from '../core/session';
 import { inputLocked } from '../core/store';
@@ -67,11 +66,11 @@ function SeekBar() {
       }}
       onPointerMove={(e) => {
         const r = tl.current!.getBoundingClientRect(), h = hint.current!;
-        const tt = clamp((e.clientX - r.left) / r.width, 0, 1) * (STATE.duration || 0), sec = sectionAt(tt);
+        const tt = clamp((e.clientX - r.left) / r.width, 0, 1) * (STATE.duration || 0), sec = CHART.sectionAt(tt);
         h.style.display = 'block';
         h.style.left = clamp(e.clientX, 60, window.innerWidth - 60) + 'px';
         h.style.top = r.top - 7 + 'px';
-        const tone = STATE.tones.changes.length ? toneLabel(toneKeyAt(tt - STATE.offMs / 1000)) : '';
+        const tone = STATE.tones.changes.length ? CHART.toneLabel(CHART.toneKeyAt(tt - STATE.offMs / 1000)) : '';
         (h.firstElementChild as HTMLElement).textContent = fmt(tt);
         (h.lastElementChild as HTMLElement).textContent = [sec ? secLabel(sec.name, sectionNames) : '', tone].filter(Boolean).join(' · ');
         if (drag.current)
@@ -118,7 +117,7 @@ function ArrangementSelect({ arrangements, selected }: { arrangements: { name: s
     <Select
       options={opt}
       selectedOption={selected}
-      onChange={(value) => { selectArrangement(+value); }}
+      onChange={(value) => { CHART.selectArrangement(+value); }}
     />
   </div>
 }

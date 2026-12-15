@@ -4,7 +4,7 @@ import type { CommandItem } from "./shortcutsUtils";
 import { KeyboardKey } from "./keyboardKeys";
 import { ui } from "./store";
 import { ENGINE } from "./audio";
-import { applyOffset, sectionAt, selectArrangement } from "./chart";
+import { CHART } from "./chart";
 import { STATE } from "./state";
 import { setPref } from "./prefs";
 import { toggleSectionLoop } from "./loop";
@@ -70,8 +70,8 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.BracketLeft,
             when: undefined,
             action: () => {
-                const s = sectionAt(STATE.time - 0.25);
-                ENGINE.seek(s ? (s.start > STATE.time - 0.6 ? (sectionAt(s.start - 0.1) || s).start : s.start) : 0);
+                const s = CHART.sectionAt(STATE.time - 0.25);
+                ENGINE.seek(s ? (s.start > STATE.time - 0.6 ? (CHART.sectionAt(s.start - 0.1) || s).start : s.start) : 0);
             }
         },
         {
@@ -81,7 +81,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.BracketRight,
             when: undefined,
             action: () => {
-                const x = sectionAt(STATE.time + 0.05);
+                const x = CHART.sectionAt(STATE.time + 0.05);
                 if (x && x.idx + 1 < STATE.sections.length)
                     ENGINE.seek(STATE.sections[x.idx + 1].time);
                 else
@@ -183,7 +183,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.Period,
             when: undefined,
             action: () => {
-                applyOffset(STATE.offMs + 1);
+                CHART.applyOffset(STATE.offMs + 1);
             }
         },
         {
@@ -193,7 +193,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
             defaultKey: KeyboardKey.Comma,
             when: undefined,
             action: () => {
-                applyOffset(STATE.offMs - 1);
+                CHART.applyOffset(STATE.offMs - 1);
             }
         }
     ];
@@ -208,7 +208,7 @@ export function getCommands(commandTitles: Record<string, any>): CommandItem[] {
                 when: undefined,
                 action: () => {
                     const i = +k - 1; if (i < STATE.arrs.length)
-                        selectArrangement(i);
+                        CHART.selectArrangement(i);
                 }
             }
         );

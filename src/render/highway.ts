@@ -6,7 +6,7 @@ import type { Raster, RasterGradient } from './raster';
 import { CAMERA, fretMid, fretX, type CameraController } from './camera';
 import { Sprites } from './sprites';
 import { bendY, fingerPills, nameY, noteX, numFadeIn, Parts, vibY } from './parts';
-import { anchorIdx } from '../core/chart';
+import { CHART, type ChartProcessor } from '../core/chart';
 import type { ChordEv, RAnchor, RNote } from '../types';
 import type { GuitarHostWsClient } from '../core/websocket/guitarHostWsClient';
 import { NotesDetector } from '../core/noteDetector';
@@ -38,6 +38,24 @@ export const DEFAULT_HIGHWAY_CONFIG: HighwayConfig = {
   lookBack: LOOK_BACK,
   inlayImage: new URL(`/src/assets/inlays/numbers.svg`, import.meta.url).href
 };
+
+/* ------------------------- Интерфейсы внедрения зависимостей ------------------------- */
+
+/** Все зависимости Highway, внедряемые через конструктор. */
+export interface HighwayDeps {
+  /** Состояние движка (STATE). */
+  state: EngineState;
+  /** Гитарный хост (CONTEXT.GuitarHost): передаётся детектору нот. */
+  guitarHost: GuitarHostWsClient;
+  /** Растровая поверхность (SURFACE): общий растр и resize. */
+  surface: Surface;
+  /** Камера хайвэя (CAMERA): проекция кадра и оси грифа. */
+  camera: CameraController;
+  /** Геометрия прокрутки (G): sc/hor, обновляется на месте (updGeom). */
+  geom: { sc: number; hor: number };
+  /** Чартовый процессор (CHART): индексы анкоров при отрисовке. */
+  chart: ChartProcessor;
+}
 
 // --- настройка подсветки взятых нот -----------------------------------------
 const HOT_ATT = 0.03;    // сек — нарастание свечения после атаки
@@ -76,8 +94,8 @@ interface View {
 
 /**
  * Рендер «хайвэя» в стиле Rocksmith 2014.
- * Конструктор принимает canvas, конфигурацию, объект состояния и зависимости
- * (растровая поверхность, камера, геометрия прокрутки); `draw(dt)`
+ * Конструктор принимает canvas, конфигурацию и внедрённые зависимости HighwayDeps
+ * (состояние, гитарный хост, растровая поверхность, камера, геометрия прокрутки, чартовый процессор); `draw(dt)`
  * выполняет кадр как последовательность независимых проходов (см. draw).
  * Примечание: общие примитивы (parts/sprites/surface) рисуют в тот же 2D-контекст,
  * поэтому canvas должен быть тем же элементом, что передан в surface.attach.
@@ -95,6 +113,8 @@ export class Highway {
   private readonly surface: Surface;
   /** Камера хайвэя: проекция кадра и оси грифа; внедрена через конструктор. */
   private readonly camera: CameraController;
+  /** Чартовый процессор: индексы анкоров при отрисовке; внедрён через конструктор. */
+  private readonly chart: ChartProcessor;
   /** Геометрия прокрутки (sc/hor); внедрена через конструктор, обновляется на месте (updGeom). */
   private readonly geom: { sc: number; hor: number };
 
@@ -112,21 +132,21 @@ export class Highway {
   private fretB = new Float32Array(0);
   private fretCol: string[] = [];
 
-  constructor(canvas: HTMLCanvasElement, cfg: HighwayConfig, state: EngineState, guitarHost: GuitarHostWsClient,
-    surface: Surface, camera: CameraController, geom: { sc: number; hor: number }) {
+  constructor(canvas: HTMLCanvasElement, cfg: HighwayConfig, deps: HighwayDeps) {
     this.canvas = canvas;
-    this.surface = surface;
-    this.camera = camera;
-    this.geom = geom;
+    this.surface = deps.surface;
+    this.camera = deps.camera;
+    this.chart = deps.chart;
+    this.geom = deps.geom;
     // Общий растр создаёт surface.attach (тот же canvas); parts/sprites рисуют в него же.
-    this.ctx = surface.ctx;
+    this.ctx = deps.surface.ctx;
     this.cfg = cfg;
-    this.state = state;
-    this.notesDetector = new NotesDetector(state, guitarHost);
+    this.state = deps.state;
+    this.notesDetector = new NotesDetector(deps.state, deps.guitarHost);
     // Кэш и отрисовка спрайтов: растровая поверхность, шрифт и утилиты цвета инжектируются через конструктор.
-    this.sprites = new Sprites(surface, FONT, { clamp, rgba, shade, tint });
-    // Части UI: поверхность, камера и геометрия прокрутки инжектируются через конструктор.
-    this.parts = new Parts(surface, camera, geom);
+    this.sprites = new Sprites(deps.surface, FONT, { clamp, rgba, shade, tint });
+    // Части UI: поверхность, камера, чартовый процессор и геометрия прокрутки инжектируются через конструктор.
+    this.parts = new Parts(deps.surface, deps.camera, deps.chart, deps.geom);
 
     // Загрузка всех ладов из одного файла
     this.inlayImage = new Image();
@@ -249,7 +269,7 @@ export class Highway {
     }
     const t = st.time - st.offMs / 1000, tEnd = t + this.geom.hor, nStr = st.nStr;
     const yOf = (s: number) => { const k = clamp(s, 0, nStr - 1); return YLO + (st.invert ? k : nStr - 1 - k) * PITCH; };
-    const A = st.anchors, ai = anchorIdx(t), curA = A[ai];
+    const A = st.anchors, ai = this.chart.anchorIdx(t), curA = A[ai];
     // lookAhead = видимый горизонт: кадрируем только позиции, ноты которых видны
     const camC = this.camera.update(dt, t, curA, this.cfg.lookBack, this.geom.hor);
     const cam = this.camera.build(W, H, nStr, st.zoom);
@@ -395,7 +415,7 @@ export class Highway {
       if (tb - ta < 0.002) continue;
       const al = v.fog((ta + tb) / 2);
       if (al <= 0.01) continue;
-      const an = A[anchorIdx((ta + tb) / 2)];
+      const an = A[this.chart.anchorIdx((ta + tb) / 2)];
       segs.push({ f0: an.fret, f1: Math.min(this.cfg.maxFret, an.fret + an.width - 1), z0: v.zOf(ta), z1: v.zOf(tb) - 0.004, ta, tb, al, k: cuts[i].k });
     }
     return segs;
@@ -493,7 +513,7 @@ export class Highway {
       if (h.t1 < t) continue;
       const ta = Math.max(h.t, t), tb = Math.min(h.t1, v.tEnd);
       if (tb - ta < 0.02) continue;
-      const an = A[anchorIdx(h.t + 0.002)], z0 = v.zOf(ta), z1 = v.zOf(tb), wd = FW * 0.085;
+      const an = A[this.chart.anchorIdx(h.t + 0.002)], z0 = v.zOf(ta), z1 = v.zOf(tb), wd = FW * 0.085;
       const al = (v.fog(ta) + v.fog(tb)) / 2, col = h.arp ? 'rgba(190,170,255,' : 'rgba(70,240,255,';
       const xL = fretX(an.fret - 1), xR = fretX(Math.min(this.cfg.maxFret, an.fret + an.width - 1));
       for (const x of [xL, xR])
@@ -765,7 +785,7 @@ export class Highway {
 
   private drawChordEv(v: View, ev: ChordEv) {
     const st = this.state, c = this.ctx, t = v.t, A = v.A;
-    const d = ev.t - t, an = A[anchorIdx(ev.t + 0.002)];
+    const d = ev.t - t, an = A[this.chart.anchorIdx(ev.t + 0.002)];
     const x0 = fretX(an.fret - 1), x1 = fretX(Math.min(this.cfg.maxFret, an.fret + an.width - 1));
     const a = d < 0 ? clamp(1 + d / 0.15, 0, 1) : v.fog(ev.t);
     if (a <= 0.01) return;
@@ -795,7 +815,7 @@ export class Highway {
     const hue = grey ? cfg.greyColor : this.lane(s);
     const col = lit > 0.01 ? this.lite(hue, 0.35 * lit) : hue;   // hex! уходит в glow/rgba/drawHead
     const y = v.yOf(s);
-    const an = A[anchorIdx(n.t + 0.002)], ax0 = fretX(an.fret - 1), ax1 = fretX(Math.min(cfg.maxFret, an.fret + an.width - 1));
+    const an = A[this.chart.anchorIdx(n.t + 0.002)], ax0 = fretX(an.fret - 1), ax1 = fretX(Math.min(cfg.maxFret, an.fret + an.width - 1));
     const zoneMid = (ax0 + ax1) / 2, open = n.f <= 0;
     const tw = open ? (ax1 - ax0) * 0.5 : FW * 0.13;
 
@@ -942,7 +962,7 @@ export class Highway {
       if (h && h.name && v.t <= h.t1 + 0.3) {
         let a = clamp((h.t1 + 0.3 - v.t) / 0.3, 0, 1);
         if (nx && nx.name) a = Math.min(a, clamp((nx.t - 0.22 - v.t) / 0.2, 0, 1));
-        const an = v.A[anchorIdx(h.t + 0.002)], p = v.P(fretX(an.fret - 1), nameY(this.state), 0);
+        const an = v.A[this.chart.anchorIdx(h.t + 0.002)], p = v.P(fretX(an.fret - 1), nameY(this.state), 0);
         if (p) this.parts.chordName(this.sprites, this.state, h.name, p, p.s, a * st.vis, this.camera.neckAxes(fretX(an.fret - 1), nameY(this.state), 0));
       }
     }
@@ -984,10 +1004,11 @@ export class Highway {
 
 /**
  * Создаёт рендер для данного canvas; state передаётся явно, а config/guitarHost и
- * зависимости (поверхность, камера, геометрия прокрутки) по умолчанию — общие синглтоны.
+ * зависимости (поверхность, камера, геометрия прокрутки, чартовый процессор) по умолчанию — общие синглтоны.
  */
 export function attachHighway(canvas: HTMLCanvasElement, state: EngineState,
   config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, guitarHost: GuitarHostWsClient = CONTEXT.GuitarHost,
-  surface: Surface = SURFACE, camera: CameraController = CAMERA, geom: { sc: number; hor: number } = G): Highway {
-  return new Highway(canvas, config, state, guitarHost, surface, camera, geom);
+  surface: Surface = SURFACE, camera: CameraController = CAMERA, geom: { sc: number; hor: number } = G,
+  chart: ChartProcessor = CHART): Highway {
+  return new Highway(canvas, config, { state, guitarHost, surface, camera, geom, chart });
 }

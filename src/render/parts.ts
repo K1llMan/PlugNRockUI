@@ -5,7 +5,7 @@ import { SURFACE, type Surface } from './surface';
 import type { RasterGradient } from './raster';
 import { fretMid, fretX, type Axes, type CameraController } from './camera';
 import type { Sprites } from './sprites';
-import { hitFlash } from '../core/chart';
+import type { ChartProcessor } from '../core/chart';
 import { selRange, SEL } from '../core/loop';
 import type { ChordEv, Hold, RAnchor, RNote } from '../types';
 
@@ -58,20 +58,22 @@ export const barsLayout = (W: number, H: number): BarsLayout => ({
 /**
  * Отрисовка частей UI хайвэя: хвосты нот, рамки аккордов, пиллюли пальцев,
  * фразовая полоса, индикатор попадания, диаграмма аккорда.
- * Зависимости (растровая поверхность, камера, геометрия прокрутки) внедряются
- * через конструктор; спрайты передаются параметрами методов — они принадлежат
- * экземпляру Highway.
+ * Зависимости (растровая поверхность, камера, чартовый процессор, геометрия
+ * прокрутки) внедряются через конструктор; спрайты передаются параметрами
+ * методов — они принадлежат экземпляру Highway.
  */
 export class Parts {
   private readonly surface: Surface;
   private readonly camera: CameraController;
+  private readonly chart: ChartProcessor;
   private readonly geom: { sc: number; hor: number };
   /** Раскладка фразовой полосы: обновляется в drawPhraseBars() каждый кадр. */
   private bars: BarsLayout = barsLayout(1, 1);
 
-  constructor(surface: Surface, camera: CameraController, geom: { sc: number; hor: number } = G) {
+  constructor(surface: Surface, camera: CameraController, chart: ChartProcessor, geom: { sc: number; hor: number } = G) {
     this.surface = surface;
     this.camera = camera;
+    this.chart = chart;
     this.geom = geom;
   }
 
@@ -278,7 +280,7 @@ export class Parts {
   drawHitLight(state: EngineState, t: number) {
     const r = clamp(this.surface.H * 0.0105, 5, 11), cx = (this.bars.x0 + this.bars.x1) / 2;
     const cy = this.bars.top + this.bars.h + Math.max(2, Math.round(this.bars.h * 0.055)) * 2 + r * 2.1;
-    const k = hitFlash(t);
+    const k = this.chart.hitFlash(t);
     if (k > 0) this.surface.glow('#49e9ff', cx, cy, r * 4.5, r * 4.5, 0.95 * k);
     const ctx = this.surface.ctx;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = '#0a0d11'; ctx.fill();

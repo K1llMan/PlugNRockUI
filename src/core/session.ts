@@ -3,7 +3,7 @@ import { STATE, type EngineState } from './state';
 import { ui, busy, idle, notice, showHint, lockInput } from './store';
 import { ENGINE, type AudioEngine } from './audio';
 import { LOCAL } from './songSource';
-import { buildPhrases, loadSongData, resetLyricTold, selectArrangement, resetHud, applyOffset } from './chart';
+import { CHART, type ChartProcessor } from './chart';
 import { SEL } from './loop';
 import { REST_HEAD_START } from './const';
 import { SURFACE, type Surface } from '../render/surface';
@@ -29,6 +29,8 @@ export interface SessionDeps {
   surface: Surface;
   /** Камера хайвэя (CAMERA): координация keepOnLoad при загрузке аранжировки. */
   camera: CameraController;
+  /** Чартовый процессор (CHART): сброс HUD/лирики, загрузка данных песни, выбор аранжировки, фразы, смещение. */
+  chart: ChartProcessor;
   /** Кадровый цикл (FRAMES): запуск после boot и загрузки песни. */
   frames: FrameLoop;
   /** UI-стор (ui). */
@@ -71,7 +73,7 @@ export class Session {
     state.maxSus = 0; state.capo = 0; state.resting = true; state.time = 0; this.deps.engine.offset = 0;
     this.deps.sel.i0 = this.deps.sel.i1 = -1; this.deps.sel.drag = null;
     state.loop = false; state.loopSel = false; state.loopB = 0;
-    resetHud();
+    this.deps.chart.resetHud();
     this.deps.ui.set({ loop: false, loopSel: false, arrs: [], arrIdx: 0, tuning: null, stems: [], stemId: '', sections: [], toneChanges: [], tone: null, secIdx: -1, secName: '', hasSong: false, hasArt: false, cover: '', tabRev: this.deps.ui.get().tabRev + 1 });
   }
 
@@ -87,10 +89,10 @@ export class Session {
     this.deps.engine.buf = null; this.deps.engine.offset = 0; this.deps.engine.playing = false;
     state.time = 0; state.playing = false; state.offMs = 0; state.bpm = 0; state.loopB = 0; state.loop = false; state.loopSel = false;
     this.deps.engine.synth.kill();
-    resetLyricTold();
-    resetHud();
+    this.deps.chart.resetLyricTold();
+    this.deps.chart.resetHud();
     this.deps.ui.set({ playing: false, loop: false, loopSel: false, offMs: 0, lyricError: '' });
-    loadSongData(d);
+    this.deps.chart.loadSongData(d);
     state.duration = +(d.meta && d.meta.duration) || 0;
 
     if (state.beats.length > 3) {
@@ -107,12 +109,12 @@ export class Session {
       hasSong: true, bpm: state.bpm, duration: state.duration, stemId: '',
     });
     this.deps.camera.keepOnLoad = this.deps.camera.active; state.resting = false; state.vis = 0; state.visTo = 1;
-    selectArrangement(0); this.deps.camera.keepOnLoad = false;
+    this.deps.chart.selectArrangement(0); this.deps.camera.keepOnLoad = false;
     const q = new URLSearchParams(this.firstSong ? location.search : ''); this.firstSong = false;
-    if (q.has('arr')) selectArrangement(Math.min(parseInt(q.get('arr')!, 10) || 0, Math.max(0, state.arrs.length - 1)));
+    if (q.has('arr')) this.deps.chart.selectArrangement(Math.min(parseInt(q.get('arr')!, 10) || 0, Math.max(0, state.arrs.length - 1)));
     if (q.has('t')) this.deps.engine.seek(Math.min(parseFloat(q.get('t')!) || 0, Math.max(0, state.duration - 0.1)));
     if (q.has('cfg')) this.deps.ui.set({ cfgOpen: true });
-    if (q.has('off')) applyOffset(Math.max(-60000, Math.min(60000, Math.round(parseFloat(q.get('off')!) || 0))));
+    if (q.has('off')) this.deps.chart.applyOffset(Math.max(-60000, Math.min(60000, Math.round(parseFloat(q.get('off')!) || 0))));
     const cum = +(state.meta.note_offset_ms || 0);
     this.deps.ui.set({ offMsg: cum ? `this pack has already been shifted ${cum > 0 ? '+' : ''}${cum} ms in total` : 'Positive offset = chart later than the audio.' });
     this.deps.surface.resize();
@@ -120,7 +122,7 @@ export class Session {
     busy(noticeMessages.decodingAudio);
     try {
       await this.deps.engine.load('');
-      buildPhrases();
+      this.deps.chart.buildPhrases();
       this.deps.ui.set({ duration: state.duration, tabRev: this.deps.ui.get().tabRev + 1 });
     }
     catch (err) {
@@ -223,6 +225,7 @@ export const SESSION = new Session({
   sel: SEL,
   surface: SURFACE,
   camera: CAMERA,
+  chart: CHART,
   frames: FRAMES,
   ui,
   tauri: CONTEXT,

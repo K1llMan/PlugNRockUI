@@ -13,7 +13,7 @@ import { ui, useUi } from '../core/store';
 import { STATE } from '../core/state';
 import { setPref, type PrefKey } from '../core/prefs';
 import { LANE } from '../core/const';
-import { applyOffset } from '../core/chart';
+import { CHART } from '../core/chart';
 import { clamp } from '../core/util';
 import { FRAMES } from '../core/frame';
 import { SURFACE } from '../render/surface';
@@ -138,14 +138,14 @@ function SyncContent() {
 
   const off = useUi((s) => s.offMs);
   const msg = useUi((s) => s.offMsg);
-  const nudge = (d: number) => applyOffset(clamp(STATE.offMs + d, -60000, 60000));
+  const nudge = (d: number) => CHART.applyOffset(clamp(STATE.offMs + d, -60000, 60000));
 
   return <div className='col'>
     <div className="row"><label htmlFor="fOffset">{noteOffsetTitle}</label>
       <div className="offwrap">
         <button className="nudge" onClick={() => nudge(-10)}>−10</button>
         <button className="nudge" onClick={() => nudge(-1)}>−1</button>
-        <input id="fOffset" type="text" inputMode="decimal" value={off} min={-60000} max={60000} onChange={(e) => applyOffset(clamp(Math.round(+e.target.value || 0), -60000, 60000))} />
+        <input id="fOffset" type="text" inputMode="decimal" value={off} min={-60000} max={60000} onChange={(e) => CHART.applyOffset(clamp(Math.round(+e.target.value || 0), -60000, 60000))} />
         <button className="nudge" onClick={() => nudge(1)}>+1</button>
         <button className="nudge" onClick={() => nudge(10)}>+10</button>
       </div>

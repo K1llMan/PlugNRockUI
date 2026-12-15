@@ -18,7 +18,7 @@ import { type InstrumentType } from "../core/const";
 import { setPref, type PrefKey } from "../core/prefs";
 import { STATE } from "../core/state";
 import { TuningUtils } from "../core/tuningUtils";
-import { modifyPitch } from "../core/chart";
+import { CHART } from "../core/chart";
 import type { NamConfig, NamModel } from "../core/websocket/transport";
 import { GuitarTuner } from "../components/GuitarTuner";
 import { CONTEXT } from "../core/tauri/tauriContext";
@@ -63,7 +63,7 @@ function RenderTuningSelect({ type, selected }: { type: InstrumentType, selected
       selectedOption={selected}
       onChange={(value) => {
         ui.set({ guitarTuning: value });
-        modifyPitch();
+        CHART.modifyPitch();
       }}
     />
   </div>;
@@ -88,10 +88,10 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
       <RenderDriverSelect host={host} selected={driver} />
       <InstrumentSwitcher value={s.guitarType} onChange={(value) => {
         ui.set({ guitarType: value, guitarTuning: 0 });
-        modifyPitch();
+        CHART.modifyPitch();
       }} />
       <RenderTuningSelect type={s.guitarType} selected={s.guitarTuning} />
-      <Toggle label={autoPitchTitle} k="autoPitch" onChange={(_) => modifyPitch()} />
+      <Toggle label={autoPitchTitle} k="autoPitch" onChange={(_) => CHART.modifyPitch()} />
       <div className="row">
         <label>Pitch<span className="rv">{host.pitch}</span></label>
         <Slider disabled={s.autoPitch} min={-12} max={12} value={s.pitch} changeValue={(v) => {
