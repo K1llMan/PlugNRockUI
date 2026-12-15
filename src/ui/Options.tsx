@@ -79,7 +79,8 @@ function HighwayContent() {
   const app = useApp();
   const {
     noteSpeedTitle, cameraSpeedTitle, beatLinesTitle, fretNumbersTitle, techniqueMarksTitle, lyricsTitle,
-    dynamicCameraTitle, invertStringsTitle, leftHandTitle, fingerPositionTitle, chordNamesTitle, chordDiagramTitle, noteHitLightTitle
+    dynamicCameraTitle, invertStringsTitle, leftHandTitle, fingerPositionTitle, chordNamesTitle, chordDiagramTitle, noteHitLightTitle,
+    sideFxTitle
   } = useIntlayer("options");
 
   const speed = useUi((s) => s.noteSpeed), cam = useUi((s) => s.camRate);
@@ -105,6 +106,7 @@ function HighwayContent() {
     <Toggle label={chordNamesTitle} k="showChord" />
     <Toggle label={chordDiagramTitle} k="showDiagram" />
     <Toggle label={noteHitLightTitle} k="showHit" />
+    <Toggle label={sideFxTitle} k="showSideFx" />
   </div>
 }
 

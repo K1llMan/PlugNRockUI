@@ -45,6 +45,8 @@ export interface EngineState {
   showChord: boolean; 
   showDiagram: boolean; 
   showHit: boolean; 
+  /** Показывать боковой элемент сцены (заменяемое фоновое оформление). */
+  showSideFx: boolean; 
   camRate: number;
   holds: Hold[]; 
   hits: number[]; 
@@ -83,7 +85,7 @@ export function createState(): EngineState {
     playing: false, loop: false, muted: false, offMs: 0, master: 1, clickLevel: 0.4, clickOn: false, rate: 1,
     vis: 1, visTo: 1, visDur: 0, resting: false, synthOn: false, synthLevel: 0.6, syn: [],
     speed: 2, zoom: 1, showCells: true, showNums: true, showLabels: true, autoPan: true, showFingers: true,
-    invert: false, lefty: false, tabView: false, showChord: true, showDiagram: true, showHit: true, camRate: 0.5,
+    invert: false, lefty: false, tabView: false, showChord: true, showDiagram: true, showHit: true, showSideFx: true, camRate: 0.5,
     holds: [], hits: [], lyrics: [], lyrPairs: [], showLyrics: true,
     fx: true, rscale: 1, autoScale: false, dynScale: 1, hwRenderer: 'canvas2d', laneColors: [...LANE],
     tones: { base: '', changes: [], names: {} }, fps: 0, bpm: 0, loopA: 0, loopB: 0, loopSel: false, tuneNames: [],

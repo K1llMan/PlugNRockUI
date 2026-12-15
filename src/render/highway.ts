@@ -6,6 +6,7 @@ import type { Raster, RasterGradient } from './raster';
 import { fretMid, fretX, type CameraController } from './camera';
 import { Sprites } from './sprites';
 import { bendY, fingerPills, nameY, noteX, numFadeIn, Parts, vibY } from './parts';
+import { SpeakerSideFx, type SideFx } from './sideFx';
 import type { ChartProcessor } from '../core/chart';
 import type { LoopController } from '../core/loop';
 import type { ChordEv, RAnchor, RNote } from '../types';
@@ -28,6 +29,8 @@ export interface HighwayConfig {
   maxFret: number;
   /** Окно захвата камеры по времени, сек. */
   lookBack: number;
+  /** Элемент боковой сцены (заменяемое фоновое оформление); по умолчанию — точечные «колонки». */
+  sideFx?: SideFx;
 }
 
 export const DEFAULT_HIGHWAY_CONFIG: HighwayConfig = {
@@ -111,6 +114,8 @@ export class Highway {
   readonly sprites: Sprites;
   /** Отрисовка частей UI (хвосты, аккорды, пиллюли, оверлеи); зависимости внедрены. */
   readonly parts: Parts;
+  /** Элемент боковой сцены (по умолчанию «колонки»); заменяется через HighwayConfig.sideFx. */
+  readonly sideFx: SideFx;
   /** Растровая поверхность (canvas + бэкенд 2D/WebGL); внедрена через конструктор. */
   private readonly surface: Surface;
   /** Камера хайвэя: проекция кадра и оси грифа; внедрена через конструктор. */
@@ -149,6 +154,8 @@ export class Highway {
     this.sprites = new Sprites(deps.surface, FONT, { clamp, rgba, shade, tint });
     // Части UI: поверхность, камера, чартовый процессор, контроллер лупа и геометрия прокрутки инжектируются через конструктор.
     this.parts = new Parts({ surface: deps.surface, camera: deps.camera, chart: deps.chart, loop: deps.loop, geom: deps.geom });
+    // Боковой элемент сцены: свой экземпляр из конфига либо дефолтные «колонки».
+    this.sideFx = cfg.sideFx ?? new SpeakerSideFx(deps.surface);
 
     // Загрузка всех ладов из одного файла
     this.inlayImage = new Image();
@@ -160,6 +167,7 @@ export class Highway {
   draw(dt: number) {
     const v = this.prep(dt);
     if (!v) return;
+    if (this.state.showSideFx) this.sideFx.draw(v.W, v.H, v.t, this.state.vis);
     this.drawBackdrop(v);
     this.drawFretGuides(v);
     this.drawBoard(v);
@@ -180,6 +188,11 @@ export class Highway {
     this.drawFingers(v);
     this.drawActiveZone(v);
     this.drawOverlay(v);
+  }
+
+  /** Освобождает ресурсы бокового элемента (если у него есть dispose). */
+  dispose() {
+    this.sideFx.dispose?.();
   }
 
   /**

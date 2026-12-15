@@ -9,7 +9,7 @@ export interface UiState {
   playing: boolean; loop: boolean; loopSel: boolean; muted: boolean; clickOn: boolean; synthOn: boolean;
   master: number; clickLevel: number; synthLevel: number; songRate: number; noteSpeed: number; camRate: number; zoom: number;
   showCells: boolean; showNums: boolean; showLabels: boolean; showLyrics: boolean; autoPan: boolean; showFingers: boolean;
-  invert: boolean; lefty: boolean; showChord: boolean; showDiagram: boolean; showHit: boolean; fx: boolean;
+  invert: boolean; lefty: boolean; showChord: boolean; showDiagram: boolean; showHit: boolean; showSideFx: boolean; fx: boolean;
   autoScale: boolean; rscale: number; hwRenderer: 'canvas2d' | 'webgl'; offMs: number; offMsg: string; tabView: boolean; tabRev: number; cfgOpen: boolean;
   laneColors: string[];
   msg: string; msgKind: 'busy' | 'plain' | 'hide'; hint: boolean; locked: boolean; dropActive: boolean;
@@ -27,7 +27,7 @@ const initial: UiState = {
   playing: false, loop: false, loopSel: false, muted: false, clickOn: false, synthOn: false,
   master: 100, clickLevel: 40, synthLevel: 60, songRate: 100, noteSpeed: 200, camRate: 50, zoom: 1,
   showCells: true, showNums: true, showLabels: true, showLyrics: true, autoPan: true, showFingers: true,
-  invert: false, lefty: false, showChord: true, showDiagram: true, showHit: true, fx: true, autoScale: false, rscale: 1, hwRenderer: 'canvas2d',
+  invert: false, lefty: false, showChord: true, showDiagram: true, showHit: true, showSideFx: true, fx: true, autoScale: false, rscale: 1, hwRenderer: 'canvas2d',
   offMs: 0, offMsg: 'Positive offset = chart later than the audio.', tabView: false, tabRev: 0, cfgOpen: false,
   msg: 'Starting…', msgKind: 'busy', hint: false,
   locked: false, dropActive: false, server: false, lyricError: '', secIdx: -1, secName: '', tone: null, 

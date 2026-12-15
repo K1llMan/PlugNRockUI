@@ -22,13 +22,14 @@ function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
     // Смена типа контекста на том же элементе невозможна — перемонтирование
     // canvas выполняется по key={renderer} в Stage, поэтому эффект намеренно [].
     app.surface.attach(ref.current!, renderer);
-    app.frames.setHighway(attachHighway(ref.current!, {
+    const hw = attachHighway(ref.current!, {
       state: app.state, guitarHost: app.tauri.GuitarHost, surface: app.surface,
       camera: app.camera, geom: app.geom, chart: app.chart, loop: app.loop,
-    }));
+    });
+    app.frames.setHighway(hw);
     const r = () => app.surface.resize();
     window.addEventListener('resize', r);
-    return () => { window.removeEventListener('resize', r); app.frames.setHighway(null); };
+    return () => { window.removeEventListener('resize', r); app.frames.setHighway(null); hw.dispose(); };
   }, []);
 
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
