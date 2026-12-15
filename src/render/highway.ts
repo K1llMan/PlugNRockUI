@@ -7,6 +7,7 @@ import { CAMERA, fretMid, fretX, type CameraController } from './camera';
 import { Sprites } from './sprites';
 import { bendY, fingerPills, nameY, noteX, numFadeIn, Parts, vibY } from './parts';
 import { CHART, type ChartProcessor } from '../core/chart';
+import { LOOP, type LoopController } from '../core/loop';
 import type { ChordEv, RAnchor, RNote } from '../types';
 import type { GuitarHostWsClient } from '../core/websocket/guitarHostWsClient';
 import { NotesDetector } from '../core/noteDetector';
@@ -55,6 +56,8 @@ export interface HighwayDeps {
   geom: { sc: number; hor: number };
   /** Чартовый процессор (CHART): индексы анкоров при отрисовке. */
   chart: ChartProcessor;
+  /** Контроллер лупа (LOOP): выделение фразовой полосы при отрисовке. */
+  loop: LoopController;
 }
 
 // --- настройка подсветки взятых нот -----------------------------------------
@@ -145,8 +148,8 @@ export class Highway {
     this.notesDetector = new NotesDetector(deps.state, deps.guitarHost);
     // Кэш и отрисовка спрайтов: растровая поверхность, шрифт и утилиты цвета инжектируются через конструктор.
     this.sprites = new Sprites(deps.surface, FONT, { clamp, rgba, shade, tint });
-    // Части UI: поверхность, камера, чартовый процессор и геометрия прокрутки инжектируются через конструктор.
-    this.parts = new Parts(deps.surface, deps.camera, deps.chart, deps.geom);
+    // Части UI: поверхность, камера, чартовый процессор, контроллер лупа и геометрия прокрутки инжектируются через конструктор.
+    this.parts = new Parts({ surface: deps.surface, camera: deps.camera, chart: deps.chart, loop: deps.loop, geom: deps.geom });
 
     // Загрузка всех ладов из одного файла
     this.inlayImage = new Image();
@@ -1004,11 +1007,11 @@ export class Highway {
 
 /**
  * Создаёт рендер для данного canvas; state передаётся явно, а config/guitarHost и
- * зависимости (поверхность, камера, геометрия прокрутки, чартовый процессор) по умолчанию — общие синглтоны.
+ * зависимости (поверхность, камера, геометрия прокрутки, чартовый процессор, контроллер лупа) по умолчанию — общие синглтоны.
  */
 export function attachHighway(canvas: HTMLCanvasElement, state: EngineState,
   config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, guitarHost: GuitarHostWsClient = CONTEXT.GuitarHost,
   surface: Surface = SURFACE, camera: CameraController = CAMERA, geom: { sc: number; hor: number } = G,
-  chart: ChartProcessor = CHART): Highway {
-  return new Highway(canvas, config, { state, guitarHost, surface, camera, geom, chart });
+  chart: ChartProcessor = CHART, loop: LoopController = LOOP): Highway {
+  return new Highway(canvas, config, { state, guitarHost, surface, camera, geom, chart, loop });
 }

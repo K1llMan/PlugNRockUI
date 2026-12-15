@@ -4,7 +4,7 @@ import { ui } from './store';
 import { clamp, lowerBound, mkNote, chordLabel } from './util';
 import { FING_GAP, FING_IN, FING_MOVE, HOLD_GAP, LYR_GAP, LYR_LEAD, NAMED_TUNINGS, NOTE_NAMES, OPEN_BASS, OPEN_GTR, REPEAT_GAP } from './const';
 import type { SynthTrack } from './synth';
-import { clearLoopBars, SEL } from './loop';
+import type { LoopController } from './loop';
 import { ENGINE, type AudioEngine } from './audio';
 import { CAMERA, type CameraController } from '../render/camera';
 import { GuitarTuning, TuningUtils } from './tuningUtils';
@@ -24,8 +24,6 @@ export interface ChartDeps {
   camera: CameraController;
   /** Tauri-контекст (CONTEXT): управление питчем и NAM-эффектом гитарного хоста. */
   tauri: TauriContext;
-  /** Состояние выделения лупа (SEL): пересчёт границ лупа при смещении. */
-  sel: typeof SEL;
 }
 
 /**
@@ -41,8 +39,17 @@ export class ChartProcessor {
   private lastSec = -2;
   private lastTone: string | undefined;
   private flashTimer = 0;
+  /**
+   * Контроллер лупа (LOOP): сброс выделения при смене аранжировки и пересчёт границ
+   * лупа при смещении. Внедряется после создания (setLoop из loop.ts), так как loop.ts
+   * зависит от CHART и не может импортироваться chart.ts на этапе выполнения (цикл).
+   */
+  private loop: LoopController | null = null;
 
   constructor(deps: ChartDeps) { this.deps = deps; }
+
+  /** Внедряет контроллер лупа; вызывается из loop.ts сразу после создания синглтона LOOP. */
+  setLoop(loop: LoopController) { this.loop = loop; }
 
   private get state(): EngineState { return this.deps.state; }
 
@@ -161,7 +168,7 @@ export class ChartProcessor {
           t.setLevel(isCurArr ? 1 : 0.8);
       });
 
-    clearLoopBars();
+    this.loop?.clearLoopBars();
     this.buildPhrases();
 
     this.modifyPitch();
@@ -300,9 +307,10 @@ export class ChartProcessor {
     this.deps.engine.synth.kill();
     this.deps.engine.synth.sync();
 
-    if (state.loopSel && this.deps.sel.i0 >= 0 && state.phrases[this.deps.sel.i1]) {
-      state.loopA = Math.max(0, state.phrases[this.deps.sel.i0].t0 + state.offMs / 1000);
-      state.loopB = state.phrases[this.deps.sel.i1].t1 + state.offMs / 1000;
+    const sel = this.loop?.sel;
+    if (state.loopSel && sel && sel.i0 >= 0 && state.phrases[sel.i1]) {
+      state.loopA = Math.max(0, state.phrases[sel.i0].t0 + state.offMs / 1000);
+      state.loopB = state.phrases[sel.i1].t1 + state.offMs / 1000;
     }
   }
   toneKeyAt(tc: number) { const state = this.state; let k = state.tones.base || ''; for (const c of state.tones.changes) { if (c.t > tc) break; k = c.name; } return k; }
@@ -345,5 +353,4 @@ export const CHART = new ChartProcessor({
   engine: ENGINE,
   camera: CAMERA,
   tauri: CONTEXT,
-  sel: SEL,
 });

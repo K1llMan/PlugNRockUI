@@ -1,12 +1,12 @@
 import { FING_IN, FONT, FW, HOLD_MS, INLAY, NUM_FADE0, NUM_FADE1, PITCH, VIB_AMP, VIB_HZ, YLO, ZFAR } from '../core/const';
-import { G, type EngineState } from '../core/state';
+import { type EngineState } from '../core/state';
 import { clamp, lerp, lowerBound, rgba, shade, sstep, tint } from '../core/util';
 import { SURFACE, type Surface } from './surface';
 import type { RasterGradient } from './raster';
 import { fretMid, fretX, type Axes, type CameraController } from './camera';
 import type { Sprites } from './sprites';
 import type { ChartProcessor } from '../core/chart';
-import { selRange, SEL } from '../core/loop';
+import type { LoopController } from '../core/loop';
 import type { ChordEv, Hold, RAnchor, RNote } from '../types';
 
 // --- Чистая геометрия: зависят только от state и констант --------------------------
@@ -55,38 +55,45 @@ export const barsLayout = (W: number, H: number): BarsLayout => ({
   h: clamp(H * 0.066, 22, 76), top: Math.max(8, H * 0.048),
 });
 
+/* ------------------------- Интерфейсы внедрения зависимостей ------------------------- */
+
+/** Все зависимости Parts, внедряемые через конструктор. */
+export interface PartsDeps {
+  /** Растровая поверхность (SURFACE): ctx, размеры и примитивы отрисовки. */
+  surface: Surface;
+  /** Камера хайвэя (CAMERA): проекция точек и оси грифа. */
+  camera: CameraController;
+  /** Чартовый процессор (CHART): индикатор попадания (hitFlash). */
+  chart: ChartProcessor;
+  /** Контроллер лупа (LOOP): выделение фразовой полосы. */
+  loop: LoopController;
+  /** Геометрия прокрутки (G): sc/hor, обновляется на месте (updGeom). */
+  geom: { sc: number; hor: number };
+}
+
 /**
  * Отрисовка частей UI хайвэя: хвосты нот, рамки аккордов, пиллюли пальцев,
  * фразовая полоса, индикатор попадания, диаграмма аккорда.
- * Зависимости (растровая поверхность, камера, чартовый процессор, геометрия
- * прокрутки) внедряются через конструктор; спрайты передаются параметрами
+ * Зависимости внедряются через конструктор (PartsDeps); спрайты передаются параметрами
  * методов — они принадлежат экземпляру Highway.
  */
 export class Parts {
-  private readonly surface: Surface;
-  private readonly camera: CameraController;
-  private readonly chart: ChartProcessor;
-  private readonly geom: { sc: number; hor: number };
+  private readonly deps: PartsDeps;
   /** Раскладка фразовой полосы: обновляется в drawPhraseBars() каждый кадр. */
   private bars: BarsLayout = barsLayout(1, 1);
 
-  constructor(surface: Surface, camera: CameraController, chart: ChartProcessor, geom: { sc: number; hor: number } = G) {
-    this.surface = surface;
-    this.camera = camera;
-    this.chart = chart;
-    this.geom = geom;
-  }
+  constructor(deps: PartsDeps) { this.deps = deps; }
 
   drawTail(n: RNote, t: number, y: number, col: string, zoneMid: number, halfW: number, fog: (tau: number) => number) {
-    const tA = Math.max(n.t, t), tB = Math.min(n.t + n.sus, t + this.geom.hor);
+    const tA = Math.max(n.t, t), tB = Math.min(n.t + n.sus, t + this.deps.geom.hor);
     if (tB - tA < 0.01) return;
     /** Проекция двух кромок хвоста в момент tau; null — если точка за камерой. */
     const pt = (tau: number) => {
       const u = (tau - n.t) / n.sus;
       let x = noteX(n, u, zoneMid);
       if (n.tr) x += (Math.round((tau - n.t) * 20) & 1 ? 1 : -1) * FW * 0.1;
-      const yy = y + bendY(n, u) + vibY(n, tau), z = -(tau - t) * this.geom.sc;
-      const a = this.camera.project(x - halfW, yy, z), b = this.camera.project(x + halfW, yy, z);
+      const yy = y + bendY(n, u) + vibY(n, tau), z = -(tau - t) * this.deps.geom.sc;
+      const a = this.deps.camera.project(x - halfW, yy, z), b = this.deps.camera.project(x + halfW, yy, z);
       return a && b ? { a, b } : null;
     };
     let ts: number[];
@@ -137,12 +144,12 @@ export class Parts {
     let fill: string | RasterGradient, edge: string | RasterGradient;
     if (Math.hypot(p1.x - p0.x, p1.y - p0.y) < 2 || Math.abs(a0 - a1) < 0.02) { fill = rgba(col, k * a0); edge = rgba(col, 0.95 * a0); }
     else {
-      const gf = this.surface.ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+      const gf = this.deps.surface.ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
       gf.addColorStop(0, rgba(col, k * a0)); gf.addColorStop(1, rgba(col, k * a1)); fill = gf;
-      const ge = this.surface.ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+      const ge = this.deps.surface.ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
       ge.addColorStop(0, rgba(col, 0.95 * a0)); ge.addColorStop(1, rgba(col, 0.95 * a1)); edge = ge;
     }
-    const ctx = this.surface.ctx;
+    const ctx = this.deps.surface.ctx;
     ctx.beginPath(); ctx.moveTo(L[0].x, L[0].y);
     for (let i = 1; i < L.length; i++) ctx.lineTo(L[i].x, L[i].y);
     for (let i = R.length - 1; i >= 0; i--) ctx.lineTo(R[i].x, R[i].y);
@@ -159,40 +166,40 @@ export class Parts {
     const fs = sc * FW * 0.62, a = numFadeIn(fs);
     if (a <= 0.01) return;
     const sp = sprites.textSprite(state, name, fs, '#eef1f3', null), k = fs / sp.q, tw = (sp.tw || 0) * k;
-    if (state.lefty) sprites.stamp(sp, tl.x, tl.y, k, a, ax, Math.min(this.surface.W - tw - 10, tl.x + fs * 0.45) - tl.x + tw / 2, -fs * 0.36);
+    if (state.lefty) sprites.stamp(sp, tl.x, tl.y, k, a, ax, Math.min(this.deps.surface.W - tw - 10, tl.x + fs * 0.45) - tl.x + tw / 2, -fs * 0.36);
     else sprites.stamp(sp, tl.x, tl.y, k, a, ax, Math.max(tw + 10, tl.x - fs * 0.45) - tl.x - tw / 2, -fs * 0.36);
   }
 
   drawChordBox(sprites: Sprites, state: EngineState, ev: ChordEv, x0: number, x1: number, yTop: number, z: number, a: number, near: number) {
-    const bl = this.camera.project(x0, 0, z), br = this.camera.project(x1, 0, z), tr = this.camera.project(x1, yTop, z), tl = this.camera.project(x0, yTop, z);
+    const bl = this.deps.camera.project(x0, 0, z), br = this.deps.camera.project(x1, 0, z), tr = this.deps.camera.project(x1, yTop, z), tl = this.deps.camera.project(x0, yTop, z);
     if (!bl || !br || !tr || !tl) return;
     const lw = clamp(bl.s * FW * 0.085, 1.2, 9), muted = !!(ev.mute || ev.pm);
     const rim = muted ? '36,160,184' : '64,236,255', rimK = muted ? 0.85 : 0.95, d = FW * 0.3;
-    this.surface.quad(this.camera.project(x0, 0, z + d), this.camera.project(x1, 0, z + d), this.camera.project(x1, 0, z - d), this.camera.project(x0, 0, z - d),
+    this.deps.surface.quad(this.deps.camera.project(x0, 0, z + d), this.deps.camera.project(x1, 0, z + d), this.deps.camera.project(x1, 0, z - d), this.deps.camera.project(x0, 0, z - d),
       `rgba(120,190,205,${((muted ? 0.2 : 0.3) * a).toFixed(3)})`);
-    const ctx = this.surface.ctx;
+    const ctx = this.deps.surface.ctx;
     ctx.beginPath(); ctx.moveTo(bl.x, bl.y); ctx.lineTo(br.x, br.y); ctx.lineTo(tr.x, tr.y); ctx.lineTo(tl.x, tl.y); ctx.closePath();
     ctx.fillStyle = muted ? `rgba(10,56,70,${((ev.rep ? 0.45 : 0.35) * a).toFixed(3)})` : `rgba(30,200,220,${((ev.rep ? 0.16 : 0.1) * a).toFixed(3)})`;
     ctx.fill();
-    if (!muted && lw > 2.5 && near > 0.5) this.surface.glow('#2fe6ff', (bl.x + br.x) / 2, (bl.y + tl.y) / 2, Math.abs(br.x - bl.x) * 0.75, Math.abs(bl.y - tl.y) * 0.95, 0.1 * a * near);
+    if (!muted && lw > 2.5 && near > 0.5) this.deps.surface.glow('#2fe6ff', (bl.x + br.x) / 2, (bl.y + tl.y) / 2, Math.abs(br.x - bl.x) * 0.75, Math.abs(bl.y - tl.y) * 0.95, 0.1 * a * near);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = `rgba(${rim},${(rimK * a).toFixed(3)})`; ctx.lineWidth = ev.rep ? lw * 0.55 : lw;
-    ctx.beginPath(); this.surface.seg(bl, tl); this.surface.seg(br, tr); ctx.stroke();
-    ctx.lineWidth = Math.max(1, lw * 0.45); ctx.beginPath(); this.surface.seg(tl, tr); this.surface.seg(bl, br); ctx.stroke();
+    ctx.beginPath(); this.deps.surface.seg(bl, tl); this.deps.surface.seg(br, tr); ctx.stroke();
+    ctx.lineWidth = Math.max(1, lw * 0.45); ctx.beginPath(); this.deps.surface.seg(tl, tr); this.deps.surface.seg(bl, br); ctx.stroke();
     if (ev.rep && muted) {
       ctx.strokeStyle = `rgba(${rim},${(0.55 * a).toFixed(3)})`; ctx.lineWidth = Math.max(1, lw * 0.5);
-      ctx.beginPath(); this.surface.seg(bl, tr); this.surface.seg(br, tl); ctx.stroke();
+      ctx.beginPath(); this.deps.surface.seg(bl, tr); this.deps.surface.seg(br, tl); ctx.stroke();
     }
     ctx.lineCap = 'butt';
     if (!ev.rep && ev.name && ev.hold !== 2 && !(ev.hold === 1 && ev.landed)) {
-      const p = this.camera.project(x0, nameY(state), z);
-      if (p) this.chordName(sprites, state, ev.name, p, p.s, a, this.camera.neckAxes(x0, nameY(state), z));
+      const p = this.deps.camera.project(x0, nameY(state), z);
+      if (p) this.chordName(sprites, state, ev.name, p, p.s, a, this.deps.camera.neckAxes(x0, nameY(state), z));
     }
   }
 
   drawPill(sprites: Sprites, state: EngineState, pa: { x: number; y: number }, pb: { x: number; y: number }, pt: { x: number; y: number }, r: number, txt: string, a: number, ax: Axes | null) {
     const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x);
-    const ctx = this.surface.ctx;
+    const ctx = this.deps.surface.ctx;
     ctx.globalAlpha = a; ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.arc(pa.x, pa.y, r, ang + Math.PI / 2, ang + Math.PI * 1.5);
@@ -206,20 +213,20 @@ export class Parts {
   }
 
   drawPhraseBars(state: EngineState, t: number, off: number) {
-    this.bars = barsLayout(this.surface.W, this.surface.H);
+    this.bars = barsLayout(this.deps.surface.W, this.deps.surface.H);
     const ph = state.phrases, D = state.duration || 0;
     if (!ph.length || D <= 0) return;
     const base = this.bars.top + this.bars.h, span = this.bars.x1 - this.bars.x0;
     const tick = Math.max(2, Math.round(this.bars.h * 0.065)), lineY = base + Math.max(1, Math.round(tick * 0.6));
     const gap = Math.max(1.5, span * 0.0022);
     const X = (tt: number) => this.bars.x0 + span * clamp((tt + off) / D, 0, 1);
-    const ctx = this.surface.ctx;
+    const ctx = this.deps.surface.ctx;
     const gFut = ctx.createLinearGradient(0, this.bars.top, 0, base);
     gFut.addColorStop(0, '#c800ff'); gFut.addColorStop(1, '#6c1a9e');
     let first = -1, last = -1;
     for (let i = 0; i < ph.length; i++) if (ph[i].lv > 0) { if (first < 0) first = i; last = i; }
     ctx.fillStyle = '#4a4e56'; ctx.fillRect(this.bars.x0 - span * 0.01, lineY, span * 1.02, tick);
-    const sel = selRange();
+    const sel = this.deps.loop.selRange();
     for (let pi = 0; pi < ph.length; pi++) {
       const p = ph[pi], xa = X(p.t0), w = Math.max(1, X(p.t1) - xa - gap);
       const picked = !!sel && pi >= sel[0] && pi <= sel[1];
@@ -242,7 +249,8 @@ export class Parts {
       ctx.strokeRect(xa - 1.5, this.bars.top - 4.5, xb - xa + 1, this.bars.h + tick * 3 + 7);
     }
     const lw = Math.max(1.5, this.bars.h * 0.035), foot = this.bars.h * 0.1, yb = lineY + tick + foot * 0.6;
-    const dr = SEL.drag && sel && (SEL.drag.moved || performance.now() - SEL.drag.t0 >= HOLD_MS);
+    const selDrag = this.deps.loop.sel.drag;
+    const dr = selDrag && sel && (selDrag.moved || performance.now() - selDrag.t0 >= HOLD_MS);
     const pinA = dr ? ph[sel![0]].t0 : state.loop && state.loopB > 0 ? state.loopA - off : null;
     const pinB = dr ? ph[sel![1]].t1 : state.loop && state.loopB > 0 ? state.loopB - off : null;
     if (pinB !== null) {
@@ -278,11 +286,11 @@ export class Parts {
     }
   }
   drawHitLight(state: EngineState, t: number) {
-    const r = clamp(this.surface.H * 0.0105, 5, 11), cx = (this.bars.x0 + this.bars.x1) / 2;
+    const r = clamp(this.deps.surface.H * 0.0105, 5, 11), cx = (this.bars.x0 + this.bars.x1) / 2;
     const cy = this.bars.top + this.bars.h + Math.max(2, Math.round(this.bars.h * 0.055)) * 2 + r * 2.1;
-    const k = this.chart.hitFlash(t);
-    if (k > 0) this.surface.glow('#49e9ff', cx, cy, r * 4.5, r * 4.5, 0.95 * k);
-    const ctx = this.surface.ctx;
+    const k = this.deps.chart.hitFlash(t);
+    if (k > 0) this.deps.surface.glow('#49e9ff', cx, cy, r * 4.5, r * 4.5, 0.95 * k);
+    const ctx = this.deps.surface.ctx;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fillStyle = '#0a0d11'; ctx.fill();
     if (k > 0) { ctx.globalAlpha = k; ctx.fillStyle = '#e6fdff'; ctx.fill(); ctx.globalAlpha = 1; }
     ctx.lineWidth = Math.max(1.2, r * 0.22);
@@ -300,20 +308,20 @@ export class Parts {
     const nS = state.nStr, fr = h.frets, fretted = fr.filter((f) => f > 0);
     const lo = fretted.length ? Math.min(...fretted) : 1, hi = fretted.length ? Math.max(...fretted) : 1;
     const base = hi <= 5 ? 1 : lo, nF = clamp(hi - base + 1, 4, 7);
-    const cw = clamp(this.surface.H * 0.055, 22, 58), sp = cw * 0.44;
-    const x0 = this.surface.W * 0.08, yName = Math.max(this.surface.H * 0.335, this.bars.top + this.bars.h + cw * 2.2);
+    const cw = clamp(this.deps.surface.H * 0.055, 22, 58), sp = cw * 0.44;
+    const x0 = this.deps.surface.W * 0.08, yName = Math.max(this.deps.surface.H * 0.335, this.bars.top + this.bars.h + cw * 2.2);
     const gx = x0 + cw * 0.75, gy = yName + cw * 0.62, gw = nF * cw, gh = (nS - 1) * sp;
     const MX = state.lefty ? (x: number) => 2 * gx + gw - x : (x: number) => x;
     const padR = state.lefty ? cw * 0.85 : cw * 0.45;
     const xl = fretX(curA.fret - 1), xr = fretX(Math.min(24, curA.fret + curA.width - 1));
     for (let i = 0; i <= 8 && a > 0.3; i++) for (const xx of [xl, xr]) {
-      const p = this.camera.project(xx, 0, -ZFAR * i / 8);
+      const p = this.deps.camera.project(xx, 0, -ZFAR * i / 8);
       if (p && p.x > x0 - cw && p.x < gx + gw + padR + cw * 0.55 && p.y > yName - cw && p.y < gy + gh + cw * 1.3) { a = Math.min(a, 0.28); break; }
     }
-    const ctx = this.surface.ctx;
+    const ctx = this.deps.surface.ctx;
     ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    this.surface.rr(x0 - cw * 0.35, yName - cw * 0.62, gx + gw + padR - (x0 - cw * 0.35), gy + gh + cw * 1.05 - (yName - cw * 0.62), cw * 0.22); ctx.fill();
+    this.deps.surface.rr(x0 - cw * 0.35, yName - cw * 0.62, gx + gw + padR - (x0 - cw * 0.35), gy + gh + cw * 1.05 - (yName - cw * 0.62), cw * 0.22); ctx.fill();
     if (h.name) {
       ctx.font = `700 ${(cw * 0.72).toFixed(1)}px ${FONT}`;
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f2f4f5'; ctx.fillText(h.name, x0, yName);

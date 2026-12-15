@@ -4,7 +4,7 @@ import { ui, busy, idle, notice, showHint, lockInput } from './store';
 import { ENGINE, type AudioEngine } from './audio';
 import { LOCAL } from './songSource';
 import { CHART, type ChartProcessor } from './chart';
-import { SEL } from './loop';
+import { LOOP, type LoopController } from './loop';
 import { REST_HEAD_START } from './const';
 import { SURFACE, type Surface } from '../render/surface';
 import { CAMERA, type CameraController } from '../render/camera';
@@ -23,8 +23,8 @@ export interface SessionDeps {
   engine: AudioEngine;
   /** Локальные данные открытой песни (LOCAL): аудио, стемы, payload, обложка. */
   song: typeof LOCAL;
-  /** Состояние выделения лупа (SEL). */
-  sel: typeof SEL;
+  /** Контроллер лупа (LOOP): сброс выделения фраз при restChart. */
+  loop: LoopController;
   /** Поверхность рендера (SURFACE): resize после загрузки песни. */
   surface: Surface;
   /** Камера хайвэя (CAMERA): координация keepOnLoad при загрузке аранжировки. */
@@ -71,7 +71,7 @@ export class Session {
     state.tones = { base: '', changes: [], names: {} };
     state.anchors = [{ t: 0, fret: 6, width: 4, row: false }];
     state.maxSus = 0; state.capo = 0; state.resting = true; state.time = 0; this.deps.engine.offset = 0;
-    this.deps.sel.i0 = this.deps.sel.i1 = -1; this.deps.sel.drag = null;
+    this.deps.loop.sel.i0 = this.deps.loop.sel.i1 = -1; this.deps.loop.sel.drag = null;
     state.loop = false; state.loopSel = false; state.loopB = 0;
     this.deps.chart.resetHud();
     this.deps.ui.set({ loop: false, loopSel: false, arrs: [], arrIdx: 0, tuning: null, stems: [], stemId: '', sections: [], toneChanges: [], tone: null, secIdx: -1, secName: '', hasSong: false, hasArt: false, cover: '', tabRev: this.deps.ui.get().tabRev + 1 });
@@ -222,7 +222,7 @@ export const SESSION = new Session({
   state: STATE,
   engine: ENGINE,
   song: LOCAL,
-  sel: SEL,
+  loop: LOOP,
   surface: SURFACE,
   camera: CAMERA,
   chart: CHART,

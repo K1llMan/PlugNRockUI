@@ -9,7 +9,7 @@ import { FRAMES } from '../core/frame';
 import { SURFACE } from '../render/surface';
 import { attachHighway } from '../render/highway';
 import { barAt, barSeek, inBars } from '../render/parts';
-import { SEL, barDragEnd, barDragMove, barDragStart, clearLoopBars } from '../core/loop';
+import { LOOP } from '../core/loop';
 import { inputLocked } from '../core/store';
 import { clamp, secLabel } from '../core/util';
 import { pickFiles } from '../core/files';
@@ -42,8 +42,8 @@ function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
       if (inputLocked())
         return;
       const [x, y] = pos(e);
-      if (SEL.drag) {
-        barDragMove(barAt(STATE, x));
+      if (LOOP.sel.drag) {
+        LOOP.barDragMove(barAt(STATE, x));
         return;
       }
 
@@ -54,17 +54,17 @@ function HighwayCanvas({ renderer }: { renderer: 'canvas2d' | 'webgl' }) {
         return;
       const [x, y] = pos(e);
       if (!inBars(STATE, x, y)) {
-        clearLoopBars();
+        LOOP.clearLoopBars();
         return;
       }
-      barDragStart(barAt(STATE, x), x);
+      LOOP.barDragStart(barAt(STATE, x), x);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       }
       catch { /* не поддерживается */ }
     }}
-    onPointerUp={() => barDragEnd(false, (x) => barSeek(STATE, x))}
-    onPointerCancel={() => barDragEnd(true, (x) => barSeek(STATE, x))} />;
+    onPointerUp={() => LOOP.barDragEnd(false, (x) => barSeek(STATE, x))}
+    onPointerCancel={() => LOOP.barDragEnd(true, (x) => barSeek(STATE, x))} />;
 }
 
 function Lyrics() {
