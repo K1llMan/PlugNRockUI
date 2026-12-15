@@ -2,8 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useIntlayer } from 'react-intlayer';
 
 import { useApp, useUi } from './AppContext';
-import { buildTabLayout, tabTimeAt } from '../tab/model';
-import { createTabDom, tabFollow, tabSvg, type TabDom } from '../tab/svg';
+import { TabDomController, TabLayoutModel, TabSvgRenderer, tabTimeAt } from '../tab';
 
 export default function TabView() {
   const app = useApp();
@@ -13,7 +12,7 @@ export default function TabView() {
 
   const rev = useUi((s) => s.tabRev), on = useUi((s) => s.tabView);
   const view = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), cur = useRef<HTMLDivElement>(null);
-  const dom = useRef<TabDom | null>(null);
+  const dom = useRef<TabDomController | null>(null);
   const [width, setWidth] = useState(0);
 
   useEffect(() => {
@@ -23,21 +22,20 @@ export default function TabView() {
     return () => ro.disconnect();
   }, []);
 
-  const layout = useMemo(() => { void rev; return on && width >= 320 ? buildTabLayout(width, app.state) : null; }, [rev, on, width, app]);
-  const html = useMemo(() => (layout ? tabSvg(layout, sectionNames, app.state) : ''), [layout, sectionNames, app]);
+  const model = useMemo(() => new TabLayoutModel(app.state), [app.state]);
+  const renderer = useMemo(() => new TabSvgRenderer(app.state), [app.state]);
+  const layout = useMemo(() => { void rev; return on && width >= 320 ? model.build(width) : null; }, [rev, on, width, model]);
+  const html = useMemo(() => (layout ? renderer.render(layout, sectionNames) : ''), [layout, sectionNames, renderer]);
 
   useLayoutEffect(() => {
     if (!layout || !view.current || !cur.current || !host.current) { dom.current = null; return; }
-    dom.current = createTabDom(view.current, cur.current, host.current, layout);
-    tabFollow(dom.current, app.state);
+    dom.current = new TabDomController(view.current, cur.current, host.current, layout);
+    dom.current.follow(app.state);
   }, [layout, html, app]);
 
-  useEffect(() => { if (!on) return; return app.ui.onFrame(() => { if (dom.current) tabFollow(dom.current, app.state); }); }, [on, app]);
+  useEffect(() => { if (!on) return; return app.ui.onFrame(() => { if (dom.current) dom.current.follow(app.state); }); }, [on, app]);
 
-  const hold = () => {
-    if (dom.current)
-      dom.current.holdUntil = performance.now() + 5000;
-  };
+  const hold = () => { dom.current?.hold(); };
 
   return <div id="tabview" ref={view} onWheel={hold} onTouchMove={hold}
     onKeyDown={(e) => { if (/Page|Arrow|Home|End/.test(e.key)) hold(); }}
@@ -49,8 +47,7 @@ export default function TabView() {
         return;
       const row = +(svg.dataset.row || 0), r = svg.getBoundingClientRect();
       const t = tabTimeAt(layout, row, e.clientX - r.left);
-      if (dom.current) 
-        dom.current.holdUntil = 0;
+      dom.current?.release();
       app.engine.seek(Math.max(0, t - 0.05 + app.state.offMs / 1000));
     }}>
     <div id="tabpage" style={{ height: layout ? layout.height : undefined }}>
