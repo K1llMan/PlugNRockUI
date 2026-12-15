@@ -6,7 +6,7 @@ import { clamp } from './util';
 import { LANE } from './const';
 import { ENGINE } from './audio';
 import { SURFACE } from '../render/surface';
-import { TauriContext } from './tauri/tauriContext';
+import { CONTEXT } from './tauri/tauriContext';
 
 const storageItemName = 'plugNRock.prefs';
 
@@ -132,8 +132,8 @@ export function setPref(state: EngineState, key: PrefKey, value: number | boolea
     case 'rscale': SURFACE.resize(); break;
     case 'autoScale': state.dynScale = 1; SURFACE.resize(); break;
     case 'speed': updGeom(); break;
-    case 'guitarVolume': TauriContext.GuitarHost.setVolume(state.guitarVolume); break;
-    case 'guitarVolumeBalance': TauriContext.GuitarHost.setVolumeBalance(state.guitarVolumeBalance); break;
+    case 'guitarVolume': CONTEXT.GuitarHost.setVolume(state.guitarVolume); break;
+    case 'guitarVolumeBalance': CONTEXT.GuitarHost.setVolumeBalance(state.guitarVolumeBalance); break;
     case 'tabView': if (!value) SURFACE.resize(); break;
     default: break;
   }

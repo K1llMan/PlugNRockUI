@@ -17,7 +17,7 @@ import { ui, useUi } from '../core/store';
 
 import { extractMetadataBatch } from "../core/files/worker/cdlcWorker";
 import { FileAdapters } from "../core/files/adapters";
-import { TauriContext } from "../core/tauri/tauriContext";
+import { CONTEXT } from "../core/tauri/tauriContext";
 import { processSource } from "../core/files";
 import type { SearchMeta } from "../types";
 
@@ -72,13 +72,13 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
       <GuitarOptions />
       <Search
         show={s.searchOpen}
-        initialDirs={TauriContext.Settings?.songsPaths || []}
-        db={TauriContext.DB}
+        initialDirs={CONTEXT.Settings?.songsPaths || []}
+        db={CONTEXT.DB}
         onShowChange={(show) => ui.set({ searchOpen: show })}
         onChangeDirs={async (d) => {
-          if (TauriContext.Settings) {
-            TauriContext.Settings.songsPaths = d;
-            await TauriContext.saveSettings()
+          if (CONTEXT.Settings) {
+            CONTEXT.Settings.songsPaths = d;
+            await CONTEXT.saveSettings()
               .catch((err) => console.warn('Не удалось сохранить настройки:', err));
           }
         }}
@@ -92,7 +92,7 @@ export const TopMenu: React.FC<TopMenuProps> = (props) => {
             flushTimer = null;
             if (buffer.length === 0) return;
             const batch = buffer.splice(0, buffer.length);
-            TauriContext.DB.saveSearchSongs(batch)
+            CONTEXT.DB.saveSearchSongs(batch)
               .catch((err) => console.warn('Не удалось сохранить метаданные поиска:', err));
           };
           const scheduleFlush = () => {

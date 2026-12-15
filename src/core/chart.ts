@@ -8,7 +8,7 @@ import { clearLoopBars, SEL } from './loop';
 import { ENGINE } from './audio';
 import { CAMERA } from '../render/camera';
 import { GuitarTuning, TuningUtils } from './tuningUtils';
-import { TauriContext } from './tauri/tauriContext';
+import { CONTEXT } from './tauri/tauriContext';
 
 let lyricTold = false;
 export const resetLyricTold = () => { lyricTold = false; };
@@ -43,7 +43,7 @@ export function modifyPitch() {
     : TuningUtils.tuning(s.guitarType, s.guitarTuning)
         .getPitchShift(new GuitarTuning(currentArr()?.tuning.slice(0, STATE.nStr)));
 
-  TauriContext.GuitarHost.setPitch(pitch);
+  CONTEXT.GuitarHost.setPitch(pitch);
 }
 
 export function selectArrangement(i: number) {
@@ -272,13 +272,13 @@ export function updateHud(time: number, tc: number) {
     if (key) {
       // Смена тона
       const nm = STATE.tones.names[key] || { raw: key, real: '' };
-      TauriContext.GuitarHost.setNAMEffect(nm.descriptors?.at(0) || '');
+      CONTEXT.GuitarHost.setNAMEffect(nm.descriptors?.at(0) || '');
       ui.set({ tone: { label: nm.real || nm.raw, raw: nm.raw, descriptors: nm.descriptors, flash: true, first } });
       clearTimeout(flashTimer);
       flashTimer = window.setTimeout(() => { const t = ui.get().tone; if (t) ui.set({ tone: { ...t, flash: false } }); }, 3500);
     } 
     else {
-      TauriContext.GuitarHost.setNAMEffect('Default');
+      CONTEXT.GuitarHost.setNAMEffect('Default');
       ui.set({ tone: null });
     }
   }

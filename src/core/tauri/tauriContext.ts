@@ -11,7 +11,7 @@ const defaultTonesConfig = "tones.json";
 /**
  * Обёртка для работы в рамках контекста приложения
  */
-class TauriContext {
+export class TauriContext {
   private portableDir: string = '';
   private settings: TauriSettings | null = null;
   private guitarHost: GuitarHostWsClient | null = null;
@@ -121,6 +121,6 @@ class TauriContext {
   }
 }
 
-const context = new TauriContext();
+const CONTEXT = new TauriContext();
 
-export { context as TauriContext };
+export { CONTEXT };

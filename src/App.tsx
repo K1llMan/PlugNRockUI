@@ -6,8 +6,7 @@ import Bar from './ui/Bar';
 
 import { useUi } from './core/store';
 import { useGlobalInput } from './ui/hooks';
-import { boot } from './core/session';
-import { STATE } from './core/state';
+import { SESSION } from './core/session';
 import { initTauriDragBridge } from './core/tauri/tauriDragBridge';
 
 export default function App() {
@@ -27,7 +26,7 @@ export default function App() {
   useEffect(() => {
     if (booted)
       return;
-    void boot(STATE)
+    void SESSION.boot()
       .then(() => setBooted(true));
   }, []);
 

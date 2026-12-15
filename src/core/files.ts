@@ -1,7 +1,7 @@
 import { open } from '@tauri-apps/plugin-dialog';
 
 import type { LoadedSong } from '../types';
-import { showSong, restChart, fadeTo, cameraAtRest } from './session';
+import { SESSION } from './session';
 import { LOCAL } from './songSource';
 import { STATE, FLAGS } from './state';
 import { ui, busy, idle, notice, lockInput, showHint } from './store';
@@ -31,8 +31,8 @@ export async function processSource(source: IFileSource) {
     } catch { /* без звука */ }
 
     let song: LoadedSong | null = null;
-    cleared = fadeTo(STATE, 0).then(() => { 
-      restChart(STATE); 
+    cleared = SESSION.fadeTo(0).then(() => { 
+      SESSION.restChart(); 
       STATE.visTo = 1; 
       ui.set({ title: source.name, artist: 'opening…', album: '' }); 
     });
@@ -40,7 +40,7 @@ export async function processSource(source: IFileSource) {
     if (faded) { 
       idle(); 
       await cleared; 
-      await cameraAtRest(); 
+      await SESSION.cameraAtRest(); 
     }
 
     busy(`${noticeMessages.reading} ${source.name}…`);
@@ -59,17 +59,17 @@ export async function processSource(source: IFileSource) {
       LOCAL.stems = song.stems;
       if (old.startsWith('blob:') && old !== LOCAL.cover) 
         setTimeout(() => URL.revokeObjectURL(old), 2000);
-      await showSong(STATE);
+      await SESSION.showSong();
       return;
     }
     LOCAL.payload = null; 
     LOCAL.audio = null; 
     LOCAL.stems = null;
     await cleared; 
-    await showSong(STATE);
+    await SESSION.showSong();
   } catch (err) {
     let back = false;
-    try { await cleared; await showSong(STATE, true); back = true; } catch { /* песни не было */ }
+    try { await cleared; await SESSION.showSong(true); back = true; } catch { /* песни не было */ }
     notice(`${noticeMessages.cantOpen} ${(err as Error).message}`);
     setTimeout(idle, 8000);
     if (!back) { ui.set({ title: noticeMessages.noSongTitle, artist: noticeMessages.noSongInfoHint }); showHint(true); }

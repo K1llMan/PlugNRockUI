@@ -18,7 +18,7 @@ import { ENGINE } from '../core/audio';
 import { sectionAt, toneKeyAt, toneLabel } from '../core/chart';
 import { selectArrangement } from '../core/chart';
 import { setPref } from '../core/prefs';
-import { changeStem } from '../core/session';
+import { SESSION } from '../core/session';
 import { inputLocked } from '../core/store';
 import { GuitarTuning } from '../core/tuningUtils';
 
@@ -141,7 +141,7 @@ function StemSelect({ stems, selected }: { stems: { id: string }[], selected: st
     <Select
       options={opt}
       selectedOption={selected}
-      onChange={(value) => { void changeStem(STATE, value); }}
+      onChange={(value) => { void SESSION.changeStem(value); }}
     />
   </div>
 }

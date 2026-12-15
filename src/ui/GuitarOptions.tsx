@@ -21,7 +21,7 @@ import { TuningUtils } from "../core/tuningUtils";
 import { modifyPitch } from "../core/chart";
 import type { NamConfig, NamModel } from "../core/websocket/transport";
 import { GuitarTuner } from "../components/GuitarTuner";
-import { TauriContext } from "../core/tauri/tauriContext";
+import { CONTEXT } from "../core/tauri/tauriContext";
 import type { GuitarHostWsClient } from "../core/websocket/guitarHostWsClient";
 
 function Toggle({ label, k, onChange }: { label: string; k: PrefKey, onChange?: (value: boolean) => void }) {
@@ -44,7 +44,7 @@ function RenderDriverSelect({ host, selected }: { host: GuitarHostWsClient, sele
       options={opt}
       selectedOption={selected}
       onChange={(value) => {
-        TauriContext.setDriver(value);
+        CONTEXT.setDriver(value);
       }}
     />
   </div>;
@@ -77,8 +77,8 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
   const s = useUi((s) => s);
   const roundValue = (v: number) => Number(v.toFixed(2));
   const driver = useMemo(
-      () => TauriContext.Settings?.driver || '',
-      [TauriContext.Settings?.driver]
+      () => CONTEXT.Settings?.driver || '',
+      [CONTEXT.Settings?.driver]
   );
   const guitarVolume = roundValue(s.guitarVolume * 100);
   const guitarVolumeBalance = roundValue(s.guitarVolumeBalance * 100);
@@ -124,8 +124,8 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
 }
 
 function TonesContent({ host }: { host: GuitarHostWsClient }) {
-  const [tones, setTones] = useState<NamConfig>(TauriContext.NAMConfig);
-  const [models, setModels] = useState<string[]>(TauriContext.Models);
+  const [tones, setTones] = useState<NamConfig>(CONTEXT.NAMConfig);
+  const [models, setModels] = useState<string[]>(CONTEXT.Models);
 
   return <div className="toneEditorContainer">
     <ToneEditor
@@ -133,7 +133,7 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
       models={models}
       onModelsUpdated={(list) => setModels(list)}
       onChange={(c) => {
-        TauriContext.saveTonesConfig(c)
+        CONTEXT.saveTonesConfig(c)
           .then(() => setTones(c));
       }}
       onApplyConfig={(c) => { 
@@ -198,7 +198,7 @@ function GuitarControlsComponent({ host }: { host: GuitarHostWsClient }) {
 }
 
 export default function GuitarOptions() {
-  const host = TauriContext.GuitarHost;
+  const host = CONTEXT.GuitarHost;
   const open = useUi((s) => s.guitarCfgOpen);
 
   return <FlyoutContainer

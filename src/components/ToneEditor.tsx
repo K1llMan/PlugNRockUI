@@ -8,7 +8,7 @@ import { Select } from './Select';
 import { IconCheckmark, IconFolder, IconPick, IconPlus, IconRestart, IconWave } from '../ui/Icons';
 
 import type { NamConfig, NamModel } from '../core/websocket/transport';
-import { TauriContext } from '../core/tauri/tauriContext';
+import { CONTEXT } from '../core/tauri/tauriContext';
 
 import '@/css/ToneEditor.css';
 import { IconButton } from './IconButton';
@@ -161,9 +161,9 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   const selectModelsPath = async () => {
     const modelsPath = await open({ directory: true, multiple: false });
 
-    if (modelsPath && TauriContext.Settings) {
-      TauriContext.Settings.modelsPath = modelsPath;
-      await TauriContext.saveSettings();
+    if (modelsPath && CONTEXT.Settings) {
+      CONTEXT.Settings.modelsPath = modelsPath;
+      await CONTEXT.saveSettings();
       await handleRefreshModels();
     }
   };
@@ -171,7 +171,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   /* --- Обновление списка моделей из каталога --- */
   const handleRefreshModels = async () => {
     try {
-      const list = await TauriContext.updateModels();
+      const list = await CONTEXT.updateModels();
       onModelsUpdated?.(list);
       showStatus({
         text: `${statusModelsUpdated.value} (${list.length})`,

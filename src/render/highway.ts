@@ -10,7 +10,7 @@ import { anchorIdx } from '../core/chart';
 import type { ChordEv, RAnchor, RNote } from '../types';
 import type { GuitarHostWsClient } from '../core/websocket/guitarHostWsClient';
 import { NotesDetector } from '../core/noteDetector';
-import { TauriContext } from '../core/tauri/tauriContext';
+import { CONTEXT } from '../core/tauri/tauriContext';
 
 /** Статическая конфигурация рендера: палитра и константы грифа. */
 export interface HighwayConfig {
@@ -987,7 +987,7 @@ export class Highway {
  * зависимости (поверхность, камера, геометрия прокрутки) по умолчанию — общие синглтоны.
  */
 export function attachHighway(canvas: HTMLCanvasElement, state: EngineState,
-  config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, guitarHost: GuitarHostWsClient = TauriContext.GuitarHost,
+  config: HighwayConfig = DEFAULT_HIGHWAY_CONFIG, guitarHost: GuitarHostWsClient = CONTEXT.GuitarHost,
   surface: Surface = SURFACE, camera: CameraController = CAMERA, geom: { sc: number; hor: number } = G): Highway {
   return new Highway(canvas, config, state, guitarHost, surface, camera, geom);
 }
