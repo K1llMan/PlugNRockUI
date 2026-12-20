@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useIntlayer } from "react-intlayer";
 
@@ -17,7 +17,7 @@ import { combineClassNames } from "../core/util";
 import { type InstrumentType } from "../core/const";
 import { setPref, type PrefKey } from "../core/prefs";
 import { TuningUtils } from "../core/tuningUtils";
-import type { NamConfig, NamModel } from "../core/websocket/transport";
+import type { ToneSwitcherConfig, Tone, VSTState } from "../core/websocket/transport";
 import { GuitarTuner } from "../components/GuitarTuner";
 import type { GuitarHostWsClient } from "../core/websocket/guitarHostWsClient";
 
@@ -126,13 +126,45 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
 
 function TonesContent({ host }: { host: GuitarHostWsClient }) {
   const app = useApp();
-  const [tones, setTones] = useState<NamConfig>(app.tauri.NAMConfig);
+  const [tones, setTones] = useState<ToneSwitcherConfig>(app.tauri.ToneSwitcherConfig);
   const [models, setModels] = useState<string[]>(app.tauri.Models);
+  const [vstPlugins, setVstPlugins] = useState<string[]>(host.vstPlugins);
+
+  // Список VST-плагинов приходит от хоста асинхронно — подписываемся на событие
+  useEffect(() => {
+    const handler = (data: unknown) => {
+      if (Array.isArray(data)) setVstPlugins(data);
+    };
+    host.on('vstPlugins', handler);
+    return () => host.off('vstPlugins', handler);
+  }, [host]);
+
+  // Состояние VST-плагина приходит от хоста при изменениях в его редакторе —
+  // обновляем поле State дескриптора VST3-тона с идентификатором из сообщения
+  useEffect(() => {
+    const handler = (data: unknown) => {
+      const { name, state } = data as VSTState;
+      setTones((prev) => {
+        const tone = prev[name];
+        if (!tone || tone.Type !== 'VST3' || tone.State === state) 
+          return prev;
+
+        const next = { ...prev, [name]: { ...tone, State: state } };
+        app.tauri.saveTonesConfig(next);
+
+        return next;
+      });
+
+    };
+    host.onMessage('vstState', handler);
+    return () => host.offMessage('vstState');
+  }, [host]);
 
   return <div className="toneEditorContainer">
     <ToneEditor
       value={tones}
       models={models}
+      vstPlugins={vstPlugins}
       context={app.tauri}
       onModelsUpdated={(list) => setModels(list)}
       onChange={(c) => {
@@ -140,16 +172,26 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
           .then(() => setTones(c));
       }}
       onApplyConfig={(c) => { 
-        host.initNAM(c);
-        host.setNAMEffect('Default');
+        host.initToneSwitcher(c);
+        host.setToneSwitcherEffect('Default');
       }}
-      onPreview={(name: string, model: NamModel) => {
-        host.initNAM({ [name]: model });
-        host.setNAMEffect(name);
+      onPreview={(name: string, tone: Tone) => {
+        host.initToneSwitcher({ [name]: tone });
+        host.setToneSwitcherEffect(name);
       }}
       onPreviewStop={() => {
-        host.initNAM(tones);
-        host.setNAMEffect(Object.keys(tones)?.[0] || '');
+        host.initToneSwitcher(tones);
+        host.setToneSwitcherEffect(Object.keys(tones)?.[0] || '');
+      }}
+      onOpenVstEditor={(name: string, tone: Tone) => {
+        // Хост открывает редактор для активного эффекта — убеждаемся, что тон загружен в переключатель
+        if (host.toneSwitcherEffects.includes(name)) {
+          host.setToneSwitcherEffect(name);
+        } else {
+          host.initToneSwitcher({ [name]: tone });
+          host.setToneSwitcherEffect(name);
+        }
+        host.openVSTEditor(name, app.tauri.WindowHandle!);
       }}
     />
   </div>;

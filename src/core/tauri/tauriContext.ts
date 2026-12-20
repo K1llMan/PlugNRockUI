@@ -3,7 +3,7 @@ import { join } from '@tauri-apps/api/path';
 
 import { GuitarHostWsClient } from '../websocket/guitarHostWsClient';
 import type { TauriSettings } from './interfaces';
-import type { NamConfig } from '../websocket/transport';
+import type { ToneSwitcherConfig } from '../websocket/transport';
 import { TauriDB } from './tauriDB';
 
 const defaultTonesConfig = "tones.json";
@@ -15,14 +15,15 @@ export class TauriContext {
   private portableDir: string = '';
   private settings: TauriSettings | null = null;
   private guitarHost: GuitarHostWsClient | null = null;
-  private namConfig: NamConfig = {};
+  private toneSwitcherConfig: ToneSwitcherConfig = {};
   private namModels: string[] = [];
+  private windowHandle: number | null = null;
   private db: TauriDB = new TauriDB();
 
   constructor() {
   }
 
-  private _getResource(dir: string) {
+  private getResource(dir: string) {
     return join(this.portableDir, dir);
   }
 
@@ -36,9 +37,9 @@ export class TauriContext {
       }
 
       // Инициализация эффектов с установкой эффекта по умолчанию
-      if (this.NAMConfig) {
-        this.GuitarHost.initNAM(this.NAMConfig);
-        this.GuitarHost.setNAMEffect('Default');
+      if (this.ToneSwitcherConfig) {
+        this.GuitarHost.initToneSwitcher(this.ToneSwitcherConfig);
+        this.GuitarHost.setToneSwitcherEffect('Default');
       }
     });
 
@@ -49,11 +50,18 @@ export class TauriContext {
     });
   }
 
+  /// Получает дескриптор окна Tauri (HWND) и сохраняет его в контексте.
+  /// Гитарный хост использует его при открытии редактора VST-тона.
+  private async initWindowHandle() {
+    this.windowHandle = await invoke<number>('get_window_handle');
+  }
+
   async init() {
     await invoke<string>('get_portable_path')
       .then(dir => this.portableDir = dir)
       .then(async () => this.settings = await invoke<TauriSettings>('load_settings'))
-      .then(async () => this.namConfig = await this.loadTonesConfig())
+      .then(async () => this.toneSwitcherConfig = await this.loadTonesConfig())
+      .then(() => this.initWindowHandle())
       .then(() => this.initGuitarHost())
       .then(() => this.updateModels())
       .then(() => {
@@ -73,12 +81,18 @@ export class TauriContext {
   get Models() {
     return this.namModels;
   }
-  get NAMConfig() {
-    return this.namConfig;
+  get ToneSwitcherConfig() {
+    return this.toneSwitcherConfig;
   }
 
   get Settings() {
     return this.settings;
+  }
+
+  /// Дескриптор окна Tauri (HWND); нужен для передачи гитарному хосту
+  /// при открытии/закрытии редактора VST-тона
+  get WindowHandle() {
+    return this.windowHandle;
   }
 
   get DB() {
@@ -96,10 +110,10 @@ export class TauriContext {
   }
 
   loadTonesConfig(fileName: string = defaultTonesConfig) {
-    return invoke<NamConfig>('load_nam_config', { fileName });
+    return invoke<ToneSwitcherConfig>('load_nam_config', { fileName });
   }
 
-  async saveTonesConfig(config: NamConfig, fileName: string = defaultTonesConfig) {
+  async saveTonesConfig(config: ToneSwitcherConfig, fileName: string = defaultTonesConfig) {
     await invoke('save_nam_config', { fileName, config });
   }
 

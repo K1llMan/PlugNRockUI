@@ -1,13 +1,11 @@
-import { open } from '@tauri-apps/plugin-dialog';
-
 import { useRef, useState } from "react";
 import { useIntlayer } from "react-intlayer";
 
-import { IconFolder, IconPlay, IconStop, IconTrash } from "../ui/Icons";
+import { IconGear, IconPlay, IconStop, IconTrash } from "../ui/Icons";
 import { Select } from "./Select";
 import { Slider } from "./Slider";
 
-import type { NamModel } from "../core/websocket/transport";
+import type { Tone } from "../core/websocket/transport";
 
 import '@/css/ToneRow.css';
 
@@ -29,61 +27,56 @@ export const hasFiles = (e: React.DragEvent): boolean =>
 
 interface ToneRowProps {
   name: string;
+  /** Список .nam-моделей (для тонов NAM). */
   models: string[];
-  model: NamModel;
+  /** Список VST3-плагинов (для тонов VST3). */
+  vstPlugins: string[];
+  tone: Tone;
   index: number;
   options: string[];
   gainDraft?: string;
   isPlaying: boolean;
   onRename: (next: string) => void;
-  onPathChange: (path: string) => void;
+  /** Смена цели тона: путь .nam-модели (NAM) или имя VST3-плагина. */
+  onTargetChange: (target: string) => void;
+  /** Смена типа тона (NAM ⇄ VST3). */
+  onTypeChange: (type: Tone['Type']) => void;
   onGainCommit: (gain: number) => void;
   onGainDraft: (draft: string | undefined) => void;
   onDelete: () => void;
   onTogglePreview: () => void;
+  /** Открытие редактора VST-плагина (только для тонов VST3). */
+  onOpenEditor?: () => void;
   onInvalidFile: (fileName: string) => void;
 }
 
 export const ToneRow: React.FC<ToneRowProps> = ({
-  name, models, model, index, options, gainDraft, isPlaying,
-  onRename, onPathChange, onGainCommit, onGainDraft, onDelete, onTogglePreview, onInvalidFile,
+  name, models, vstPlugins, tone, index, options, gainDraft, isPlaying,
+  onRename, onTargetChange, onTypeChange, onGainCommit, onGainDraft, onDelete, onTogglePreview, onOpenEditor, onInvalidFile,
 }) => {
   const {
-    previewTitleNoModel, previewTitleStop, previewTitlePlay, selectFileDialogTitle,
-    filePlaceholder, gainInputTitle, deleteToneTitle,
+    previewTitleNoModel, previewTitleNoPlugin, previewTitleStop, previewTitlePlay,
+    gainInputTitle, gainNotAvailableTitle, deleteToneTitle, openVstEditorTitle,
   } = useIntlayer('toneEditor');
 
   const dragDepth = useRef(0);
   const [drag, setDrag] = useState(false);
 
-  const gain = model.OutputGain ?? GAIN_DEFAULT;
+  const isNam = tone.Type === 'NAM';
+  /** Цель тона: путь .nam-модели или имя VST3-плагина. */
+  const target = isNam ? tone.Model : tone.Name;
+  const gain = isNam ? (tone.OutputGain ?? GAIN_DEFAULT) : GAIN_DEFAULT;
   const display = gainDraft ?? gain.toFixed(2);
   const draftInvalid =
     gainDraft !== undefined && gainDraft.trim() !== '' &&
     !Number.isFinite(parseFloat(gainDraft.replace(',', '.')));
-  const { file, dir } = splitPath(model.Model);
-
-  /** В Electron File.path содержит абсолютный путь; в браузере доступен только имя файла. */
-  const openFile = async () => {
-    const path = await open({
-      multiple: false,
-      directory: false,
-      filters: [
-        {
-          name: 'NAM Model',
-          extensions: ['nam']
-        }
-      ]
-    });
-
-    // Тут возвращается имя файла вместо полного
-    applyFile(path!.split(/[/\\]/).pop() || '');
-  }
+  /** Для NAM в списке показывается имя файла, для VST3 — имя плагина. */
+  const file = isNam ? splitPath(tone.Model).file : tone.Name;
 
   const applyFile = (path: string) => {
     if (!path) return;
     if (!/\.nam$/i.test(path)) { onInvalidFile(path); return; }
-    onPathChange(path);
+    onTargetChange(path);
   };
 
   const handleNumChange = (raw: string) => {
@@ -92,8 +85,8 @@ export const ToneRow: React.FC<ToneRowProps> = ({
     if (Number.isFinite(n)) onGainCommit(n);
   };
 
-  const previewTitle = !model.Model
-    ? previewTitleNoModel.value
+  const previewTitle = !target
+    ? (isNam ? previewTitleNoModel.value : previewTitleNoPlugin.value)
     : isPlaying
       ? previewTitleStop.value + name
       : previewTitlePlay.value + name;
@@ -103,13 +96,13 @@ export const ToneRow: React.FC<ToneRowProps> = ({
       className={`ToneRow ${drag ? 'drop' : ''} ${isPlaying ? 'playing' : ''}`}
       style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
       onDragEnter={(e) => {
-        if (!hasFiles(e)) return;
+        if (!isNam || !hasFiles(e)) return;
         e.preventDefault();
         dragDepth.current += 1;
         setDrag(true);
       }}
       onDragOver={(e) => {
-        if (!hasFiles(e)) return;
+        if (!isNam || !hasFiles(e)) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
       }}
@@ -121,6 +114,7 @@ export const ToneRow: React.FC<ToneRowProps> = ({
         e.preventDefault();
         dragDepth.current = 0;
         setDrag(false);
+        if (!isNam) return;
         applyFile(e.dataTransfer.files?.[0].name);
       }}
     >
@@ -130,6 +124,14 @@ export const ToneRow: React.FC<ToneRowProps> = ({
         ) : (
           String(index + 1).padStart(2, '0')
         )}
+      </div>
+
+      <div className="cell-type">
+        <Select
+          selectedOption={tone.Type}
+          options={[{ name: 'NAM', value: 'NAM' }, { name: 'VST3', value: 'VST3' }]}
+          onChange={(value) => onTypeChange(value)}
+        />
       </div>
 
       <div className="cell-name">
@@ -142,35 +144,41 @@ export const ToneRow: React.FC<ToneRowProps> = ({
 
       <div className="cell-path">
         <Select
-          className={model.Model ? '' : 'model-empty'}
+          className={target ? '' : 'model-empty'}
           selectedOption={file}
-          options={models.map((n) => ({ name: n, value: n }))}
-          onChange={(value) => onPathChange(value)}
+          options={(isNam ? models : vstPlugins).map((n) => ({ name: n, value: n }))}
+          onChange={(value) => onTargetChange(value)}
         />
       </div>
 
-      <div className="cell-gain">
-        <Slider
-          className="gain-slider"
-          min={GAIN_MIN}
-          max={GAIN_MAX}
-          step={0.01}
-          value={gain}
-          style={{ '--gain-fill': `${(gain / GAIN_MAX) * 100}%` }}
-          changeValue={(v) => { onGainDraft(undefined); onGainCommit(Number(v)); }}
-        />
-        <input
-          type="text"
-          inputMode="decimal"
-          autoComplete="off"
-          className={`${gain >= 1.75 ? 'gain-num--hot' : ''} ${draftInvalid ? 'gain-num--invalid' : ''}`}
-          value={display}
-          onChange={(e) => handleNumChange(e.target.value)}
-          onFocus={(e) => e.target.select()}
-          onBlur={() => onGainDraft(undefined)}
-          onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-          title={gainInputTitle.value}
-        />
+      <div className={`cell-gain ${isNam ? '' : 'cell-gain--muted'}`}>
+        {isNam ? (
+          <>
+            <Slider
+              className="gain-slider"
+              min={GAIN_MIN}
+              max={GAIN_MAX}
+              step={0.01}
+              value={gain}
+              style={{ '--gain-fill': `${(gain / GAIN_MAX) * 100}%` } as React.CSSProperties}
+              changeValue={(v) => { onGainDraft(undefined); onGainCommit(Number(v)); }}
+            />
+            <input
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              className={`${gain >= 1.75 ? 'gain-num--hot' : ''} ${draftInvalid ? 'gain-num--invalid' : ''}`}
+              value={display}
+              onChange={(e) => handleNumChange(e.target.value)}
+              onFocus={(e) => e.target.select()}
+              onBlur={() => onGainDraft(undefined)}
+              onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+              title={gainInputTitle.value}
+            />
+          </>
+        ) : (
+          <span className="gain-na" title={gainNotAvailableTitle.value}>—</span>
+        )}
       </div>
 
       <div className="cell-act">
@@ -179,12 +187,23 @@ export const ToneRow: React.FC<ToneRowProps> = ({
             type="button"
             className={`btn--preview ${isPlaying ? 'is-playing' : ''}`}
             onClick={onTogglePreview}
-            disabled={!model.Model}
+            disabled={!target}
             aria-pressed={isPlaying}
             title={previewTitle}
           >
             {isPlaying ? <IconStop /> : <IconPlay />}
           </button>
+          {!isNam && onOpenEditor && (
+            <button
+              type="button"
+              className="btn--editor"
+              onClick={onOpenEditor}
+              disabled={!target}
+              title={openVstEditorTitle.value + name}
+            >
+              <IconGear />
+            </button>
+          )}
           <button
             type="button"
             className="btn--delete"

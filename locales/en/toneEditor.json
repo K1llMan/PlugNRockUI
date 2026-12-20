@@ -1,11 +1,12 @@
 {
-  "tonesHeader": "NAM Tones",
-  "subtitle": "Neural Amp Modeler · presets",
+  "tonesHeader": "Tones",
+  "subtitle": "NAM · VST3 · presets",
   "applyTonesBtn": "Apply tones",
   "refreshModelsBtn": "Refresh models",
   "selectModelsPathBtn": "Select models path",
   "tableColName": "Tone",
-  "tableColPath": "Model (.nam)",
+  "tableColType": "Type",
+  "tableColPath": "Model / plugin",
   "tableColGain": "Volume",
   "emptyTitle": "Tone list is empty",
   "emptyHint": "Select a tone from the list below and click 'Add'",
@@ -22,10 +23,11 @@
   "errorInvalidFileExtension": " is not a .nam model",
 
   "previewTitleNoModel": "Select a model file first",
+  "previewTitleNoPlugin": "Select a plugin first",
   "previewTitleStop": "Stop previewing ",
   "previewTitlePlay": "Preview tone ",
-  "selectFileDialogTitle": "Open .nam file selection dialog",
-  "filePlaceholder": "Select .nam…",
   "gainInputTitle": "Volume: 0.00 – 2.00",
+  "gainNotAvailableTitle": "Volume is not available for VST tones",
+  "openVstEditorTitle": "Open VST tone editor ",
   "deleteToneTitle": "Delete tone "  
 }

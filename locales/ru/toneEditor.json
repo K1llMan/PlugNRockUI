@@ -1,11 +1,12 @@
 {
-  "tonesHeader": "Тоны NAM",
-  "subtitle": "Neural Amp Modeler · пресеты",
+  "tonesHeader": "Тоны",
+  "subtitle": "NAM · VST3 · пресеты",
   "applyTonesBtn": "Применить тоны",
   "refreshModelsBtn": "Обновить модели",
   "selectModelsPathBtn": "Выбрать директорию с моделями",
   "tableColName": "Тон",
-  "tableColPath": "Модель (.nam)",
+  "tableColType": "Тип",
+  "tableColPath": "Модель / плагин",
   "tableColGain": "Громкость",
   "emptyTitle": "Список тонов пуст",
   "emptyHint": "Выберите тон из списка ниже и нажмите 'Добавить'",
@@ -22,10 +23,11 @@
   "errorInvalidFileExtension": " не является моделью .nam",
 
   "previewTitleNoModel": "Сначала выберите файл модели",
+  "previewTitleNoPlugin": "Сначала выберите плагин",
   "previewTitleStop": "Остановить препрослушивание ",
   "previewTitlePlay": "Прослушать тон ",
-  "selectFileDialogTitle": "Открыть диалог выбора файла .nam",
-  "filePlaceholder": "Выбрать .nam…",
   "gainInputTitle": "Громкость: 0.00 – 2.00",
+  "gainNotAvailableTitle": "Громкость недоступна для VST-тона",
+  "openVstEditorTitle": "Открыть редактор VST-тона ",
   "deleteToneTitle": "Удалить тон "  
 }

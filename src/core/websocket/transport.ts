@@ -3,12 +3,28 @@ export type ConnectionState = "disconnected" | "connecting" | "connected" | "err
 
 /* Модели данных */
 
-export interface NamModel {
+export interface NAMDescriptor {
+  Type: 'NAM',
   Model: string;
   OutputGain?: number;
 }
 
-export type NamConfig = Record<string, NamModel>;
+export interface VSTDescriptor {
+  Type: 'VST3',
+  Name: string,
+  State: string
+}
+
+export type Tone = NAMDescriptor | VSTDescriptor;
+
+export type ToneSwitcherConfig = Record<string, Tone>;
+
+/** Входящее сообщение: состояние VST-плагина от хоста.
+    `name` — идентификатор тона (ключ в ToneSwitcherConfig). */
+export interface VSTState {
+  name: string;
+  state: string;
+}
 
 /* Базовый интерфейс транспорта */
 export interface TransportMessage<P = unknown> {
@@ -22,8 +38,10 @@ type InitProcessorOutCommand = TransportMessage<string> & { type: "initProcessor
 type StartProcessorOutCommand = TransportMessage<null> & { type: "startProcessor" };
 type StopProcessorOutCommand = TransportMessage<null> & { type: "stopProcessor" };
 type SetPitchOutCommand = TransportMessage<number> & { type: "setPitch" };
-type InitNamOutCommand = TransportMessage<NamConfig> & { type: "initNAM" };
-type SetNamEffectOutCommand = TransportMessage<string> & { type: "setNAMEffect" };
+type InitToneSwitcherOutCommand = TransportMessage<ToneSwitcherConfig> & { type: "initToneSwitcher" };
+type SetToneSwitcherEffectOutCommand = TransportMessage<string> & { type: "setToneSwitcherEffect" };
+type GetVSTPluginsOutCommand = TransportMessage<null> & { type: "getVSTPlugins" };
+type OpenVSTEditorOutCommand = TransportMessage<{ Name: string, Window: number }> & { type: "openVSTEditor" };
 type SetVolumeOutCommand = TransportMessage<number> & { type: "setVolume" };
 type SetVolumeBalOutCommand = TransportMessage<number> & { type: "setVolumeBalance" };
 type EnableTunerOutCommand = TransportMessage<boolean> & { type: "enableTuner" };
@@ -71,26 +89,46 @@ export class OutgoingCommand {
   }
 
   /**
-   * Инициализировать NAM-модели.
+   * Инициализировать переключатель тонов.
    * Пример:
-   * initNam({
-   *   Dist:  { ModelPath: "c:/2/nam/BOG UU II Gain BAL CAB.nam" },
-   *   Clean: { ModelPath: "c:/2/nam/TL LUSH CLEAN.nam", OutputGain: 1.5 },
+   * initToneSwitcher({
+   *    "Dist": { "Type": "NAM", "Model": "BOG UU II Gain BAL CAB.nam" },
+   *    "Clean": { "Type": "NAM", "Model": "TL LUSH CLEAN.nam", "OutputGain": 1.5 },
+   *    "Default": { "Type": "VST3", "Name": "Archetype Petrucci X" },
    * })
    */
-  static initNam(config: NamConfig): InitNamOutCommand {
+  static initToneSwitcher(config: ToneSwitcherConfig): InitToneSwitcherOutCommand {
     return {
-      type: "initNAM",
+      type: "initToneSwitcher",
       parameters: config,
     };
   }
 
-  /** Переключить активный NAM-эффект */
-  static setNamEffect(effectName: string): SetNamEffectOutCommand {
+  /** Переключить активный эффект */
+  static setToneSwitcherEffect(effectName: string): SetToneSwitcherEffectOutCommand {
     return {
-      type: "setNAMEffect",
+      type: "setToneSwitcherEffect",
       parameters: effectName,
     };
+  }
+
+  /** Получить список VST-плагинов */
+  static getVSTPlugins(): GetVSTPluginsOutCommand {
+    return {
+      type: "getVSTPlugins",
+      parameters: null,
+    }
+  }
+
+  /** Открыть редактор VST-тона */
+  static OpenVSTEditor(name: string, window: number): OpenVSTEditorOutCommand {
+    return {
+      type: "openVSTEditor",
+      parameters: {
+        Name: name,
+        Window: window
+      },
+    }
   }
 
   /** Установить громкость (0..1) */
@@ -114,7 +152,7 @@ export class OutgoingCommand {
       type: "enableTuner",
       parameters: enable,
     };
-  }  
+  }
 }
 
 /* Типы входящи команд*/
@@ -129,10 +167,12 @@ export class IncomingCommand {
       }
     }
 
-    switch(message.type) {
+    switch (message.type) {
       case 'drivers': return value as string[];
       case 'notes': return value as number[];
       case 'tuner': return value as number;
+      case 'vstState': return value as VSTState;
+      case 'getVSTPlugins': return value as string[];
     }
   }
 }

@@ -7,7 +7,7 @@ import { clampGain, hasFiles, ToneRow } from './ToneRow';
 import { Select } from './Select';
 import { IconCheckmark, IconFolder, IconPick, IconPlus, IconRestart, IconWave } from '../ui/Icons';
 
-import type { NamConfig, NamModel } from '../core/websocket/transport';
+import type { ToneSwitcherConfig, Tone } from '../core/websocket/transport';
 import type { TauriContext } from '../core/tauri/tauriContext';
 
 import '@/css/ToneEditor.css';
@@ -29,17 +29,22 @@ interface Status {
 
 /* ---------- Основной компонент ---------- */
 interface ToneEditorProps {
-  value: NamConfig;
+  value: ToneSwitcherConfig;
+  /** Список .nam-моделей для тонов NAM. */
   models: string[];
-  onChange: (updatedTones: NamConfig) => void;
+  /** Список VST3-плагинов для тонов VST3. */
+  vstPlugins?: string[];
+  onChange: (updatedTones: ToneSwitcherConfig) => void;
   /** Необязательный свой список имён; по умолчанию DEFAULT_TONE_NAMES. */
   toneNames?: readonly string[];
   /** Запуск препрослушивания тона (например, команда движку NAM по websocket).
       Если не задан — используется встроенный WebAudio-превью. */
-  onPreview?: (toneName: string, model: NamModel) => void;
+  onPreview?: (toneName: string, tone: Tone) => void;
   /** Остановка препрослушивания. Вызывается при Stop, смене строки, удалении и переименовании. */
-  onPreviewStop?: (toneName: string, model: NamModel) => void;
-  onApplyConfig?: (config: NamConfig) => void;
+  onPreviewStop?: (toneName: string, tone: Tone) => void;
+  /** Открытие редактора VST-тона (кнопка в строке VST3). */
+  onOpenVstEditor?: (toneName: string, tone: Tone) => void;
+  onApplyConfig?: (config: ToneSwitcherConfig) => void;
   /** Вызывается после успешного обновления списка моделей (кнопка «Обновить модели»)
       с актуальным списком из TauriContext.Models. */
   onModelsUpdated?: (models: string[]) => void;
@@ -47,12 +52,19 @@ interface ToneEditorProps {
   context: TauriContext;
 }
 
+/** Цель тона: путь .nam-модели (NAM) или имя VST3-плагина. */
+const toneTarget = (tone: Tone): string => (tone.Type === 'NAM' ? tone.Model : tone.Name);
+
+/** Пустой дескриптор указанного типа. */
+const emptyTone = (type: Tone['Type']): Tone =>
+  type === 'NAM' ? { Type: 'NAM', Model: '' } : { Type: 'VST3', Name: '', State: '' };
+
 export const ToneEditor: React.FC<ToneEditorProps> = ({
-  value, models, onChange, toneNames, onPreview, onPreviewStop, onApplyConfig, onModelsUpdated, context
+  value, models, vstPlugins = [], onChange, toneNames, onPreview, onPreviewStop, onOpenVstEditor, onApplyConfig, onModelsUpdated, context
 }) => {
   const {
     tonesHeader, subtitle, applyTonesBtn, refreshModelsBtn, selectModelsPathBtn,
-    tableColName, tableColPath, tableColGain, emptyTitle,
+    tableColName, tableColType, tableColPath, tableColGain, emptyTitle,
     emptyHint, addBtn, missingModelsCount, availableNamesCount,
     undoAction, statusModelsUpdated, statusToneDeleted, statusToneRestored,
     errorPreviewStart, errorModelsUpdate, errorToneAlreadyExists, errorInvalidFileExtension,
@@ -61,13 +73,14 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   const names = toneNames ?? DEFAULT_TONE_NAMES;
 
   const [pendingName, setPendingName] = useState('');
+  const [pendingType, setPendingType] = useState<Tone['Type']>('NAM');
   const [gainDrafts, setGainDrafts] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<Status | null>(null);
   const [previewName, setPreviewName] = useState<string | null>(null);
 
   const statusTimer = useRef<number | null>(null);
   const valueRef = useRef(value);
-  const previewRef = useRef<{ name: string; model: NamModel } | null>(null);
+  const previewRef = useRef<{ name: string; tone: Tone } | null>(null);
   const silentTimer = useRef<number | null>(null);
 
   useEffect(() => { valueRef.current = value; }, [value]);
@@ -82,7 +95,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     [names, usedNames],
   );
   const addName = availableNames.includes(pendingName) ? pendingName : '';
-  const missingCount = entries.filter(([, m]) => !m.Model).length;
+  const missingCount = entries.filter(([, t]) => !toneTarget(t)).length;
 
   const showStatus = (s: Status) => {
     if (statusTimer.current !== null) window.clearTimeout(statusTimer.current);
@@ -108,15 +121,15 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     previewRef.current = null;
     setPreviewName(null);
     if (cur && onPreviewStop) {
-      try { onPreviewStop(cur.name, cur.model); } catch { /* ошибка обработчика родителя */ }
+      try { onPreviewStop(cur.name, cur.tone); } catch { /* ошибка обработчика родителя */ }
     }
   }, [onPreviewStop]);
 
   const startPreview = (name: string) => {
     const model = value[name];
-    if (!model || !model.Model) return;
+    if (!model || !toneTarget(model)) return;
     stopPreview();
-    previewRef.current = { name, model };
+    previewRef.current = { name, tone: model };
     setPreviewName(name);
 
     if (onPreview) {
@@ -187,14 +200,14 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
   /* --- Мутации таблицы --- */
   const handleAdd = () => {
     if (!addName) return;
-    onChange({ ...value, [addName]: { Model: '' } });
+    onChange({ ...value, [addName]: emptyTone(pendingType) });
     setPendingName('');
   };
 
   const handleRename = (oldName: string, nextName: string) => {
     if (!nextName || nextName === oldName || value[nextName]) return;
     if (previewName === oldName) stopPreview();
-    const updated: NamConfig = {};
+    const updated: ToneSwitcherConfig = {};
     for (const [k, v] of Object.entries(value)) {
       updated[k === oldName ? nextName : k] = v;
     }
@@ -208,14 +221,31 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     onChange(updated);
   };
 
-  const handlePathChange = (name: string, path: string) => {
-    if (!value[name]) return;
-    onChange({ ...value, [name]: { ...value[name], Model: path } });
+  /** Смена цели тона: путь .nam-модели (NAM) или имя VST3-плагина. */
+  const handleTargetChange = (name: string, target: string) => {
+    const tone = value[name];
+    if (!tone) return;
+    onChange({
+      ...value,
+      [name]: tone.Type === 'NAM'
+        ? { ...tone, Model: target }
+        : { ...tone, Name: target },
+    });
+  };
+
+  /** Смена типа тона (NAM ⇄ VST3); дескриптор заменяется пустым. */
+  const handleTypeChange = (name: string, nextType: Tone['Type']) => {
+    const tone = value[name];
+    if (!tone || tone.Type === nextType) return;
+    if (previewName === name) stopPreview();
+    onChange({ ...value, [name]: emptyTone(nextType) });
+    setDraft(name, undefined);
   };
 
   const handleGainCommit = (name: string, raw: number) => {
-    if (!value[name]) return;
-    onChange({ ...value, [name]: { ...value[name], OutputGain: clampGain(raw) } });
+    const tone = value[name];
+    if (!tone || tone.Type !== 'NAM') return;
+    onChange({ ...value, [name]: { ...tone, OutputGain: clampGain(raw) } });
   };
 
   const handleDelete = (name: string) => {
@@ -303,6 +333,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
         <div className="tones-table">
           <div className="head">
             <div className="col-idx">#</div>
+            <div className="col-type">{tableColType}</div>
             <div className="col-name">{tableColName}</div>
             <div className="col-path">{tableColPath}</div>
             <div className="col-gain">{tableColGain}</div>
@@ -323,17 +354,20 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
                   key={name}
                   name={name}
                   models={models}
-                  model={model}
+                  vstPlugins={vstPlugins}
+                  tone={model}
                   index={i}
                   options={optionsFor(name)}
                   gainDraft={gainDrafts[name]}
                   isPlaying={previewName === name}
                   onRename={(next) => handleRename(name, next)}
-                  onPathChange={(path) => handlePathChange(name, path)}
+                  onTargetChange={(target) => handleTargetChange(name, target)}
+                  onTypeChange={(type) => handleTypeChange(name, type)}
                   onGainCommit={(g) => handleGainCommit(name, g)}
                   onGainDraft={(d) => setDraft(name, d)}
                   onDelete={() => handleDelete(name)}
                   onTogglePreview={() => (previewName === name ? stopPreview() : startPreview(name))}
+                  onOpenEditor={onOpenVstEditor ? () => onOpenVstEditor(name, model) : undefined}
                   onInvalidFile={(fileName) =>
                     showStatus({
                       text: `'${fileName}'` + errorInvalidFileExtension.value,
@@ -349,6 +383,13 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
 
       <div className="footer">
         <div className="add-controls">
+          <div className="select-wrap select-wrap--type">
+            <Select
+              selectedOption={pendingType}
+              options={[{ name: 'NAM', value: 'NAM' }, { name: 'VST3', value: 'VST3' }]}
+              onChange={(value) => setPendingType(value === 'VST3' ? 'VST3' : 'NAM')}
+            />
+          </div>
           <div className="select-wrap">
             <Select
               selectedOption={addName}

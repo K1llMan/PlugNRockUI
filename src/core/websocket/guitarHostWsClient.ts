@@ -2,7 +2,7 @@ import { encode, decode } from "@msgpack/msgpack";
 import {
   type TransportMessage, OutgoingCommand, type ConnectionState,
   IncomingCommand,
-  type NamConfig
+  type ToneSwitcherConfig, type VSTState
 } from "./transport";
 import type { RNote } from "../../types";
 
@@ -83,7 +83,7 @@ export class WsClient {
       this.ws = null;
     }
   }
-  
+
   /* ---------- Отправка команд ---------- */
   send(command: TransportMessage): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN)
@@ -139,7 +139,7 @@ export class WsClient {
     }
   }
 
-  private emit(event: string, data?: unknown): void {
+  protected emit(event: string, data?: unknown): void {
     this.listeners.get(event)?.forEach((l) => l(data));
   }
 
@@ -162,7 +162,8 @@ export class WsClient {
 
 export class GuitarHostWsClient extends WsClient {
   private driversList: string[] = [];
-  private curNAMConfig: NamConfig | null = null;
+  private vstPluginsList: string[] = [];
+  private curToneSwitcherConfig: ToneSwitcherConfig | null = null;
   private curNotes: number[] = [];
   private frequency: number = 0;
   private curPitch: number = 0;
@@ -184,9 +185,28 @@ export class GuitarHostWsClient extends WsClient {
       this.frequency = frequency;
     });
 
-    // Запрос списка драйверов
+    this.onMessage('getVSTPlugins', (plugins: string[]) => {
+      this.vstPluginsList = plugins;
+      this.emit('vstPlugins', plugins);
+    });
+
+    // Состояние VST-плагина от хоста (изменения в редакторе плагина):
+    // обновляем дескриптор соответствующего тона и передаём его слушателям
+    this.onMessage('vstState', ({ name, state }: VSTState) => {
+      const tone = this.curToneSwitcherConfig?.[name];
+      if (this.curToneSwitcherConfig && tone?.Type === 'VST3') {
+        this.curToneSwitcherConfig = {
+          ...this.curToneSwitcherConfig,
+          [name]: { ...tone, State: state },
+        };
+      }
+      this.emit('vstState', { name, state });
+    });
+
+    // Запрос списков драйверов и VST-плагинов
     this.on('open', () => {
       this.send(OutgoingCommand.drivers());
+      this.send(OutgoingCommand.getVSTPlugins());
     });
   }
 
@@ -194,8 +214,12 @@ export class GuitarHostWsClient extends WsClient {
     return this.driversList;
   }
 
-  get namEffects(): string[] {
-    return Object.keys(this.curNAMConfig || {});
+  get vstPlugins(): string[] {
+    return this.vstPluginsList;
+  }
+
+  get toneSwitcherEffects(): string[] {
+    return Object.keys(this.curToneSwitcherConfig || {});
   }
 
   get pitch(): number {
@@ -228,13 +252,17 @@ export class GuitarHostWsClient extends WsClient {
     this.send(OutgoingCommand.stopProcessor());
   }
 
-  initNAM(config: NamConfig) {
-    this.curNAMConfig = config;
-    this.send(OutgoingCommand.initNam(config));
+  initToneSwitcher(config: ToneSwitcherConfig) {
+    this.curToneSwitcherConfig = config;
+    this.send(OutgoingCommand.initToneSwitcher(config));
   }
 
-  setNAMEffect(effect: string) {
-    this.send(OutgoingCommand.setNamEffect(effect));
+  setToneSwitcherEffect(effect: string) {
+    this.send(OutgoingCommand.setToneSwitcherEffect(effect));
+  }
+
+  openVSTEditor(name: string, window: number) {
+    this.send(OutgoingCommand.OpenVSTEditor(name, window));
   }
 
   setPitch(pitch: number) {

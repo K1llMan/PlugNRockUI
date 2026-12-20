@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{Builder, Runtime, State};
+use tauri::{Builder, State, Wry};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -38,18 +38,48 @@ impl AppSettings {
     }
 }
 
-// Структура модели NAM (поля в PascalCase, как в TypeScript интерфейсе)
+// Дескриптор тона — соответствует объединению типов Tone = NAMDescriptor | VSTDescriptor
+// из src/core/websocket/transport.ts. Поле "Type" является дискриминантом: "NAM" или "VST3".
+// Поля сериализуются в PascalCase, как в TypeScript-интерфейсах.
 #[derive(Serialize, Deserialize, Debug, Clone)]
-#[serde(rename_all = "PascalCase")]
-pub struct NamModel {
-    pub model: String,
-    // Если OutputGain == None, поле не будет записано в JSON (соответствует OutputGain?: number)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub output_gain: Option<f64>,
+#[serde(tag = "Type")]
+pub enum ToneDescriptor {
+    // NAMDescriptor { Type: 'NAM', Model: string, OutputGain?: number }
+    #[serde(rename = "NAM")]
+    Nam {
+        #[serde(rename = "Model")]
+        model: String,
+        // Если OutputGain == None, поле не будет записано в JSON (соответствует OutputGain?: number)
+        #[serde(rename = "OutputGain", skip_serializing_if = "Option::is_none")]
+        output_gain: Option<f64>,
+    },
+    // VSTDescriptor { Type: 'VST3', Name: string, State: string }
+    #[serde(rename = "VST3")]
+    Vst3 {
+        #[serde(rename = "Name")]
+        name: String,
+        // default — для терпимости: при отсутствии поля в вручную правленом JSON используется пустая строка
+        #[serde(rename = "State", default)]
+        state: String,
+    },
 }
 
 // Используем BTreeMap вместо HashMap, чтобы ключи в JSON-файле были отсортированы по алфавиту
-pub type NamConfig = BTreeMap<String, NamModel>;
+pub type NamConfig = BTreeMap<String, ToneDescriptor>;
+
+/// Миграция старого формата конфигов: записи без поля "Type" считаются тонами NAM.
+/// Нужна для обратной совместимости с файлами, сохранёнными до введения объединения Tone.
+fn migrate_legacy_config(config: &mut serde_json::Value) {
+    if let Some(entries) = config.as_object_mut() {
+        for entry in entries.values_mut() {
+            if let Some(fields) = entry.as_object_mut() {
+                if !fields.contains_key("Type") {
+                    fields.insert("Type".to_string(), serde_json::Value::String("NAM".to_string()));
+                }
+            }
+        }
+    }
+}
 
 // Вспомогательная функция для получения (и создания при необходимости) поддиректории конфигов
 pub fn get_configs_dir(base_dir: &Path) -> Result<PathBuf, String> {
@@ -108,6 +138,25 @@ pub fn get_portable_path(state: State<'_, PortablePath>) -> String {
     state.0.to_string_lossy().to_string()
 }
 
+/// Возвращает дескриптор окна (HWND) главного окна приложения.
+/// Нужен гитарному хосту при открытии/закрытии редактора VST-тона
+/// (openVSTEditor/closeVSTEditor) для встраивания или позиционирования окна.
+#[tauri::command]
+pub fn get_window_handle(window: tauri::WebviewWindow) -> Result<isize, String> {
+    #[cfg(windows)]
+    {
+        window
+            .hwnd()
+            .map(|hwnd| hwnd.0 as isize)
+            .map_err(|e| format!("Ошибка получения дескриптора окна: {}", e))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Err("Получение дескриптора окна поддерживается только на Windows".to_string())
+    }
+}
+
 #[tauri::command]
 pub fn load_settings(state: State<'_, PortablePath>) -> Result<AppSettings, String> {
     ensure_settings_and_dirs(&state.0)
@@ -144,7 +193,13 @@ pub fn load_nam_config(
     let content = fs::read_to_string(&file_path)
         .map_err(|e| format!("Ошибка чтения файла {}: {}", file_name, e))?;
 
-    let config: NamConfig = serde_json::from_str(&content)
+    // Сначала десериализуем в произвольный Value, чтобы поддержать старые конфиги без поля "Type"
+    let mut value: serde_json::Value = serde_json::from_str(&content)
+        .map_err(|e| format!("Ошибка парсинга {}: {}", file_name, e))?;
+
+    migrate_legacy_config(&mut value);
+
+    let config: NamConfig = serde_json::from_value(value)
         .map_err(|e| format!("Ошибка парсинга {}: {}", file_name, e))?;
 
     Ok(config)
@@ -218,10 +273,13 @@ fn get_files_in_dir(path: String, extensions: Option<Vec<String>>) -> Result<Vec
     Ok(file_names)
 }
 
-/// Функция для регистрации всех команд модуля в билдере Tauri
-pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
+/// Функция для регистрации всех команд модуля в билдере Tauri.
+/// Не обобщена по Runtime: инъекция `WebviewWindow`/`AppHandle` в аргументы команд
+/// требует конкретного рантайма (Wry), иначе bound `CommandArg` не выполняется.
+pub fn register_commands(builder: Builder<Wry>) -> Builder<Wry> {
     builder.invoke_handler(tauri::generate_handler![
         get_portable_path,
+        get_window_handle,
         load_settings,
         save_settings,
         load_nam_config,
@@ -236,4 +294,68 @@ pub fn register_commands<R: Runtime>(builder: Builder<R>) -> Builder<R> {
         crate::db::search_songs,
         crate::db::get_tunings
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Конфиг в формате TypeScript-интерфейса Tone должен читаться и записываться без изменений
+    #[test]
+    fn tone_descriptor_roundtrip_matches_typescript_interface() {
+        let json = serde_json::json!({
+            "Dist": { "Type": "NAM", "Model": "BOG UU II Gain BAL CAB.nam" },
+            "Clean": { "Type": "NAM", "Model": "TL LUSH CLEAN.nam", "OutputGain": 1.5 },
+            "Default": { "Type": "VST3", "Name": "Archetype Petrucci X", "State": "" }
+        });
+
+        let config: NamConfig = serde_json::from_value(json.clone())
+            .expect("Ошибка десериализации конфига нового формата");
+
+        // Ключи BTreeMap сортируются, но сравнение Value не зависит от порядка
+        let serialized = serde_json::to_value(&config)
+            .expect("Ошибка сериализации конфига");
+        assert_eq!(serialized, json);
+    }
+
+    /// Старый формат (без поля "Type") должен мигрировать в NAM-тоны
+    #[test]
+    fn legacy_config_without_type_migrates_to_nam() {
+        let legacy = serde_json::json!({
+            "Default": { "Model": "Old Model.nam", "OutputGain": 0.8 }
+        });
+
+        let mut value = legacy;
+        migrate_legacy_config(&mut value);
+
+        let config: NamConfig = serde_json::from_value(value)
+            .expect("Ошибка десериализации после миграции");
+
+        match &config["Default"] {
+            ToneDescriptor::Nam { model, output_gain } => {
+                assert_eq!(model, "Old Model.nam");
+                assert_eq!(*output_gain, Some(0.8));
+            }
+            other => panic!("Ожидался NAM-тон, получен {:?}", other),
+        }
+    }
+
+    /// VST3-тон без поля State (ручная правка JSON) читается с пустой строкой
+    #[test]
+    fn vst3_state_defaults_to_empty_string() {
+        let json = serde_json::json!({
+            "Lead": { "Type": "VST3", "Name": "Plini" }
+        });
+
+        let config: NamConfig = serde_json::from_value(json)
+            .expect("Ошибка десериализации VST3 без State");
+
+        match &config["Lead"] {
+            ToneDescriptor::Vst3 { name, state } => {
+                assert_eq!(name, "Plini");
+                assert_eq!(state, "");
+            }
+            other => panic!("Ожидался VST3-тон, получен {:?}", other),
+        }
+    }
 }

@@ -1,5 +1,6 @@
 .ToneRow {
     display: flex;
+    height: 46px;
 
     animation: te-row-in 0.35s ease backwards;
     transition: background-color 0.15s ease;
@@ -36,12 +37,17 @@
     width: 40px;
 }
 
+.ToneRow .cell-type {
+    width: 92px;
+}
+
 .ToneRow .cell-name {
     width: 172px;
 }
 
 .ToneRow .cell-path {
-    flex-grow: 1;
+    width: 190px;
+    overflow: hidden;
 }
 
 .ToneRow .cell-gain {
@@ -52,8 +58,17 @@
     gap: 10px;    
 }
 
+.ToneRow .cell-gain--muted {
+    justify-content: center;
+    color: var(--on-surface-variant);
+}
+
 .ToneRow .col-act {
     width: 92px;
+}
+
+.ToneRow .cell-act {
+    width: 124px;
 }
 
 .ToneRow input[type=range].Slider {

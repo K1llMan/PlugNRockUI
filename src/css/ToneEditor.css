@@ -205,6 +205,19 @@
     background-color: color-mix(in srgb, var(--on-primary, #ffffff) 10%, var(--primary, #6750a4));
 }
 
+/* ---------- Кнопка открытия редактора VST-тона ---------- */
+.ToneEditor .btn--editor {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: var(--on-surface-variant);
+    background-color: color-mix(in srgb, var(--on-surface-variant) 10%, transparent);
+}
+
+.ToneEditor .btn--editor:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--on-surface-variant) 18%, transparent);
+}
+
 /* ---------- Баннер уведомлений ---------- */
 .ToneEditor .banner {
     display: flex;
@@ -316,6 +329,10 @@
     width: 40px;
 }
 
+.ToneEditor .col-type {
+    width: 92px;
+}
+
 .ToneEditor .col-name {
     width: 172px;
 }
@@ -329,7 +346,7 @@
 }
 
 .ToneEditor .col-act {
-    width: 92px;
+    width: 124px;
 }
 
 .ToneEditor .cell-idx {
@@ -422,6 +439,11 @@
 
 .ToneEditor .add-controls .select-wrap {
     width: 160px;
+}
+
+.ToneEditor .add-controls .select-wrap--type {
+    width: 90px;
+    flex: none;
 }
 
 .ToneEditor .footer-meta {
