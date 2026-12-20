@@ -324,13 +324,13 @@ export class ChartProcessor {
       if (key) {
         // Смена тона
         const nm = this.state.tones.names[key] || { raw: key, real: '' };
-        this.deps.tauri.GuitarHost.setNAMEffect(nm.descriptors?.at(0) || '');
+        this.deps.tauri.GuitarHost.setToneSwitcherEffect(nm.descriptors?.at(0) || '');
         this.deps.ui.set({ tone: { label: nm.real || nm.raw, raw: nm.raw, descriptors: nm.descriptors, flash: true, first } });
         clearTimeout(this.flashTimer);
         this.flashTimer = window.setTimeout(() => { const t = this.deps.ui.get().tone; if (t) this.deps.ui.set({ tone: { ...t, flash: false } }); }, 3500);
       }
       else {
-        this.deps.tauri.GuitarHost.setNAMEffect('Default');
+        this.deps.tauri.GuitarHost.setToneSwitcherEffect('Default');
         this.deps.ui.set({ tone: null });
       }
     }

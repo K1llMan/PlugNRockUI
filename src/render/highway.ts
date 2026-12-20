@@ -154,8 +154,8 @@ export class Highway {
     this.sprites = new Sprites(deps.surface, FONT, { clamp, rgba, shade, tint });
     // Части UI: поверхность, камера, чартовый процессор, контроллер лупа и геометрия прокрутки инжектируются через конструктор.
     this.parts = new Parts({ surface: deps.surface, camera: deps.camera, chart: deps.chart, loop: deps.loop, geom: deps.geom });
-    // Боковой элемент сцены: свой экземпляр из конфига либо дефолтные «колонки».
-    this.sideFx = cfg.sideFx ?? new SpeakerSideFx(deps.surface);
+    // Боковой элемент сцены: свой экземпляр из конфига либо дефолтный «динамик» (нужно state для битов).
+    this.sideFx = cfg.sideFx ?? new SpeakerSideFx(deps.surface, deps.state);
 
     // Загрузка всех ладов из одного файла
     this.inlayImage = new Image();
@@ -177,7 +177,7 @@ export class Highway {
     this.drawFrets(v);
     this.drawCapo(v);
     this.drawStrings(v);
-    this.drawNut(v);
+    this.drawTuneNames(v);
     for (const it of v.items) {
       if (it.ev)
         this.drawChordEv(v, it.ev);
@@ -780,17 +780,9 @@ export class Highway {
     }
   }
 
-  /** Затемнение у нулевого лада и названия строя. */
-  private drawNut(v: View) {
-    const st = this.state, c = this.ctx;
-    const ym = (v.yTop + v.yBot) / 2, g0 = v.P(fretX(-0.15), ym, 0), g1 = v.P(fretX(-0.95), ym, 0);
-    const q = [v.P(fretX(-0.15), v.yBot - PITCH, 0), v.P(fretX(-8), v.yBot - PITCH, 0), v.P(fretX(-8), v.yTop + PITCH, 0), v.P(fretX(-0.15), v.yTop + PITCH, 0)];
-    if (!g0 || !g1 || !q.every(Boolean)) return;
-    const g = c.createLinearGradient(g0.x, g0.y, g1.x, g1.y);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
-    c.fillStyle = g; c.beginPath();
-    q.forEach((p, i) => (i ? c.lineTo((p as Pt).x, (p as Pt).y) : c.moveTo((p as Pt).x, (p as Pt).y)));
-    c.closePath(); c.fill();
+  /** Названия нот строя у нулевого лада. Без подложки — боковая сцена (динамики) видна из-за них. */
+  private drawTuneNames(v: View) {
+    const st = this.state;
     const nm = st.tuneNames;
     for (let s = 0; s < v.nStr; s++) {
       const p = v.P(fretX(-1.2), v.yOf(s), 0), col = this.lane(s);

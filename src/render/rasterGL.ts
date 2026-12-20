@@ -451,7 +451,13 @@ export class RasterGL implements Raster {
       if (counterclockwise) { if (sweep > 0) sweep -= TAU; }
       else if (sweep < 0) sweep += TAU;
     }
-    const N = Math.max(8, Math.min(64, Math.round(32 * Math.abs(sweep) / Math.PI)));
+    // Адаптивная сегментация по радиусу (device px): ошибка хорды < ~0.3 px.
+    // Маленькие круги (точки, ядра частиц) получают 8–16 сегментов вместо 64 —
+    // тесселяция и ear clipping дешевеют на порядок; большие эллипсы сохраняют
+    // прежнюю плотность.
+    const R = Math.max(rx, ry) * this.matScale();
+    const nFull = Math.max(8, Math.min(64, Math.round(4 * Math.sqrt(Math.max(R, 0.25)) + 4)));
+    const N = Math.max(6, Math.round(nFull * Math.abs(sweep) / (Math.PI * 2)));
     const cr = Math.cos(rot), sr = Math.sin(rot);
     for (let i = 0; i <= N; i++) {
       const a = start + sweep * (i / N);
