@@ -17,7 +17,7 @@ import { combineClassNames } from "../core/util";
 import { type InstrumentType } from "../core/const";
 import { setPref, type PrefKey } from "../core/prefs";
 import { TuningUtils } from "../core/tuningUtils";
-import type { ToneSwitcherConfig, Tone, VSTState } from "../core/websocket/transport";
+import type { ToneSwitcherConfig, Tone } from "../core/websocket/transport";
 import { GuitarTuner } from "../components/GuitarTuner";
 import type { GuitarHostWsClient } from "../core/websocket/guitarHostWsClient";
 
@@ -132,32 +132,33 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
 
   // Список VST-плагинов приходит от хоста асинхронно — подписываемся на событие
   useEffect(() => {
-    const handler = (data: unknown) => {
-      if (Array.isArray(data)) setVstPlugins(data);
-    };
-    host.on('vstPlugins', handler);
-    return () => host.off('vstPlugins', handler);
-  }, [host]);
+    setVstPlugins(host.vstPlugins);
+  }, [host.vstPlugins]);
 
   // Состояние VST-плагина приходит от хоста при изменениях в его редакторе —
   // обновляем поле State дескриптора VST3-тона с идентификатором из сообщения
   useEffect(() => {
-    const handler = (data: unknown) => {
-      const { name, state } = data as VSTState;
-      setTones((prev) => {
-        const tone = prev[name];
-        if (!tone || tone.Type !== 'VST3' || tone.State === state) 
-          return prev;
+    let active = true;
+    const pump = (): void => {
+      host.nextVstState().then(({ name, state }) => {
+        if (!active) return;
 
-        const next = { ...prev, [name]: { ...tone, State: state } };
-        app.tauri.saveTonesConfig(next);
+        setTones((prev) => {
+          const tone = prev[name];
+          if (!tone || tone.Type !== 'VST3' || tone.State === state) 
+            return prev;
 
-        return next;
+          const next = { ...prev, [name]: { ...tone, State: state } };
+          app.tauri.saveTonesConfig(next);
+
+          return next;
+        });
+
+        pump();
       });
-
     };
-    host.onMessage('vstState', handler);
-    return () => host.offMessage('vstState');
+    pump();
+    return () => { active = false; };
   }, [host]);
 
   return <div className="toneEditorContainer">

@@ -172,9 +172,7 @@ export class Session {
   private initGuitarHostHandlers(): void {
     const host = this.deps.tauri.GuitarHost;
 
-    // Соединение с гитарным хостом
-    host.connect();
-    host.on('open', () => {
+    const onOpen = (): void => {
       this.deps.ui.set({ guitarHostConnected: true });
       console.log('Guitar host connected.');
       const s = this.deps.ui.get();
@@ -182,13 +180,41 @@ export class Session {
       host.setVolume(s.guitarVolume);
       host.setVolumeBalance(s.guitarVolumeBalance);
       host.enableTuner(s.enableTuner);
-      host.onMessage('tuner', (f) => this.deps.ui.set({ tuner: f }));
-    });
+    };
 
-    host.on('close', () => {
-      this.deps.ui.set({ guitarHostConnected: false });
-      console.log('Guitar host disconnected.');
-    });
+    // При каждом установлении соединения (включая переподключение)
+    // применяем настройки и обновляем статус
+    const watchConnect = (): void => {
+      host.whenConnected().then(() => {
+        onOpen();
+        watchConnect();
+      });
+    };
+
+    // При каждом разрыве соединения сбрасываем статус
+    const watchDisconnect = (): void => {
+      host.whenDisconnected().then(() => {
+        this.deps.ui.set({ guitarHostConnected: false });
+        console.log('Guitar host disconnected.');
+        watchDisconnect();
+      });
+    };
+
+    // Соединение уже установлено в tauri.init() — применяем настройки сразу,
+    // иначе дождёмся первого подключения
+    if (host.getState() === 'connected')
+      onOpen();
+    watchConnect();
+    watchDisconnect();
+
+    // Частота с тюнера приходит от хоста потоково — читаем её Promise-цепочкой
+    const pumpTuner = (): void => {
+      host.nextTuner().then((f) => {
+        this.deps.ui.set({ tuner: f });
+        pumpTuner();
+      });
+    };
+    pumpTuner();
   }
 
   async boot(): Promise<void> {

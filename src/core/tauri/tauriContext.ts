@@ -27,27 +27,24 @@ export class TauriContext {
     return join(this.portableDir, dir);
   }
 
-  private initGuitarHost() {
+  private initGuitarHost(): Promise<void> {
     this.guitarHost = new GuitarHostWsClient(this.settings!.host);
-    this.guitarHost.on('open', () => {
-      // Инициализация хоста, если драйвер уже настроен
-      if (this.Settings?.driver) {
-        this.GuitarHost.init(this.Settings?.driver);
-        this.GuitarHost.start();
-      }
+    return this.GuitarHost.connect()
+      .then(async () => {
+        // Если драйверы получены, но ни один не был настроен, то устанавливаем первый доступный
+        if (!this.Settings?.driver && this.GuitarHost.drivers.length > 0)
+          await this.setDriver(this.GuitarHost.drivers[0]);
+        else {
+          await this.GuitarHost.init(this.Settings?.driver);
+          await this.GuitarHost.start();
+        }
 
-      // Инициализация эффектов с установкой эффекта по умолчанию
-      if (this.ToneSwitcherConfig) {
-        this.GuitarHost.initToneSwitcher(this.ToneSwitcherConfig);
-        this.GuitarHost.setToneSwitcherEffect('Default');
-      }
-    });
-
-    // Если получили драйверы, но ни один не был настроен, то устанавливаем первый доступный
-    this.GuitarHost.onMessage('drivers', (value: string[]) => {
-      if (!this.Settings?.driver) 
-        this.setDriver(value[0] || '');
-    });
+        // Инициализация эффектов с установкой эффекта по умолчанию
+        if (this.ToneSwitcherConfig) {
+          await this.GuitarHost.initToneSwitcher(this.ToneSwitcherConfig);
+          await this.GuitarHost.setToneSwitcherEffect('Default');
+        }
+      });
   }
 
   /// Получает дескриптор окна Tauri (HWND) и сохраняет его в контексте.

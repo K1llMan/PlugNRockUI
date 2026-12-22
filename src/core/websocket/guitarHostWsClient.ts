@@ -1,75 +1,107 @@
-import { encode, decode } from "@msgpack/msgpack";
 import {
-  type TransportMessage, OutgoingCommand, type ConnectionState,
-  IncomingCommand,
-  type ToneSwitcherConfig, type VSTState
+  HubConnectionBuilder,
+  HubConnectionState,
+} from "@microsoft/signalr";
+import type { HubConnection, IRetryPolicy } from "@microsoft/signalr";
+import { MessagePackHubProtocol } from "@microsoft/signalr-protocol-msgpack";
+import {
+  type ConnectionState,
+  type NAMDescriptor,
+  type ToneSwitcherConfig,
+  type VSTDescriptor,
+  type VSTState,
 } from "./transport";
 import type { RNote } from "../../types";
 
-type Handler = (parameters: any) => void;
-type Listener<T = unknown> = (data: T) => void;
+/**
+ * Дескриптор тона «на проводе»: у серверного VSTDescriptor.State — byte[],
+ * поэтому в протоколе MessagePack его нужно передавать байтовым массивом (bin),
+ * тогда как в модели он хранится строкой base64.
+ */
+type WireTone =
+  | NAMDescriptor
+  | (Omit<VSTDescriptor, "State"> & { State: Uint8Array });
 
-export class WsClient {
+/** Декодирует строку base64 в байтовый массив (для State тона VST3) */
+function base64ToBytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+/** Приводит конфигурацию тонов к формату, ожидаемому хабом */
+function toWireConfig(config: ToneSwitcherConfig): Record<string, WireTone> {
+  const result: Record<string, WireTone> = {};
+  for (const [name, tone] of Object.entries(config)) {
+    result[name] = tone.Type === "VST3"
+      ? { ...tone, State: tone.State ? base64ToBytes(tone.State) : new Uint8Array(0) }
+      : tone;
+  }
+  return result;
+}
+
+/**
+ * Клиент гитарного хоста по SignalR.
+ *
+ * Хаб подключён по пути /ws (MapHub<GuitarHostHub>("/ws")).
+ * Сервер регистрирует бинарный протокол MessagePack
+ * (AddSignalR(...).AddMessagePackProtocol()), поэтому клиент
+ * использует MessagePackHubProtocol вместо JSON по умолчанию.
+ *
+ * Публичный API: команды верхнего уровня (init, start, stop, ...),
+ * возвращающие Promise выполнения вызова на хосте, и одноразовые
+ * Promise-подписки на данные хоста (nextTuner, nextVstState,
+ * whenConnected, whenDisconnected).
+ */
+export class GuitarHostWsClient {
   private retryCount = 0;
   private maxRetries = 30; // ~6 секунд при интервале 200 мс
   private retryDelayMs = 200;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private manualDisconnect = false;
 
-  private ws: WebSocket | null = null;
-  private url: string;
-  private handlers = new Map<string, Set<Handler>>();
-  private listeners = new Map<string, Set<Listener>>();
+  private readonly connection: HubConnection;
   private state: ConnectionState = "disconnected";
 
+  private driversList: string[] = [];
+  private vstPluginsList: string[] = [];
+  private curToneSwitcherConfig: ToneSwitcherConfig | null = null;
+  private curNotes: number[] = [];
+  private frequency: number = 0;
+  private curPitch: number = 0;
+
+  /** Одноразовые ожидающие подписчики на внутренние события (Promise-подписки) */
+  private readonly waiters = new Map<string, ((data: unknown) => void)[]>();
+
   constructor(url?: string) {
-    this.url = this.resolveUrl(url);
+    // Политика переподключения при обрыве: как при первичном подключении —
+    // интервал 200 мс, до 30 попыток
+    const retryPolicy: IRetryPolicy = {
+      nextRetryDelayInMilliseconds: (context) =>
+        context.previousRetryCount < this.maxRetries ? this.retryDelayMs : null,
+    };
+
+    this.connection = new HubConnectionBuilder()
+      .withUrl(this.resolveUrl(url))
+      .withHubProtocol(new MessagePackHubProtocol())
+      .withAutomaticReconnect(retryPolicy)
+      .build();
+
+    this.registerHubHandlers();
   }
 
   /* ---------- Жизненный цикл соединения ---------- */
-  connect(): void {
-    if (this.ws || this.retryTimer) return;
+  connect(): Promise<void> {
+    if (this.retryTimer || this.connection.state !== HubConnectionState.Disconnected)
+      return Promise.resolve();
 
     this.manualDisconnect = false;
+    this.retryCount = 0;
     this.setState("connecting");
-
-    this.ws = new WebSocket(this.url);
-    this.ws.binaryType = "arraybuffer";
-
-    this.ws.onopen = () => {
-      this.retryCount = 0; // Сбрасываем счетчик при успешном подключении
-      this.setState("connected");
-      this.emit("open");
-    };
-
-    this.ws.onmessage = (ev) => this.handleMessage(ev);
-
-    this.ws.onclose = () => {
-      this.ws = null;
-
-      // Если закрыли не вручную и не исчерпали лимит попыток — пробуем снова
-      if (!this.manualDisconnect && this.retryCount < this.maxRetries) {
-        this.retryCount++;
-        this.retryTimer = setTimeout(() => {
-          this.retryTimer = null;
-          this.connect();
-        }, this.retryDelayMs);
-        return; // Не переводим в "disconnected", пока идут попытки подключения
-      }
-
-      this.setState("disconnected");
-      this.emit("close");
-    };
-
-    this.ws.onerror = () => {
-      // Во время первичного ожидания запуска sidecar не спамим ошибками в UI,
-      // пока идут попытки переподключения
-      if (this.retryCount === 0 && !this.manualDisconnect) {
-        return;
-      }
-      this.setState("error");
-      this.emit("error");
-    };
+    return this.startWithRetry();
   }
 
   disconnect(): void {
@@ -78,138 +110,190 @@ export class WsClient {
       clearTimeout(this.retryTimer);
       this.retryTimer = null;
     }
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
+    if (this.connection.state !== HubConnectionState.Disconnected) {
+      void this.connection.stop();
     }
   }
 
-  /* ---------- Отправка команд ---------- */
-  send(command: TransportMessage): void {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN)
-      return;
-
-    // parameters сериализуются в JSON-строку согласно исходному протоколу
-    const payload = {
-      type: command.type,
-      parameters: command.parameters === null ? null : JSON.stringify(command.parameters)
-    };
-    this.ws.send(encode(payload));
-    this.emit("sent", command);
-  }
-
-  /* ---------- Расширение: регистрация обработчиков входящих ---------- */
-  onMessage(type: string, handler: Handler): void {
-    if (!this.handlers.has(type))
-      this.handlers.set(type, new Set());
-    this.handlers.get(type)!.add(handler);
-  }
-
-  offMessage(type: string): void {
-    this.handlers.delete(type);
-  }
-
-  /* ---------- Общая шина событий ---------- */
-  on(event: string, listener: Listener): void {
-    if (!this.listeners.has(event))
-      this.listeners.set(event, new Set());
-    this.listeners.get(event)!.add(listener);
-  }
-
-  off(event: string, listener: Listener): void {
-    this.listeners.get(event)?.delete(listener);
-  }
-
-  getState(): ConnectionState { return this.state; }
-
-  /* ---------- Внутренние методы ---------- */
-  private handleMessage(ev: MessageEvent): void {
+  /**
+   * Первичное подключение с повторами: хост (sidecar) может ещё
+   * не успеть запуститься к моменту старта приложения.
+   */
+  private async startWithRetry(): Promise<void> {
     try {
-      const msg = decode(ev.data) as TransportMessage;
-      this.emit("message", msg);
+      await this.connection.start();
+      this.retryCount = 0;
+      this.setState("connected");
+      this.emit("open");
+      await this.requestLists();
+    } catch {
+      // Во время первичного ожидания запуска хоста не спамим ошибками в UI,
+      // пока идут попытки подключения
+      if (this.manualDisconnect)
+        return;
 
-      const value = IncomingCommand.getIncomingParameters(msg);
-      const handlers = this.handlers.get(msg.type);
-      if (handlers)
-        handlers.forEach(h => h(value));
-      else
-        this.emit("unhandled", msg);
-    } catch (e) {
-      this.emit("decodeError", e);
+      if (this.retryCount < this.maxRetries) {
+        this.retryCount++;
+        this.retryTimer = setTimeout(() => {
+          this.retryTimer = null;
+          void this.startWithRetry();
+        }, this.retryDelayMs);
+        return; // Не переводим в "disconnected", пока идут попытки подключения
+      }
+
+      this.setState("error");
     }
   }
 
-  protected emit(event: string, data?: unknown): void {
-    this.listeners.get(event)?.forEach((l) => l(data));
-  }
-
-  private setState(s: ConnectionState): void {
-    this.state = s;
-    this.emit("state", s);
-  }
-
-  private resolveUrl(url?: string): string {
-    const proto = (protocol: string) => protocol === "https:" ? "wss:" : "ws:";
-
-    if (url) {
-      const userUrl = new URL(url)
-      return `${proto(userUrl.protocol)}//${userUrl.host}/ws`;
-    }
-
-    return `${proto(location.protocol)}//${location.host}/ws`;
-  }
-}
-
-export class GuitarHostWsClient extends WsClient {
-  private driversList: string[] = [];
-  private vstPluginsList: string[] = [];
-  private curToneSwitcherConfig: ToneSwitcherConfig | null = null;
-  private curNotes: number[] = [];
-  private frequency: number = 0;
-  private curPitch: number = 0;
-
-  constructor(url?: string) {
-    super(url);
-
-    this.onMessage('drivers', (value: string[]) => {
-      this.driversList = value;
-    });
-
-    this.onMessage('notes', (notes: number[]) => {
-      // Ноты с учётом установленного смещения
-      this.curNotes = notes
-        .map((n) => n + this.curPitch);
-    });
-
-    this.onMessage('tuner', (frequency: number) => {
+  /* ---------- События сервера ---------- */
+  private registerHubHandlers(): void {
+    this.connection.on("tuner", (frequency: number) => {
       this.frequency = frequency;
+      this.emit("tuner", frequency);
     });
 
-    this.onMessage('getVSTPlugins', (plugins: string[]) => {
-      this.vstPluginsList = plugins;
-      this.emit('vstPlugins', plugins);
+    this.connection.on("notes", (notes: number[]) => {
+      // Ноты с учётом установленного смещения
+      this.curNotes = (notes ?? []).map((n) => n + this.curPitch);
     });
 
     // Состояние VST-плагина от хоста (изменения в редакторе плагина):
     // обновляем дескриптор соответствующего тона и передаём его слушателям
-    this.onMessage('vstState', ({ name, state }: VSTState) => {
+    this.connection.on("vstState", ({ name, state }: VSTState) => {
       const tone = this.curToneSwitcherConfig?.[name];
-      if (this.curToneSwitcherConfig && tone?.Type === 'VST3') {
+      if (this.curToneSwitcherConfig && tone?.Type === "VST3") {
         this.curToneSwitcherConfig = {
           ...this.curToneSwitcherConfig,
           [name]: { ...tone, State: state },
         };
       }
-      this.emit('vstState', { name, state });
+      this.emit("vstState", { name, state });
     });
 
-    // Запрос списков драйверов и VST-плагинов
-    this.on('open', () => {
-      this.send(OutgoingCommand.drivers());
-      this.send(OutgoingCommand.getVSTPlugins());
+    this.connection.onreconnecting(() => {
+      this.setState("connecting");
+    });
+
+    this.connection.onreconnected(() => {
+      this.retryCount = 0;
+      this.setState("connected");
+      this.emit("open");
+      void this.requestLists();
+    });
+
+    this.connection.onclose(() => {
+      this.setState("disconnected");
+      this.emit("close");
     });
   }
 
+  /** Запрашивает у хоста списки драйверов и VST-плагинов */
+  private async requestLists(): Promise<void> {
+    try {
+      const drivers = await this.connection.invoke<string[]>("GetDrivers");
+      this.driversList = drivers ?? [];
+    } catch (e) {
+      console.error("GuitarHost: не удалось получить список драйверов", e);
+    }
+
+    try {
+      const plugins = await this.connection.invoke<string[]>("GetVSTPlugins");
+      this.vstPluginsList = plugins ?? [];
+    } catch (e) {
+      console.error("GuitarHost: не удалось получить список VST-плагинов", e);
+    }
+  }
+
+  /* ---------- Вызов методов хаба ---------- */
+  /**
+   * Вызывает метод хаба и возвращает Promise его выполнения.
+   * Без соединения Promise отклоняется с ошибкой.
+   */
+  private invoke(method: string, ...args: unknown[]): Promise<void> {
+    let call: Promise<void>;
+
+    if (this.connection.state !== HubConnectionState.Connected) {
+      console.warn(`GuitarHost: нет соединения, пропущен вызов ${method}`);
+      call = Promise.reject(new Error(`GuitarHost: нет соединения, пропущен вызов ${method}`));
+    } else {
+      call = this.connection.invoke<void>(method, ...args).catch((e) => {
+        console.error(`GuitarHost: ошибка вызова ${method}`, e);
+        throw e;
+      });
+    }
+
+    // Вызывающий код может не ждать результат — страхуемся от
+    // необработанного отклонения (ошибка уже залогирована)
+    void call.catch(() => { /* ошибка уже залогирована */ });
+
+    return call;
+  }
+
+  /* ---------- Подписки на данные хоста (Promise) ----------
+     Одноразовые подписки: каждый метод разрешается при следующем
+     событии; для ожидания следующего события метод вызывается заново. */
+
+  /** Разрешается со следующей частотой сигнала с тюнера хоста */
+  nextTuner(): Promise<number> {
+    return this.next<number>("tuner");
+  }
+
+  /** Разрешается со следующим состоянием VST-плагина от хоста */
+  nextVstState(): Promise<VSTState> {
+    return this.next<VSTState>("vstState");
+  }
+
+  /** Разрешается при следующем установлении соединения (включая переподключение) */
+  whenConnected(): Promise<void> {
+    return this.next<void>("open");
+  }
+
+  /** Разрешается при следующем разрыве соединения */
+  whenDisconnected(): Promise<void> {
+    return this.next<void>("close");
+  }
+
+  getState(): ConnectionState { return this.state; }
+
+  /* ---------- Внутренние методы ---------- */
+  /** Регистрирует одноразовый ожидающий callback на событие */
+  private next<T = unknown>(event: string): Promise<T> {
+    return new Promise<T>((resolve) => {
+      let waiters = this.waiters.get(event);
+      if (!waiters) {
+        waiters = [];
+        this.waiters.set(event, waiters);
+      }
+      waiters.push(resolve);
+    });
+  }
+
+  /** Разрешает всех текущих ожидающих данного события и снимает их подписку */
+  private emit(event: string, data?: unknown): void {
+    const waiters = this.waiters.get(event);
+    if (!waiters || waiters.length === 0) return;
+    this.waiters.delete(event);
+    for (const resolve of waiters) resolve(data);
+  }
+
+  private setState(s: ConnectionState): void {
+    this.state = s;
+  }
+
+  private resolveUrl(url?: string): string {
+    // Хаб подключён по пути /ws; транспорт (WebSocket) клиент
+    // согласует с сервером самостоятельно
+    const proto = (protocol: string) => protocol === "https:" ? "https:" : "http:";
+
+    if (url) {
+      const userUrl = new URL(url);
+      return `${proto(userUrl.protocol)}//${userUrl.host}/ws`;
+    }
+
+    return `${proto(location.protocol)}//${location.host}/ws`;
+  }
+
+  /* ---------- Данные ---------- */
   get drivers(): string[] {
     return this.driversList;
   }
@@ -240,45 +324,54 @@ export class GuitarHostWsClient extends WsClient {
       .map((n) => n.note);
   }
 
-  init(driver: string) {
-    this.send(OutgoingCommand.initProcessor(driver));
+  /* ---------- Команды ----------
+     Возвращённый Promise завершится, когда хаб обработает вызов,
+     либо будет отклонён при ошибке или отсутствии соединения. */
+  init(driver?: string): Promise<void> {
+    if (!driver)
+      return Promise.resolve();
+
+    return this.invoke("InitProcessor", driver);
   }
 
-  start() {
-    this.send(OutgoingCommand.startProcessor());
+  start(): Promise<void> {
+    return this.invoke("StartProcessor");
   }
 
-  stop() {
-    this.send(OutgoingCommand.stopProcessor());
+  stop(): Promise<void> {
+    return this.invoke("StopProcessor");
   }
 
-  initToneSwitcher(config: ToneSwitcherConfig) {
+  initToneSwitcher(config: ToneSwitcherConfig): Promise<void> {
+    if (!config)
+      return Promise.resolve()
+
     this.curToneSwitcherConfig = config;
-    this.send(OutgoingCommand.initToneSwitcher(config));
+    return this.invoke("InitToneSwitcher", toWireConfig(config));
   }
 
-  setToneSwitcherEffect(effect: string) {
-    this.send(OutgoingCommand.setToneSwitcherEffect(effect));
+  setToneSwitcherEffect(effect: string): Promise<void> {
+    return this.invoke("SetToneSwitcherEffect", effect);
   }
 
-  openVSTEditor(name: string, window: number) {
-    this.send(OutgoingCommand.OpenVSTEditor(name, window));
+  openVSTEditor(name: string, window: number): Promise<void> {
+    return this.invoke("OpenVSTEditor", { Name: name, Window: window });
   }
 
-  setPitch(pitch: number) {
+  setPitch(pitch: number): Promise<void> {
     this.curPitch = pitch;
-    this.send(OutgoingCommand.setPitch(pitch));
+    return this.invoke("SetPitch", pitch);
   }
 
-  setVolume(value: number) {
-    this.send(OutgoingCommand.setVolume(value));
+  setVolume(value: number): Promise<void> {
+    return this.invoke("SetVolume", value);
   }
 
-  setVolumeBalance(value: number) {
-    this.send(OutgoingCommand.setVolumeBalance(value));
+  setVolumeBalance(value: number): Promise<void> {
+    return this.invoke("SetVolumeBalance", value);
   }
 
-  enableTuner(enable: boolean) {
-    this.send(OutgoingCommand.enableTuner(enable));
+  enableTuner(enable: boolean): Promise<void> {
+    return this.invoke("EnableTuner", enable);
   }
 }
