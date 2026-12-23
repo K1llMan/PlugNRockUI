@@ -858,6 +858,48 @@ export class Highway {
       c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(cc.x, cc.y); c.lineTo(e.x, e.y); c.closePath(); c.stroke();
       c.globalAlpha = 1;
       const mx = (a.x + b.x) / 2, my = (a.y + e.y) / 2, rw = Math.abs(b.x - a.x);
+      // Palm mute / mute на открытой струне. Белый крест полного глушения (mute)
+      // показываем только при включённых подписях. Логика повторяет «головку»
+      // прижатой ноты (sprites.headShape): mute — маленькая штриховая отметка,
+      // palm mute — компактный обрезанный крестик «как у головки» (не по всей планке).
+      if (n.pm || n.mt) {
+        const isMute = n.mt;
+        if (!isMute || st.showLabels) {
+          c.save();
+          c.globalAlpha = al;
+          if (isMute) {
+            // Fret-hand mute (n.mt): маленький штриховой крест по центру планки того же
+            // размера, что у «головки» прижатой ноты — не растянут по планке.
+            const midW = (ax0 + ax1) / 2;
+            const cl = v.P(midW - FW * 0.3, y, z), cr = v.P(midW + FW * 0.3, y, z);
+            const xw = cl && cr ? Math.max(Math.hypot(cr.x - cl.x, cr.y - cl.y) / 2, 2.5) : 2.5;
+            const hhx = xw * (PITCH * 0.41) / (FW * 0.3);
+            const u = hhx * 0.72;
+            const ox = (a.x + b.x + cc.x + e.x) / 4, oy = (a.y + b.y + cc.y + e.y) / 4;
+            c.translate(ox, oy);
+            this.sprites.muteCross(c, u * 1.25, u, '#fff', Math.max(1.3, hhx * 0.34));
+          } else {
+            // Palm mute (n.pm): компактный крестик «как у прижатой ноты» — тот же размер
+            // и вид (sprites.palmMuteCross), а не растянутый по всей планке. Габариты —
+            // эквивалентные головке (xw/hhx той же формулы, что и у «головки» drawNote и
+            // у отметки mt выше), по центру планки, повёрнут вдоль неё. Тёмная середина.
+            const midW = (ax0 + ax1) / 2;
+            const cl = v.P(midW - FW * 0.3, y, z), cr = v.P(midW + FW * 0.3, y, z);
+            const ox = (a.x + b.x + cc.x + e.x) / 4, oy = (a.y + b.y + cc.y + e.y) / 4;
+            if (cl && cr) {
+              const xw = Math.max(Math.hypot(cr.x - cl.x, cr.y - cl.y) / 2, 2.5);
+              const hhx = xw * (PITCH * 0.41) / (FW * 0.3);
+              const rot = Math.atan2(cr.y - cl.y, cr.x - cl.x);
+              c.save();
+              c.translate(ox, oy);
+              c.rotate(rot);
+              this.sprites.palmMuteCross(c, xw, hhx, col, 'rgba(0,0,0,0.3)');
+              c.restore();
+            }
+          }
+          c.restore();
+        }
+      }
       if (d < 0.9) this.surface.glow(col, mx, my, rw * 0.6, Math.max(6, a.s * PITCH * 1.2), 0.3 * (1 - d / 0.9) * al);
       if (lit > 0.01) {
         this.hotGlow(this.lite(hue, 0.45), mx, my, rw * 0.8, Math.max(8, a.s * PITCH * 2.4), (0.55 * lit + 0.5 * hb) * al);

@@ -187,8 +187,16 @@ export class Parts {
     ctx.beginPath(); this.deps.surface.seg(bl, tl); this.deps.surface.seg(br, tr); ctx.stroke();
     ctx.lineWidth = Math.max(1, lw * 0.45); ctx.beginPath(); this.deps.surface.seg(tl, tr); this.deps.surface.seg(bl, br); ctx.stroke();
     if (ev.rep && muted) {
-      ctx.strokeStyle = `rgba(${rim},${(0.55 * a).toFixed(3)})`; ctx.lineWidth = Math.max(1, lw * 0.5);
-      ctx.beginPath(); this.deps.surface.seg(bl, tr); this.deps.surface.seg(br, tl); ctx.stroke();
+      // Крест глушения во всю рамку — единый обрезанный стиль (sprites.muteCrossClipped):
+      // X-полигон обрезается рамкой, заливается тёмной серединой и обводится по всему
+      // контуру после обрезки — включая срезы у рамки. Контур строится один раз и
+      // используется и для заливки, и для штриха: без наложения полупрозрачных штрихов
+      // (важно для WebGL-бэкенда, где каждый полупрозрачный квад — отдельный draw-call).
+      const fh = (Math.abs(bl.y - tl.y) + Math.abs(br.y - tr.y)) / 4; // полувысота рамки
+      const clw = Math.max(1.4, fh * 0.55); // тёмная середина — пропорциональна рамке
+      const BORD = clamp(lw * 0.25, 1, 6); // цветная обводка — постоянная толщина
+      sprites.muteCrossClipped(ctx, [bl, tr, br, tl], [tl, tr, br, bl], clw / 2, BORD,
+        `rgba(${rim},${(0.9 * a).toFixed(3)})`, `rgba(0,0,0,${(0.3 * a).toFixed(3)})`);
     }
     ctx.lineCap = 'butt';
     if (!ev.rep && ev.name && ev.hold !== 2 && !(ev.hold === 1 && ev.landed)) {
