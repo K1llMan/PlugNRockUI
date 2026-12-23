@@ -69,6 +69,8 @@ const HOT_BURST = 0.18;  // сек — время жизни кольца-всп
 const HOT_ZERO = { k: 0, b: 0 }; // общий «холодный» результат (только чтение)
 const TAIL_MIN_A = 0.6;  // минимальная видимость хвоста сустейна у горизонта
 const HAND_CHORD_TOL = 0.05; // сек — допуск сопоставления аккорда с началом хэнд-шейпа
+const STR_L = -1.0;      // левый конец струн (в ладах): насколько струны выступают за нулевой порожек
+const TUNE_L = -0.5;     // x названий нот строя (в ладах): ближе к порожку, чем конец струны
 
 /** Один элемент упорядоченного «слоя» нот/аккордов, летящих к камере. */
 interface DrawItem { d: number; n: RNote | null; ev: ChordEv | null }
@@ -742,7 +744,7 @@ export class Highway {
       let pts: Pt[];
       let ghost: [Pt[], Pt[]] | null = null;
       if (swing < PITCH * 0.006 && Math.abs(push) < PITCH * 0.01) {
-        const a = v.P(fretX(-2.2), y, 0), b = v.P(sxR, y, 0);
+        const a = v.P(fretX(STR_L), y, 0), b = v.P(sxR, y, 0);
         if (!a || !b) continue;
         pts = [a, b];
       } else {
@@ -750,7 +752,7 @@ export class Highway {
         const ph = Math.sin((hit as LaneHit).age * Math.PI * 2 * (19 + s * 2.3));
         const shape = (x: number) => x <= xp ? 0 : 1 - Math.exp(-(x - xp) / (FW * 1.5));
         const rest = (x: number) => x <= 0 ? 0 : x <= xp ? push * (x / Math.max(xp, 1e-6)) : push * (1 - (x - xp) / (sxR - xp));
-        const xs = [fretX(-2.2), 0];
+        const xs = [fretX(STR_L), 0];
         if (xp > 0.0001) xs.push(xp);
         for (let q = 1; q <= 14; q++) { const x = xp + q * FW * 0.5; if (x < sxR) xs.push(x); }
         xs.push(sxR);
@@ -785,7 +787,7 @@ export class Highway {
     const st = this.state;
     const nm = st.tuneNames;
     for (let s = 0; s < v.nStr; s++) {
-      const p = v.P(fretX(-1.2), v.yOf(s), 0), col = this.lane(s);
+      const p = v.P(fretX(TUNE_L), v.yOf(s), 0), col = this.lane(s);
       if (p && nm[s] && p.x > -20 && p.x < v.W + 20) this.sprites.label(this.state, nm[s], p.x, p.y, clamp(v.ppf * 0.17, 10, 20), col, 0.9 * st.vis, col);
     }
   }
