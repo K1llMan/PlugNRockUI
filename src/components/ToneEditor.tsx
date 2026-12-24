@@ -5,7 +5,7 @@ import { useIntlayer } from 'react-intlayer';
 
 import { clampGain, hasFiles, ToneRow } from './ToneRow';
 import { Select } from './Select';
-import { IconCheckmark, IconFolder, IconPick, IconPlus, IconRestart, IconWave } from '../ui/Icons';
+import { IconFolder, IconPick, IconPlus, IconRestart, IconWave } from '../ui/Icons';
 
 import type { ToneSwitcherConfig, Tone } from '../core/websocket/transport';
 import type { TauriContext } from '../core/tauri/tauriContext';
@@ -44,12 +44,13 @@ interface ToneEditorProps {
   onPreviewStop?: (toneName: string, tone: Tone) => void;
   /** Открытие редактора VST-тона (кнопка в строке VST3). */
   onOpenVstEditor?: (toneName: string, tone: Tone) => void;
-  onApplyConfig?: (config: ToneSwitcherConfig) => void;
   /** Вызывается после успешного обновления списка моделей (кнопка «Обновить модели»)
       с актуальным списком из TauriContext.Models. */
   onModelsUpdated?: (models: string[]) => void;
   /** Tauri-контекст (настройки/модели); внедряется родителем из композиционного корня. */
   context: TauriContext;
+  /** Блокирует редактор (например, на время инициализации тонов на хосте). */
+  disabled?: boolean;
 }
 
 /** Цель тона: путь .nam-модели (NAM) или имя VST3-плагина. */
@@ -60,10 +61,10 @@ const emptyTone = (type: Tone['Type']): Tone =>
   type === 'NAM' ? { Type: 'NAM', Model: '' } : { Type: 'VST3', Name: '', State: '' };
 
 export const ToneEditor: React.FC<ToneEditorProps> = ({
-  value, models, vstPlugins = [], onChange, toneNames, onPreview, onPreviewStop, onOpenVstEditor, onApplyConfig, onModelsUpdated, context
+  value, models, vstPlugins = [], onChange, toneNames, onPreview, onPreviewStop, onOpenVstEditor, onModelsUpdated, context, disabled
 }) => {
   const {
-    tonesHeader, subtitle, applyTonesBtn, refreshModelsBtn, selectModelsPathBtn,
+    tonesHeader, subtitle, refreshModelsBtn, selectModelsPathBtn,
     tableColName, tableColType, tableColPath, tableColGain, emptyTitle,
     emptyHint, addBtn, missingModelsCount, availableNamesCount,
     undoAction, statusModelsUpdated, statusToneDeleted, statusToneRestored,
@@ -278,8 +279,9 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     });
   };
 
+  // inert блокирует взаимодействие (мышь и клавиатуру), пока редактор заблокирован
   return (
-    <div className="ToneEditor">
+    <div className={`ToneEditor${disabled ? ' disabled' : ''}`} inert={disabled}>
       <div className="header">
         <div className="title">
           <span className="title-badge"><IconWave /></span>
@@ -290,9 +292,6 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
           <span className="count-chip">{entries.length}</span>
         </div>
         <div className="toolbar">
-          <IconButton onClick={() => onApplyConfig?.(value)} title={applyTonesBtn}>
-            <IconCheckmark />
-          </IconButton>
           <IconButton onClick={handleRefreshModels} title={refreshModelsBtn}>
             <IconRestart />
           </IconButton>

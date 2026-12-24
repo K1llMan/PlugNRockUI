@@ -178,6 +178,11 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
   const [tones, setTones] = useState<ToneSwitcherConfig>(app.tauri.ToneSwitcherConfig);
   const [models, setModels] = useState<string[]>(app.tauri.Models);
   const [vstPlugins, setVstPlugins] = useState<string[]>(host.vstPlugins);
+  // Пока переключатель тонов инициализируется на хосте, редактор заблокирован.
+  // Флаг не реактивный — подписываемся на оповещения клиента об изменениях
+  const [tonesInit, setTonesInit] = useState(host.isTonesInitialization);
+
+  useEffect(() => host.onTonesInitChanged(setTonesInit), [host]);
 
   // Список VST-плагинов приходит от хоста асинхронно — подписываемся на событие
   useEffect(() => {
@@ -216,6 +221,7 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
       models={models}
       vstPlugins={vstPlugins}
       context={app.tauri}
+      disabled={tonesInit}
       onModelsUpdated={(list) => setModels(list)}
       onChange={(c) => {
         app.tauri.saveTonesConfig(c)
@@ -238,10 +244,6 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
               }
             }
           });
-      }}
-      onApplyConfig={(c) => { 
-        host.initToneSwitcher(c);
-        host.setToneSwitcherEffect('Default');
       }}
       onPreview={(name: string, tone: Tone) => {
         host.setToneSwitcherEffect(name);

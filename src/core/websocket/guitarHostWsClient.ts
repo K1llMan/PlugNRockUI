@@ -67,6 +67,8 @@ export class GuitarHostWsClient {
   private readonly connection: HubConnection;
   private state: ConnectionState = "disconnected";
 
+  private isTonesInit: boolean = false;
+
   private driversList: string[] = [];
   private vstPluginsList: string[] = [];
   private curToneSwitcherConfig: ToneSwitcherConfig | null = null;
@@ -76,6 +78,9 @@ export class GuitarHostWsClient {
 
   /** Одноразовые ожидающие подписчики на внутренние события (Promise-подписки) */
   private readonly waiters = new Map<string, ((data: unknown) => void)[]>();
+
+  /** Постоянные подписчики на изменения состояния инициализации тонов */
+  private readonly tonesInitListeners = new Set<(initializing: boolean) => void>();
 
   constructor(url?: string) {
     // Политика переподключения при обрыве: как при первичном подключении —
@@ -303,6 +308,27 @@ export class GuitarHostWsClient {
     return this.vstPluginsList;
   }
 
+  get isTonesInitialization(): boolean {
+    return this.isTonesInit;
+  }
+
+  /**
+   * Подписывается на изменения состояния инициализации тонов (например,
+   * чтобы UI блокировал редактор тонов на время переинициализации
+   * переключателя на стороне хоста). Возвращает функцию отписки.
+   */
+  onTonesInitChanged(listener: (initializing: boolean) => void): () => void {
+    this.tonesInitListeners.add(listener);
+    return () => { this.tonesInitListeners.delete(listener); };
+  }
+
+  /// Устанавливает флаг инициализации тонов и оповещает подписчиков об изменении
+  private setTonesInit(initializing: boolean): void {
+    if (this.isTonesInit === initializing) return;
+    this.isTonesInit = initializing;
+    this.tonesInitListeners.forEach((l) => l(initializing));
+  }
+
   get toneSwitcherEffects(): string[] {
     return Object.keys(this.curToneSwitcherConfig || {});
   }
@@ -348,7 +374,12 @@ export class GuitarHostWsClient {
       return Promise.resolve()
 
     this.curToneSwitcherConfig = config;
-    return this.invoke("InitToneSwitcher", toWireConfig(config));
+    this.setTonesInit(true);
+    // finally — чтобы флаг не зависал при ошибке (UI разблокирует редактор)
+    return this.invoke("InitToneSwitcher", toWireConfig(config))
+      .finally(() => {
+        this.setTonesInit(false);
+      });
   }
 
   setToneSwitcherEffect(effect: string): Promise<void> {
@@ -360,7 +391,7 @@ export class GuitarHostWsClient {
   }
 
   changeTone(name: string, tone: Tone): Promise<void> {
-    return this.invoke("ChangeTone", name, tone );
+    return this.invoke("ChangeTone", name, tone);
   }
 
   renameTone(oldName: string, newName: string): Promise<void> {

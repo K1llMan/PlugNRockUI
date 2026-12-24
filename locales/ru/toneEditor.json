@@ -1,7 +1,6 @@
 {
   "tonesHeader": "Тоны",
   "subtitle": "NAM · VST3 · пресеты",
-  "applyTonesBtn": "Применить тоны",
   "refreshModelsBtn": "Обновить модели",
   "selectModelsPathBtn": "Выбрать директорию с моделями",
   "tableColName": "Тон",

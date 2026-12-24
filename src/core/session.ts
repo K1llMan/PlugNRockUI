@@ -200,8 +200,9 @@ export class Session {
       });
     };
 
-    // Соединение уже установлено в tauri.init() — применяем настройки сразу,
-    // иначе дождёмся первого подключения
+    // Инициализация гитарного хоста отложена до отрисовки интерфейса, поэтому
+    // соединение ещё не установлено — ждём первого подключения;
+    // проверка уже установленного состояния — на всякий случай
     if (host.getState() === 'connected')
       onOpen();
     watchConnect();
@@ -215,6 +216,22 @@ export class Session {
       });
     };
     pumpTuner();
+  }
+
+  // Запускает инициализацию гитарного хоста после отрисовки интерфейса:
+  // boot() завершается, React рисует UI, и только затем начинаются тяжёлые
+  // операции на стороне хоста (подключение, драйвер, переключатель тонов).
+  private startGuitarHostAfterRender(): void {
+    // Двойной requestAnimationFrame: внутренний колбэк выполнится после первой
+    // отрисовки кадра, т.е. когда интерфейс уже на экране.
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        this.deps.tauri.initGuitarHost().catch((err) => {
+          console.error('Guitar host init failed:', err);
+          this.deps.ui.notice('Guitar host: ' + (err as Error).message);
+        });
+      });
+    });
   }
 
   async boot(): Promise<void> {
@@ -235,6 +252,10 @@ export class Session {
 
       this.deps.ui.idle();
       this.deps.ui.showHint(true);
+
+      // Тяжёлую инициализацию гитарного хоста запускаем после завершения boot()
+      // и отрисовки интерфейса
+      this.startGuitarHostAfterRender();
     } catch (err) {
       this.deps.ui.set({ msg: 'Could not start: ' + (err as Error).message, msgKind: 'plain' });
       console.error(err);

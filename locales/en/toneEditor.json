@@ -1,7 +1,6 @@
 {
   "tonesHeader": "Tones",
   "subtitle": "NAM · VST3 · presets",
-  "applyTonesBtn": "Apply tones",
   "refreshModelsBtn": "Refresh models",
   "selectModelsPathBtn": "Select models path",
   "tableColName": "Tone",

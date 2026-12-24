@@ -27,9 +27,18 @@ export class TauriContext {
     return join(this.portableDir, dir);
   }
 
-  private initGuitarHost(): Promise<void> {
+  /// Создаёт клиент гитарного хоста. Лёгкая операция: клиент лишь строит
+  /// соединение с хабом и регистрирует обработчики, без сетевого взаимодействия.
+  /// Экземпляр создаётся в init(), чтобы обработчики и UI могли сразу на него ссылаться.
+  private createGuitarHost(): void {
     this.guitarHost = new GuitarHostWsClient(this.settings!.host);
-    return this.GuitarHost.connect()
+  }
+
+  /// Инициализирует гитарный хост: подключается к хабам, настраивает аудиодрайвер
+  /// и инициализирует переключатель тонов. Тяжёлая операция (вызовы на стороне
+  /// хоста), поэтому Session.boot() запускает её после отрисовки интерфейса.
+  async initGuitarHost(): Promise<void> {
+    await this.GuitarHost.connect()
       .then(async () => {
         // Если драйверы получены, но ни один не был настроен, то устанавливаем первый доступный
         if (!this.Settings?.driver && this.GuitarHost.drivers.length > 0)
@@ -59,7 +68,7 @@ export class TauriContext {
       .then(async () => this.settings = await invoke<TauriSettings>('load_settings'))
       .then(async () => this.toneSwitcherConfig = await this.loadTonesConfig())
       .then(() => this.initWindowHandle())
-      .then(() => this.initGuitarHost())
+      .then(() => this.createGuitarHost())
       .then(() => this.updateModels())
       .then(() => {
         console.log('Tauri context initialized.');

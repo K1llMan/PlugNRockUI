@@ -38,6 +38,12 @@
     display: none;
 }
 
+/* ---------- Заблокированное состояние (например, идёт инициализация тонов) ---------- */
+.ToneEditor.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
 /* ---------- Шапка ---------- */
 .ToneEditor>.header {
     display: flex;
