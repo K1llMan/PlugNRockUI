@@ -124,6 +124,55 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
   </div>;
 }
 
+/** Результат сравнения старой и новой конфигурации тонов. */
+type ToneConfigChange =
+  | { kind: 'change'; name: string; tone: Tone }
+  | { kind: 'rename'; oldName: string; newName: string }
+  | { kind: 'delete'; name: string };
+
+/**
+ * Сравнивает старый и новый ToneSwitcherConfig:
+ * - ключ пропал и появился новый ключ с идентичным дескриптором → переименование;
+ * - у существующего ключа изменился дескриптор → изменение тона;
+ * - появился новый ключ (добавление тона) → изменение тона;
+ * - ключ пропал и не был переименован → удаление.
+ */
+function diffToneConfigs(prev: ToneSwitcherConfig, next: ToneSwitcherConfig): ToneConfigChange[] {
+  const changes: ToneConfigChange[] = [];
+  const renamedFrom = new Set<string>();
+  const renamedTo = new Set<string>();
+
+  // Переименования: удалённый ключ и новый ключ с идентичным дескриптором
+  for (const [oldName, oldTone] of Object.entries(prev)) {
+    if (oldName in next) continue;
+    const match = Object.entries(next).find(
+      ([newName, newTone]) =>
+        !(newName in prev) && JSON.stringify(newTone) === JSON.stringify(oldTone),
+    );
+    if (match) {
+      changes.push({ kind: 'rename', oldName, newName: match[0] });
+      renamedFrom.add(oldName);
+      renamedTo.add(match[0]);
+    }
+  }
+
+  // Изменения дескрипторов существующих тонов и добавление новых
+  for (const [name, tone] of Object.entries(next)) {
+    if (renamedTo.has(name)) continue;
+    const oldTone = prev[name];
+    if (!oldTone || JSON.stringify(oldTone) !== JSON.stringify(tone))
+      changes.push({ kind: 'change', name, tone });
+  }
+
+  // Удаления (ключи, не учтённые как переименования)
+  for (const oldName of Object.keys(prev)) {
+    if (!(oldName in next) && !renamedFrom.has(oldName))
+      changes.push({ kind: 'delete', name: oldName });
+  }
+
+  return changes;
+}
+
 function TonesContent({ host }: { host: GuitarHostWsClient }) {
   const app = useApp();
   const [tones, setTones] = useState<ToneSwitcherConfig>(app.tauri.ToneSwitcherConfig);
@@ -170,19 +219,35 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
       onModelsUpdated={(list) => setModels(list)}
       onChange={(c) => {
         app.tauri.saveTonesConfig(c)
-          .then(() => setTones(c));
+          .then(() => {
+            setTones(c);
+
+            // Сравниваем старую и новую конфигурацию и передаём
+            // хосту соответствующие изменения тонов
+            for (const change of diffToneConfigs(tones, c)) {
+              switch (change.kind) {
+                case 'change':
+                  host.changeTone(change.name, change.tone);
+                  break;
+                case 'rename':
+                  host.renameTone(change.oldName, change.newName);
+                  break;
+                case 'delete':
+                  host.deleteTone(change.name);
+                  break;
+              }
+            }
+          });
       }}
       onApplyConfig={(c) => { 
         host.initToneSwitcher(c);
         host.setToneSwitcherEffect('Default');
       }}
       onPreview={(name: string, tone: Tone) => {
-        host.initToneSwitcher({ [name]: tone });
         host.setToneSwitcherEffect(name);
       }}
       onPreviewStop={() => {
-        host.initToneSwitcher(tones);
-        host.setToneSwitcherEffect(Object.keys(tones)?.[0] || '');
+        host.setToneSwitcherEffect('Default');
       }}
       onOpenVstEditor={(name: string, tone: Tone) => {
         // Хост открывает редактор для активного эффекта — убеждаемся, что тон загружен в переключатель
@@ -200,19 +265,20 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
 
 function GuitarControlsFlyout({ host }: { host: GuitarHostWsClient }) {
   const { guitarMainHeader, tonesHeader } = useIntlayer("options");
+  const connected = useUi((x) => x.guitarHostConnected);
 
   const tabsData: TabItem[] = [
     {
       id: 'main',
       label: guitarMainHeader,
       content: <MainGuitarControls host={host} />,
-      //disabledContent: !connected
+      disabledContent: !connected
     },
     {
       id: 'tones',
       label: tonesHeader,
       content: <TonesContent host={host} />,
-      //disabledContent: !connected
+      disabledContent: !connected
     },
   ];
 

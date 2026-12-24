@@ -7,6 +7,7 @@ import { MessagePackHubProtocol } from "@microsoft/signalr-protocol-msgpack";
 import {
   type ConnectionState,
   type NAMDescriptor,
+  type Tone,
   type ToneSwitcherConfig,
   type VSTDescriptor,
   type VSTState,
@@ -356,6 +357,18 @@ export class GuitarHostWsClient {
 
   openVSTEditor(name: string, window: number): Promise<void> {
     return this.invoke("OpenVSTEditor", { Name: name, Window: window });
+  }
+
+  changeTone(name: string, tone: Tone): Promise<void> {
+    return this.invoke("ChangeTone", name, tone );
+  }
+
+  renameTone(oldName: string, newName: string): Promise<void> {
+    return this.invoke("RenameTone", oldName, newName);
+  }
+
+  deleteTone(name: string): Promise<void> {
+    return this.invoke("DeleteTone", name);
   }
 
   setPitch(pitch: number): Promise<void> {
