@@ -13,17 +13,18 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Tauri as desktop app.
 * Automatic tone switch for standart tones descriptors.
 * Song caching and searching.
+* Basic support for Guitar Pro format.
+* NAM/VST tone editor.
+* Sort by last playing.
 * More to go...
 
 ## Ideas
 * String colors and fretboard customization.
 * Multiplayer with rendering arrangements in different windows.
-* NAM tones collection editing and applying to standart tones set or individual for song.
+* Applying tones to standart tones set or individual for song.
 * Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals).
 * Guitars presets for automatic tuning select.
-* Guitar Pro format.
 * Song score, history and progress graphs.
-* Sort by last playing.
 * Playlists with editor.
 * Interface step-by-step guide.
 
@@ -83,7 +84,8 @@ yarn tauri dev
 Portable directory mapped to `src-tauri/portable_data`, `vite` proxies web socket connection to `ws://localhost:5000` by default.
 
 ## Third-party code
-* [**@msgpack/msgpack**](https://github.com/msgpack/msgpack-javascript) 3.1.3, ISC
+* [**@microsoft/signalr**](https://github.com/dotnet/aspnetcore/tree/main/src/SignalR/clients/ts/signalr) 11.0.0, MIT
+* [**@microsoft/signalr-protocol-msgpack**](https://github.com/dotnet/aspnetcore/tree/main/src/SignalR/clients/ts/signalr-protocol-msgpack) 11.0.0, MIT
 * [**fast-xml-parser**](https://github.com/NaturalIntelligence/fast-xml-parser) 5.12.1, MIT
 * [**fflate**](https://www.npmjs.com/package/fflate) 0.8.3, MIT
 * [**guitarpro-parser**](https://github.com/emilienbev/guitarpro-parser) 2.0.0, Apache-2.0
