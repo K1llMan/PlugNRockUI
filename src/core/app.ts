@@ -55,7 +55,7 @@ export function createApp(): App {
 
   const camera = new CameraController(state);
   const surface = new Surface(state);
-  const tauri = new TauriContext();
+  const tauri = new TauriContext(ui);
 
   const engine = new AudioEngine({ state, camera, song: local, createCtx: browserCtxFactory, ui });
   const chart = new ChartProcessor({ state, ui, engine, camera, tauri });

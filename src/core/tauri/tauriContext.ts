@@ -4,6 +4,7 @@ import { join } from '@tauri-apps/api/path';
 import { GuitarHostWsClient } from '../websocket/guitarHostWsClient';
 import type { TauriSettings } from './interfaces';
 import type { ToneSwitcherConfig } from '../websocket/transport';
+import type { UiStore } from '../store';
 import { TauriDB } from './tauriDB';
 
 const defaultTonesConfig = "tones.json";
@@ -19,9 +20,10 @@ export class TauriContext {
   private namModels: string[] = [];
   private windowHandle: number | null = null;
   private db: TauriDB = new TauriDB();
+  /** UI-стор: публикация выбранного драйвера для реактивного обновления интерфейса. */
+  private readonly ui: UiStore;
 
-  constructor() {
-  }
+  constructor(ui: UiStore) { this.ui = ui; }
 
   private getResource(dir: string) {
     return join(this.portableDir, dir);
@@ -66,6 +68,9 @@ export class TauriContext {
     await invoke<string>('get_portable_path')
       .then(dir => this.portableDir = dir)
       .then(async () => this.settings = await invoke<TauriSettings>('load_settings'))
+      // Сохранённый драйвер публикуем в UI-стор: выбор драйвера в настройках
+      // отображает значение из стора и должно обновляться реактивно
+      .then(() => this.ui.set({ driver: this.settings?.driver || '' }))
       .then(async () => this.toneSwitcherConfig = await this.loadTonesConfig())
       .then(() => this.initWindowHandle())
       .then(() => this.createGuitarHost())
@@ -132,6 +137,8 @@ export class TauriContext {
   async setDriver(driver: string) {
     if (!this.Settings || !driver) return;
     this.Settings.driver = driver;
+    // Публикуем драйвер в UI-стор, чтобы отображение в настройках обновилось
+    this.ui.set({ driver });
 
     this.GuitarHost.stop();
     this.GuitarHost.init(driver);

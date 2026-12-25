@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useIntlayer } from "react-intlayer";
 
@@ -77,10 +77,9 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
 
   const s = useUi((s) => s);
   const roundValue = (v: number) => Number(v.toFixed(2));
-  const driver = useMemo(
-      () => app.tauri.Settings?.driver || '',
-      [app.tauri.Settings?.driver]
-  );
+  // Драйвер хранится в UI-сторе: setDriver() публикует изменения, и селект
+  // перерисовывается с новым выбранным значением
+  const driver = s.driver;
   const guitarVolume = roundValue(s.guitarVolume * 100);
   const guitarVolumeBalance = roundValue(s.guitarVolumeBalance * 100);
 

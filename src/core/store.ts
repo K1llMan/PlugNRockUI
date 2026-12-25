@@ -15,7 +15,7 @@ export interface UiState {
   msg: string; msgKind: 'busy' | 'plain' | 'hide'; hint: boolean; locked: boolean; dropActive: boolean;
   server: boolean; lyricError: string; secIdx: number; secName: string;
   tone: { label: string; raw: string; descriptors?: string[]; flash: boolean; first: boolean } | null; 
-  locale: string; guitarCfgOpen: boolean; guitarHostConnected: boolean; guitarType: InstrumentType; guitarTuning: number; 
+  locale: string; guitarCfgOpen: boolean; guitarHostConnected: boolean; driver: string; guitarType: InstrumentType; guitarTuning: number; 
   autoPitch: boolean; pitch: number; guitarVolume: number; guitarVolumeBalance: number; enableTuner: boolean; tuner: number;
   searchOpen: boolean;
   /** Прогресс извлечения метаданных поиска: null — не идёт. */
@@ -31,7 +31,7 @@ const initial: UiState = {
   offMs: 0, offMsg: 'Positive offset = chart later than the audio.', tabView: false, tabRev: 0, cfgOpen: false,
   msg: 'Starting…', msgKind: 'busy', hint: false,
   locked: false, dropActive: false, server: false, lyricError: '', secIdx: -1, secName: '', tone: null, 
-  locale: '', guitarCfgOpen: false, guitarHostConnected: false, guitarType: 'guitar', guitarTuning: 0, autoPitch: true,
+  locale: '', guitarCfgOpen: false, guitarHostConnected: false, driver: '', guitarType: 'guitar', guitarTuning: 0, autoPitch: true,
   pitch: 0, guitarVolume: 1, guitarVolumeBalance: 0, enableTuner: false, tuner: 0,
   searchOpen: false,
   extractProgress: null,
