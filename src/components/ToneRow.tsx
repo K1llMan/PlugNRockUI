@@ -36,6 +36,8 @@ interface ToneRowProps {
   options: string[];
   gainDraft?: string;
   isPlaying: boolean;
+  /** Блокирует строку (например, на время применения изменения тона на хосте). */
+  disabled?: boolean;
   onRename: (next: string) => void;
   /** Смена цели тона: путь .nam-модели (NAM) или имя VST3-плагина. */
   onTargetChange: (target: string) => void;
@@ -51,7 +53,7 @@ interface ToneRowProps {
 }
 
 export const ToneRow: React.FC<ToneRowProps> = ({
-  name, models, vstPlugins, tone, index, options, gainDraft, isPlaying,
+  name, models, vstPlugins, tone, index, options, gainDraft, isPlaying, disabled,
   onRename, onTargetChange, onTypeChange, onGainCommit, onGainDraft, onDelete, onTogglePreview, onOpenEditor, onInvalidFile,
 }) => {
   const {
@@ -93,7 +95,8 @@ export const ToneRow: React.FC<ToneRowProps> = ({
 
   return (
     <div
-      className={`ToneRow ${drag ? 'drop' : ''} ${isPlaying ? 'playing' : ''}`}
+      className={`ToneRow ${drag ? 'drop' : ''} ${isPlaying ? 'playing' : ''} ${disabled ? 'disabled' : ''}`}
+      inert={disabled}
       style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
       onDragEnter={(e) => {
         if (!isNam || !hasFiles(e)) return;

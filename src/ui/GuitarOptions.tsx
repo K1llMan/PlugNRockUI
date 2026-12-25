@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useIntlayer } from "react-intlayer";
 
@@ -184,6 +184,12 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
 
   useEffect(() => host.onTonesInitChanged(setTonesInit), [host]);
 
+  // Пока изменение тона применяется (сохраняется и синхронизируется с хостом),
+  // строки таблицы заблокированы. Счётчик — применения могут перекрываться
+  // (например, при протяжке слайдера громкости)
+  const applyingCount = useRef(0);
+  const [applying, setApplying] = useState(false);
+
   // Список VST-плагинов приходит от хоста асинхронно — подписываемся на событие
   useEffect(() => {
     setVstPlugins(host.vstPlugins);
@@ -222,26 +228,40 @@ function TonesContent({ host }: { host: GuitarHostWsClient }) {
       vstPlugins={vstPlugins}
       context={app.tauri}
       disabled={tonesInit}
+      rowsDisabled={applying}
       onModelsUpdated={(list) => setModels(list)}
       onChange={(c) => {
+        // Строки блокируются на время применения изменения (сохранение + синхронизация с хостом)
+        applyingCount.current += 1;
+        setApplying(true);
         app.tauri.saveTonesConfig(c)
-          .then(() => {
+          .then(async () => {
             setTones(c);
 
             // Сравниваем старую и новую конфигурацию и передаём
             // хосту соответствующие изменения тонов
+            const calls: Promise<void>[] = [];
             for (const change of diffToneConfigs(tones, c)) {
               switch (change.kind) {
                 case 'change':
-                  host.changeTone(change.name, change.tone);
+                  calls.push(host.changeTone(change.name, change.tone));
                   break;
                 case 'rename':
-                  host.renameTone(change.oldName, change.newName);
+                  calls.push(host.renameTone(change.oldName, change.newName));
                   break;
                 case 'delete':
-                  host.deleteTone(change.name);
+                  calls.push(host.deleteTone(change.name));
                   break;
               }
+            }
+            await Promise.all(calls);
+          })
+          .catch((err) => console.error('Failed to apply tone change:', err))
+          .finally(() => {
+            applyingCount.current -= 1;
+            if (applyingCount.current <= 0) {
+              applyingCount.current = 0;
+              setApplying(false);
             }
           });
       }}

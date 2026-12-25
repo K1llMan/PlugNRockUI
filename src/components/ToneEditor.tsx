@@ -51,6 +51,8 @@ interface ToneEditorProps {
   context: TauriContext;
   /** Блокирует редактор (например, на время инициализации тонов на хосте). */
   disabled?: boolean;
+  /** Блокирует строки таблицы (например, на время применения изменения тона). */
+  rowsDisabled?: boolean;
 }
 
 /** Цель тона: путь .nam-модели (NAM) или имя VST3-плагина. */
@@ -61,7 +63,7 @@ const emptyTone = (type: Tone['Type']): Tone =>
   type === 'NAM' ? { Type: 'NAM', Model: '' } : { Type: 'VST3', Name: '', State: '' };
 
 export const ToneEditor: React.FC<ToneEditorProps> = ({
-  value, models, vstPlugins = [], onChange, toneNames, onPreview, onPreviewStop, onOpenVstEditor, onModelsUpdated, context, disabled
+  value, models, vstPlugins = [], onChange, toneNames, onPreview, onPreviewStop, onOpenVstEditor, onModelsUpdated, context, disabled, rowsDisabled
 }) => {
   const {
     tonesHeader, subtitle, refreshModelsBtn, selectModelsPathBtn,
@@ -69,6 +71,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
     emptyHint, addBtn, missingModelsCount, availableNamesCount,
     undoAction, statusModelsUpdated, statusToneDeleted, statusToneRestored,
     errorPreviewStart, errorModelsUpdate, errorToneAlreadyExists, errorInvalidFileExtension,
+    applyingTones,
   } = useIntlayer('toneEditor');
 
   const names = toneNames ?? DEFAULT_TONE_NAMES;
@@ -359,6 +362,7 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
                   options={optionsFor(name)}
                   gainDraft={gainDrafts[name]}
                   isPlaying={previewName === name}
+                  disabled={rowsDisabled}
                   onRename={(next) => handleRename(name, next)}
                   onTargetChange={(target) => handleTargetChange(name, target)}
                   onTypeChange={(type) => handleTypeChange(name, type)}
@@ -408,6 +412,15 @@ export const ToneEditor: React.FC<ToneEditorProps> = ({
           <span>{availableNamesCount}{availableNames.length}</span>
         </div>
       </div>
+
+      {/* Пока редактор заблокирован (инициализация тонов на хосте
+          или применение изменений), показываем сообщение пользователю */}
+      {(disabled || rowsDisabled) && (
+        <div className="applying-overlay" role="status">
+          <span className="applying-spinner" aria-hidden="true" />
+          <span>{applyingTones.value}</span>
+        </div>
+      )}
     </div>
   );
 };

@@ -20,6 +20,7 @@
   "errorModelsUpdate": "Не удалось обновить список моделей",
   "errorToneAlreadyExists": ": тон уже существует",
   "errorInvalidFileExtension": " не является моделью .nam",
+  "applyingTones": "Применение тонов…",
 
   "previewTitleNoModel": "Сначала выберите файл модели",
   "previewTitleNoPlugin": "Сначала выберите плагин",

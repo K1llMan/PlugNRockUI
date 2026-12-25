@@ -111,3 +111,9 @@
 .ToneRow .model-empty svg {
     color: var(--status-warning);
 }
+
+/* Строка заблокирована на время применения изменения тона */
+.ToneRow.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+}

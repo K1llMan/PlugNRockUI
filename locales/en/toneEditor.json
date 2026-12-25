@@ -20,6 +20,7 @@
   "errorModelsUpdate": "Failed to refresh model list",
   "errorToneAlreadyExists": ": tone already exists",
   "errorInvalidFileExtension": " is not a .nam model",
+  "applyingTones": "Applying tones…",
 
   "previewTitleNoModel": "Select a model file first",
   "previewTitleNoPlugin": "Select a plugin first",

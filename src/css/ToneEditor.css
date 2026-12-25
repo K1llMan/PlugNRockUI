@@ -4,6 +4,7 @@
 .ToneEditor {
     display: flex;
     flex-direction: column;
+    position: relative;
 
     min-height: 0;
     background-color: var(--surface-container);
@@ -40,8 +41,37 @@
 
 /* ---------- Заблокированное состояние (например, идёт инициализация тонов) ---------- */
 .ToneEditor.disabled {
-    opacity: 0.5;
     pointer-events: none;
+}
+
+/* Контент затемняется, оверлей применения изменений остаётся чётким */
+.ToneEditor.disabled > :not(.applying-overlay) {
+    opacity: 0.5;
+}
+
+/* ---------- Оверлей «идёт применение изменений тонов» ---------- */
+.ToneEditor .applying-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--on-surface-container);
+    background-color: color-mix(in srgb, var(--surface-container) 55%, transparent);
+}
+
+.ToneEditor .applying-spinner {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid var(--primary);
+    border-top-color: transparent;
+    animation: te-spin 0.8s linear infinite;
 }
 
 /* ---------- Шапка ---------- */
@@ -523,6 +553,12 @@
 
     100% {
         box-shadow: 0 0 0 10px transparent;
+    }
+}
+
+@keyframes te-spin {
+    to {
+        transform: rotate(360deg);
     }
 }
 
