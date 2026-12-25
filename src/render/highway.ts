@@ -127,7 +127,7 @@ export class Highway {
   /** Геометрия прокрутки (sc/hor); внедрена через конструктор, обновляется на месте (updGeom). */
   private readonly geom: { sc: number; hor: number };
 
-  private W = 1; private H = 1; private cw = -1;
+  private W = 1; private H = 1; private cw = -1; private ch = -1;
   private inlayImage: HTMLImageElement;
 
   /** Память подсветки: когда нота зазвучала и когда отзвучала. */
@@ -358,8 +358,8 @@ export class Highway {
   /** Синхронизирует CSS-размеры с буфером canvas (меняется только при resize()). */
   private syncSize() {
     const cv = this.canvas;
-    if (cv.width === this.cw) return;
-    this.cw = cv.width;
+    if (cv.width === this.cw && cv.height === this.ch) return;
+    this.cw = cv.width; this.ch = cv.height;
     const r = cv.getBoundingClientRect();
     this.W = Math.max(1, Math.round(r.width)); this.H = Math.max(1, Math.round(r.height));
   }

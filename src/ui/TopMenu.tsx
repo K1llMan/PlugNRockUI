@@ -46,24 +46,66 @@ function LocaleSelector({ locale }: { locale: string }) {
   />
 }
 
-export const TopMenu: React.FC<TopMenuProps> = () => {
-  const app = useApp();
+function TitleBarControls() {
   const { minimize, maximize, close, restore } = useIntlayer("common");
   const [isMaximized, setIsMaximized] = useState(false);
+  const [isFull, setIsFull] = useState(false);
 
   useEffect(() => {
+    appWindow.isFullscreen().then(setIsFull);
+
     // Проверяем начальное состояние и следим за ресайзом окна
     const updateMaximized = async () => {
       setIsMaximized(await appWindow.isMaximized());
     };
 
     updateMaximized();
-    const unlisten = appWindow.onResized(updateMaximized);
+    const unlisten = appWindow.onResized(async () => {
+      updateMaximized();
+      setIsFull(await appWindow.isFullscreen());
+    });
 
     return () => {
       unlisten.then((fn) => fn());
     };
   }, []);
+
+  const appWindow = getCurrentWindow();
+
+  if (isFull)
+    return <></>;
+
+  return <div className="titlebar-controls">
+    <button
+      type="button"
+      className="titlebar-button"
+      onClick={() => appWindow.minimize()}
+      title={minimize}
+    >
+      <IconMinimize />
+    </button>
+
+    <button
+      type="button"
+      className="titlebar-button"
+      onClick={() => appWindow.toggleMaximize()}
+      title={isMaximized ? restore : maximize}
+    >
+      {isMaximized ? <IconRestore /> : <IconMaximize />}
+    </button>
+    <button
+      type="button"
+      className="titlebar-button close"
+      onClick={() => appWindow.close()}
+      title={close}
+    >
+      <IconClose />
+    </button>
+  </div>
+}
+
+export const TopMenu: React.FC<TopMenuProps> = () => {
+  const app = useApp();
 
   const s = useUi((x) => x);
 
@@ -123,34 +165,7 @@ export const TopMenu: React.FC<TopMenuProps> = () => {
           <AppTour />
           <Options />
         </div>
-        <div className="titlebar-controls">
-          <button
-            type="button"
-            className="titlebar-button"
-            onClick={() => appWindow.minimize()}
-            title={minimize}
-          >
-            <IconMinimize />
-          </button>
-
-          <button
-            type="button"
-            className="titlebar-button"
-            onClick={() => appWindow.toggleMaximize()}
-            title={isMaximized ? restore : maximize}
-          >
-            {isMaximized ? <IconRestore /> : <IconMaximize />}
-          </button>
-
-          <button
-            type="button"
-            className="titlebar-button close"
-            onClick={() => appWindow.close()}
-            title={close}
-          >
-            <IconClose />
-          </button>
-        </div>
+        <TitleBarControls />
       </div>
     </div>
   )

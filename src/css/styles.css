@@ -105,6 +105,8 @@ body {
 
     position: relative;
     overflow: hidden;
+    flex: 1;
+    min-height: 0;
 }
 
 #hw {
