@@ -138,6 +138,10 @@ export class SpeakerSideFx implements SideFx {
   private lastNow = -1;    // performance.now() предыдущего кадра, сек
   /** Пульс ярусов динамика от играющих нот — считается один раз за кадр, а не на точку. */
   private readonly tierPulse: number[] = TIERS.map(() => 0);
+  /** Масштаб сцены относительно эталонной высоты окна 720 px; пересчитывается каждый кадр в draw().
+   *  Камера хайвэя масштабируется от высоты окна (k = H/2/tan(FOV/2)), поэтому боковая сцена
+   *  растёт/уменьшается синхронно с грифом при изменении размеров окна. */
+  private u = 1;
 
   constructor(surface: Surface, state: EngineState) {
     this.surface = surface;
@@ -155,6 +159,8 @@ export class SpeakerSideFx implements SideFx {
     const ctx = this.surface.ctx;
     const spkX = W * 0.14, spkY = H * 0.46;   // динамики слева и справа, повёрнуты к центру
     const laneX = W * 0.44, laneY = H * 0.62; // точка схода перспективы «пола» дорожки
+    // Все фиксированные размеры сцены ниже умножаются на u — эталон 720p, как перспектива камеры хайвэя.
+    this.u = H / 720;
 
     // 1) Фон: тёмная база + бирюзовые свечения. surface.glow уважает state.fx и сбрасывает
     //    composite-операцию, поэтому все свечения рисуются ДО аддитивного блока точек.
@@ -163,8 +169,8 @@ export class SpeakerSideFx implements SideFx {
     ctx.fillStyle = '#03080d';
     ctx.fillRect(0, 0, W, H);
     this.surface.glow('#14424c', (spkX + laneX) / 2, spkY, W * 0.6, H * 0.75, 0.8 * vis);
-    this.surface.glow('#7fe0b8', spkX - 20, spkY, 300, 300, 0.13 * vis);
-    this.surface.glow('#7fe0b8', W - spkX + 20, spkY, 300, 300, 0.13 * vis);
+    this.surface.glow('#7fe0b8', spkX - 20, spkY, 300 * this.u, 300 * this.u, 0.13 * vis);
+    this.surface.glow('#7fe0b8', W - spkX + 20, spkY, 300 * this.u, 300 * this.u, 0.13 * vis);
 
     // 2) Частицы: обновить и нарисовать мягкие гало (пока composite ещё не 'lighter').
     this.updateParts(W, H, dt, laneX, spkY);
@@ -208,10 +214,10 @@ export class SpeakerSideFx implements SideFx {
   /** Проекция точки динамика: поворот к центру сцены + перспектива (тригонометрия — константы модуля).
    * dir = 1 — левый динамик, dir = -1 — правый: зеркало относительно вертикальной оси инвертирует x
    * и знак синуса ROT_Y (глубина z2 и наклон не меняются — оба динамика освещены и пульсируют одинаково).
-   * Модель масштабируется на SPK_SCALE; FOCAL/SPK_OFF масштабируются вместе с ней — перспектива
-   * идентична немасштабированной, только крупнее. */
+   * Модель масштабируется на SPK_SCALE * u (u — масштаб окна, см. draw); FOCAL/SPK_OFF масштабируются
+   * вместе с ней — перспектива идентична немасштабированной, только крупнее. */
   private projSpk(x: number, y: number, z: number, ox: number, oy: number, dir: number) {
-    const k = SPK_SCALE;
+    const k = SPK_SCALE * this.u;
     x *= k * dir; y *= k; z *= k;
     const sy = SY * dir;
     const x1 = x * CY - z * sy, z1 = z * CY + x * sy;
@@ -221,10 +227,15 @@ export class SpeakerSideFx implements SideFx {
     return { x: ox + x1 * s, y: oy + y2 * s, s, z: z2 };
   }
 
-  /** Проекция точки «пола» дорожки: горизонтальная плоскость с перспективой вдаль (тригонометрия — константы модуля). */
+  /** Проекция точки «пола» дорожки: горизонтальная плоскость с перспективой вдаль (тригонометрия — константы модуля).
+   *  Мировые координаты и оптика (FOCAL/LANE_OFF) масштабируются на u: s инвариантен, а экранные смещения
+   *  растут пропорционально окну — перспектива идентична эталонной, только крупнее (тот же приём, что в projSpk). */
   private projLane(x: number, y: number, z: number, hx: number, hy: number) {
+    const m = this.u;
+    x *= m; y *= m; z *= m;
     const y1 = y * CP - z * SP, z1 = z * CP + y * SP;
-    const s = FOCAL / (FOCAL + z1 + LANE_OFF);
+    const fk = FOCAL * m;
+    const s = fk / (fk + z1 + LANE_OFF * m);
     return { x: hx + x * s, y: hy + y1 * s, s, z: z1 };
   }
 
@@ -250,7 +261,7 @@ export class SpeakerSideFx implements SideFx {
       const key = (((r >> 5) << 10) | ((g >> 5) << 7) | ((b >> 5) << 4) | Math.min(15, (a * 16) | 0));
       let bk = buckets.get(key);
       if (!bk) { bk = { pts: [], style: `rgba(${r},${g},${b},${a.toFixed(3)})` }; buckets.set(key, bk); }
-      bk.pts.push(pr.x, pr.y, Math.max(0.4, (1.35 + crest * 1.75) * pr.s));
+      bk.pts.push(pr.x, pr.y, Math.max(0.4, (1.35 + crest * 1.75) * pr.s * this.u));
     }
     flushBuckets(ctx, buckets.values());
   }
@@ -284,15 +295,17 @@ export class SpeakerSideFx implements SideFx {
     for (const p of this.spk) {
       const pulse = tp[p.tier];
       const pr = this.projSpk(p.x, p.y, p.z + pulse * (16 - p.tier * 3), sx, sy, dir);
-      // pr.z в масштабированном пространстве модели, поэтому константы освещения тоже умножены на SPK_SCALE.
-      const light = clamp((160 * SPK_SCALE - pr.z) / (230 * SPK_SCALE), 0.35, 1.2);
+      // pr.z в масштабированном пространстве модели (включая масштаб окна u), поэтому константы
+      // освещения тоже умножены на SPK_SCALE * u — свет от размера окна не зависит.
+      const light = clamp((160 * SPK_SCALE * this.u - pr.z) / (230 * SPK_SCALE * this.u), 0.35, 1.2);
       const a = clamp(p.bright * light * (0.75 + pulse * 0.25) * vis, 0, 1);
       if (a <= 0.02) continue;
       const key = (p.tier << 4) | Math.min(15, (a * 16) | 0);
       let bk = buckets.get(key);
       if (!bk) { bk = { pts: [], style: `rgba(${TIER_COL[p.tier]},${a.toFixed(3)})` }; buckets.set(key, bk); }
-      // Радиус точки масштабируется вместе с моделью — плотность матрицы сохраняется.
-      bk.pts.push(pr.x, pr.y, Math.max(0.5, (p.dot + pulse * 0.7) * pr.s * SPK_SCALE));
+      // Радиус точки масштабируется вместе с моделью (pr.s инвариантен к k в projSpk,
+      // поэтому масштаб окна u умножается явно) — плотность матрицы сохраняется.
+      bk.pts.push(pr.x, pr.y, Math.max(0.5, (p.dot + pulse * 0.7) * pr.s * SPK_SCALE * this.u));
     }
     flushBuckets(ctx, buckets.values());
   }
@@ -328,7 +341,7 @@ export class SpeakerSideFx implements SideFx {
       p.sx = pr.x; p.sy = pr.y;
       const flick = 0.45 + 0.55 * Math.sin(this.clock * p.flick + p.phase);
       p.alpha = flick * clamp((550 - p.z) / 550, 0.15, 1) * 0.85;
-      p.radius = p.size * pr.s * (0.85 + flick * 0.35);
+      p.radius = p.size * this.u * pr.s * (0.85 + flick * 0.35);
     }
   }
 }
