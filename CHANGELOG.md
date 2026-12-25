@@ -4,6 +4,8 @@ Changes history.
 
 ## [Unreleased]
 
+## [0.6.0](../../releases/tag/0.6.0) - 2026-12-25
+
 ### Added
 
 * Live tone changes and tone init after app boot.
