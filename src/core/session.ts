@@ -71,7 +71,7 @@ export class Session {
     state.all = []; state.chords = []; state.hands = []; state.holds = []; state.hits = []; state.syn = []; state.phrases = [];
     state.lyrics = []; state.lyrPairs = []; state.beats = []; state.sections = [];
     state.tones = { base: '', changes: [], names: {} };
-    state.anchors = [{ t: 0, fret: 6, width: 4, row: false }];
+    state.anchors = [{ t: 0, fret: 6, f0: 6, width: 4, width0: 4, row: false }];
     state.maxSus = 0; state.capo = 0; state.resting = true; state.time = 0; this.deps.engine.offset = 0;
     this.deps.loop.sel.i0 = this.deps.loop.sel.i1 = -1; this.deps.loop.sel.drag = null;
     state.loop = false; state.loopSel = false; state.loopB = 0;

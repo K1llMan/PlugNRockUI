@@ -38,6 +38,7 @@
     "guitar": "Guitar",
     "bass": "Bass",
     "autoPitchTitle": "Auto pitch shifting",
+    "tuningShiftTitle": "Shift notes to guitar tuning",
     "guitarVolumeTitle": "Volume",
     "guitarVolumeBalanceTitle": "Volume balance",
 

@@ -48,10 +48,12 @@ export function secColor(name: string) {
 export const sustained = (n: { sus: number; sl: number; slu: number; ln?: boolean; linked?: boolean }) =>
   n.sus > SUS_MIN || (n.sus > SUS_MIN_MOVING && (n.sl > 0 || n.slu > 0 || !!n.ln || !!n.linked));
 export function mkNote(n: WireNote, t: number, ci: number | undefined): RNote {
+  const f = n.f | 0;
+  const sl = ((n.sl ?? -1) | 0) > 0 ? (n.sl as number) | 0 : -1;
+  const slu = ((n.slu ?? -1) | 0) > 0 ? (n.slu as number) | 0 : -1;
   return {
-    t: +t, t0: +t, ch: ci, s: n.s | 0, f: n.f | 0, sus: Math.max(0, +(n.sus || 0)),
-    ho: !!n.ho, po: !!n.po, sl: ((n.sl ?? -1) | 0) > 0 ? (n.sl as number) | 0 : -1,
-    slu: ((n.slu ?? -1) | 0) > 0 ? (n.slu as number) | 0 : -1, bn: +(n.bn || 0),
+    t: +t, t0: +t, ch: ci, s: n.s | 0, f, f0: f, sus: Math.max(0, +(n.sus || 0)),
+    ho: !!n.ho, po: !!n.po, sl, slu, sl0: sl, slu0: slu, bn: +(n.bn || 0),
     hm: !!n.hm, hp: !!n.hp, pm: !!n.pm, mt: !!(n.mt || n.fhm), vb: !!n.vb, tr: !!n.tr,
     ac: !!n.ac, tp: !!n.tp, ln: !!n.ln, rep: false, linked: false, hide: false, lab: true,
   };

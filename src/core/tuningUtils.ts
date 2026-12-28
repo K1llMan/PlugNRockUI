@@ -134,6 +134,25 @@ export class TuningUtils {
       .map((t) => new GuitarTuning(t));
   }
 
+  /**
+   * Посеместровый остаток (в полутонах) после выравнивания targetTuning
+   * относительно sourceTuning через pitch shifting.
+   * result[i] = targetTuning.tuning[i] - (sourceTuning.tuning[i] + pitchShift).
+   * Для равномерного перестроя все значения равны 0; для drop-струн, например, -2.
+   * Пустой массив — если количество струн не совпадает.
+   */
+  static getStringShifts(
+    sourceTuning: GuitarTuning,
+    targetTuning: GuitarTuning,
+    lowestStringIndex: number = 0
+  ): number[] {
+    if (sourceTuning.strings !== targetTuning.strings)
+      return [];
+
+    const shift = this.getPitchShift(sourceTuning, targetTuning, lowestStringIndex);
+    return targetTuning.tuning.map((v, i) => v - sourceTuning.tuning[i] - shift);
+  }
+
   static getPitchShift(
     sourceTuning: GuitarTuning,
     targetTuning: GuitarTuning,
@@ -149,7 +168,7 @@ export class TuningUtils {
       // Исключение верхней и второй струны из поиска сдвига
       if (i === lowestStringIndex || i == sourceTuning.strings - 2)
         continue;
-      nonDropShifts.push(targetTuning.tuning[i] - targetTuning.tuning[i]);
+      nonDropShifts.push(targetTuning.tuning[i] - sourceTuning.tuning[i]);
     }
 
     if (nonDropShifts.length === 0)

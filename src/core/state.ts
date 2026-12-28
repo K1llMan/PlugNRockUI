@@ -72,6 +72,8 @@ export interface EngineState {
   tuneNames: string[];
   locale: string;
   autoPitch: boolean;
+  /** Смещать позиции нот/якорей/аккордов под строй гитары (посеместровый сдвиг). */
+  tuningShift: boolean;
   guitarVolume: number; 
   guitarVolumeBalance: number;
   [k: string]: unknown;
@@ -89,7 +91,7 @@ export function createState(): EngineState {
     holds: [], hits: [], lyrics: [], lyrPairs: [], showLyrics: true,
     fx: true, rscale: 1, autoScale: false, dynScale: 1, hwRenderer: 'canvas2d', laneColors: [...LANE],
     tones: { base: '', changes: [], names: {} }, fps: 0, bpm: 0, loopA: 0, loopB: 0, loopSel: false, tuneNames: [],
-    locale: '', autoPitch: true, guitarVolume: 1, guitarVolumeBalance: 0
+    locale: '', autoPitch: true, tuningShift: false, guitarVolume: 1, guitarVolumeBalance: 0
   };
 }
 

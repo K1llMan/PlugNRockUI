@@ -64,6 +64,7 @@ function RenderTuningSelect({ type, selected }: { type: InstrumentType, selected
       onChange={(value) => {
         app.ui.set({ guitarTuning: value });
         app.chart.modifyPitch();
+        app.chart.applyTuningShift();
       }}
     />
   </div>;
@@ -72,7 +73,7 @@ function RenderTuningSelect({ type, selected }: { type: InstrumentType, selected
 function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
   const app = useApp();
   const {
-    autoPitchTitle, guitarVolumeTitle, guitarVolumeBalanceTitle
+    autoPitchTitle, tuningShiftTitle, guitarVolumeTitle, guitarVolumeBalanceTitle
   } = useIntlayer("options");
 
   const s = useUi((s) => s);
@@ -89,9 +90,11 @@ function MainGuitarControls({ host }: { host: GuitarHostWsClient }) {
       <InstrumentSwitcher value={s.guitarType} onChange={(value) => {
         app.ui.set({ guitarType: value, guitarTuning: 0 });
         app.chart.modifyPitch();
+        app.chart.applyTuningShift();
       }} />
       <RenderTuningSelect type={s.guitarType} selected={s.guitarTuning} />
       <Toggle label={autoPitchTitle} k="autoPitch" onChange={(_) => app.chart.modifyPitch()} />
+      <Toggle label={tuningShiftTitle} k="tuningShift" onChange={(_) => app.chart.applyTuningShift()} />
       <div className="row">
         <label>Pitch<span className="rv">{host.pitch}</span></label>
         <Slider disabled={s.autoPitch} min={-12} max={12} value={s.pitch} changeValue={(v) => {
@@ -293,7 +296,7 @@ function GuitarControlsFlyout({ host }: { host: GuitarHostWsClient }) {
       id: 'main',
       label: guitarMainHeader,
       content: <MainGuitarControls host={host} />,
-      disabledContent: !connected
+      //disabledContent: !connected
     },
     {
       id: 'tones',

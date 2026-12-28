@@ -30,16 +30,16 @@ export interface SongPayload {
   stems: { id: string; file: string }[];
 }
 export interface RNote {
-  t: number; t0: number; ch: number | undefined; s: number; f: number; sus: number;
-  ho: boolean; po: boolean; sl: number; slu: number; bn: number; hm: boolean; hp: boolean;
+  t: number; t0: number; ch: number | undefined; s: number; f: number; f0: number; sus: number;
+  ho: boolean; po: boolean; sl: number; slu: number; sl0: number; slu0: number; bn: number; hm: boolean; hp: boolean;
   pm: boolean; mt: boolean; vb: boolean; tr: boolean; ac: boolean; tp: boolean; ln: boolean;
   rep: boolean; linked: boolean; hide: boolean; lab: boolean; ring?: number;
 }
 export interface ChordEv { t: number; notes: RNote[]; rep: boolean; sig: string; name: string; mute: boolean; pm: boolean; hold: number; landed?: boolean }
-export interface RAnchor { t: number; fret: number; width: number; row: boolean }
+export interface RAnchor { t: number; fret: number; f0: number; width: number; width0: number; row: boolean }
 export interface RHand { t: number; t1: number; arp: boolean; id: number }
-export interface Pill { g: string; f: number; s0: number; s1: number }
-export interface Hold { t: number; t1: number; sig: string; name: string; pills: Pill[]; frets: number[]; link: boolean; in0: number }
+export interface Pill { g: string; f: number; f0: number; s0: number; s1: number }
+export interface Hold { t: number; t1: number; sig: string; name: string; pills: Pill[]; frets: number[]; frets0: number[]; link: boolean; in0: number }
 export interface PhraseBar { t0: number; t1: number; lv: number; w?: number }
 export interface LyricBlock { lines: LyricLine[]; show: number; end: number; gone: number; adv: number[]; k?: number }
 export interface SynEvent { t: number; n: RNote; m: number; k: number; o: number }

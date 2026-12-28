@@ -16,13 +16,13 @@ UI for Plug'n'Rock Guitar Host. Based on [RS_CDLCPlayer](https://github.com/Cyan
 * Basic support for Guitar Pro format.
 * NAM/VST tone editor.
 * Sort by last playing.
+* Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals).
 * More to go...
 
 ## Ideas
 * String colors and fretboard customization.
 * Multiplayer with rendering arrangements in different windows.
 * Applying tones to standart tones set or individual for song.
-* Note transpose (Standard <-> Drop, 2 string in low tuning to match Standard intervals).
 * Guitars presets for automatic tuning select.
 * Song score, history and progress graphs.
 * Playlists with editor.

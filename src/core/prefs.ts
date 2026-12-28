@@ -39,6 +39,7 @@ export const PREFS: Record<string, [number, number] | 0 | string | string[]> = {
   fx: 0,
   locale: defaultLocale,
   autoPitch: 0,
+  tuningShift: 0,
   guitarVolume: 0,
   guitarVolumeBalance: 0,
   laneColors: LANE
@@ -124,6 +125,7 @@ export function pushPrefs(state: EngineState, deps: PrefsDeps) {
     tabView: state.tabView,
     locale: state.locale,
     autoPitch: state.autoPitch,
+    tuningShift: state.tuningShift,
     guitarVolume: state.guitarVolume,
     guitarVolumeBalance: state.guitarVolumeBalance,
     laneColors: state.laneColors

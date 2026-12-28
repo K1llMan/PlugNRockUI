@@ -38,6 +38,7 @@
     "guitar": "Гитара",
     "bass": "Бас",
     "autoPitchTitle": "Автоматический pitch shifting",
+    "tuningShiftTitle": "Смещать ноты под строй гитары",
     "guitarVolumeTitle": "Громкость",
     "guitarVolumeBalanceTitle": "Баланс громкости",
 

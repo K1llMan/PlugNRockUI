@@ -91,6 +91,102 @@ export class ChartProcessor {
     this.deps.tauri.GuitarHost.setPitch(pitch);
   }
 
+  /**
+   * Пересчитывает позиции нот, якорей и аккордов под строй гитары: посеместровый
+   * сдвиг через TuningUtils.getStringShifts(guitar, arrangement). Метод идемпотентен —
+   * всегда вычисляет значения из исходных (f0/sl0/slu0, frets0), поэтому безопасен при
+   * повторных вызовах и при отключении во время воспроизведения. Объекты мутируются на
+   * месте, идентичность RNote/RAnchor/Hold сохраняется (подсветка hotMem не ломается).
+   * На звук не влияет: синтезатор строит партии из wire-данных, а не из state.all.
+   */
+  applyTuningShift() {
+    const state = this.state;
+    const a = this.currentArr();
+    const ui = this.deps.ui.get();
+
+    let shifts: number[] = [];
+    if (state.tuningShift && a) {
+      const guitar = TuningUtils.tuning(ui.guitarType, ui.guitarTuning);
+      const arr = new GuitarTuning((a.tuning || []).slice(0, state.nStr));
+      shifts = TuningUtils.getStringShifts(guitar, arr);
+    }
+
+    // Ноты: посеместровый сдвиг из исходных значений.
+    for (const n of state.all) {
+      const d = shifts[n.s] || 0;
+      n.f = n.f0 + d;
+      if (n.sl0 > 0) n.sl = n.sl0 + d;
+      if (n.slu0 > 0) n.slu = n.slu0 + d;
+    }
+
+    // Якоря: пересчитываем ладовое окно из сдвинутых нот. Единый сдвиг (мода
+    // сдвигов) не работает для drop-строя, где сдвиг различается по струнам:
+    // окно должно охватывать фактические (сдвинутые) ноты, иначе камера кадрирует
+    // неверный диапазон и ноты выпадают из «бокса».
+    const anyShift = shifts.some((s) => s !== 0);
+    if (!anyShift) {
+      for (const an of state.anchors) { an.fret = an.f0; an.width = an.width0; }
+    } else {
+      const moved = shifts.map((s) => s !== 0);
+      const minF: number[] = new Array(state.anchors.length).fill(99);
+      const maxF: number[] = new Array(state.anchors.length).fill(-1);
+      const anyMoved: boolean[] = new Array(state.anchors.length).fill(false);
+      for (const n of state.all) {
+        if (n.f <= 0) continue; // открытые струны ставятся в центр зоны и не растягивают окно
+        const ai = this.anchorIdx(n.t);
+        if (moved[n.s]) anyMoved[ai] = true;
+        if (n.f < minF[ai]) minF[ai] = n.f;
+        if (n.f > maxF[ai]) maxF[ai] = n.f;
+      }
+      for (let i = 0; i < state.anchors.length; i++) {
+        const an = state.anchors[i];
+        // Нет прижатых нот или в сегменте ничего не сдвинулось — исходное окно.
+        if (!anyMoved[i] || maxF[i] < 0) { an.fret = an.f0; an.width = an.width0; continue; }
+        an.fret = Math.max(1, minF[i]);
+        an.width = Math.max(4, maxF[i] - minF[i] + 1);
+      }
+    }
+
+    // Удержания (диаграммы аккордов) и пилюли пальцев.
+    for (const h of state.holds) {
+      for (let s = 0; s < h.frets0.length; s++)
+        h.frets[s] = h.frets0[s] >= 0 ? h.frets0[s] + (shifts[s] || 0) : h.frets0[s];
+      for (const p of h.pills) p.f = p.f0 + (shifts[p.s0] || 0);
+    }
+
+    // Диапазон ладов пересчитываем из сдвинутых нот (камера/шейи).
+    state.fMin = 99; state.fMax = -1;
+    for (const n of state.all) {
+      if (n.f > 0) { if (n.f < state.fMin) state.fMin = n.f; if (n.f > state.fMax) state.fMax = n.f; }
+    }
+    if (state.fMax < 0) { state.fMin = 1; state.fMax = 4; }
+
+    // Метки ладов: аккордовые ноты — dedup по ладу в пределах события,
+    // неаккордовые — как при построении (rep инвариантен к сдвигу).
+    for (const ev of state.chords) {
+      const seen = new Set<number>();
+      for (const n of ev.notes) { n.lab = n.f > 0 && !seen.has(n.f); seen.add(n.f); }
+    }
+    for (const n of state.all) {
+      if (n.ch === undefined) n.lab = !n.rep && n.f > 0;
+    }
+    this.markRows();
+  }
+
+  /** Отмечает якоря, у которых ладовое окно меняется относительно предыдущего
+   *  (для маркеров номеров ладов на переходах зон). Вызывается после любого
+   *  изменения зон (applyTuningShift), чтобы маркеры соответствовали текущим окнам. */
+  markRows() {
+    let lastRow = -1e9;
+    this.state.anchors.forEach((an, idx) => {
+      an.row = false; if (idx === 0) return;
+      const pv = this.state.anchors[idx - 1];
+      if (an.fret === pv.fret && an.width === pv.width) return;
+      if (an.t - lastRow < 0.8) return;
+      lastRow = an.t; an.row = true;
+    });
+  }
+
   selectArrangement(i: number) {
     const state = this.state;
     state.arrIdx = clamp(i, 0, Math.max(0, state.arrs.length - 1));
@@ -144,17 +240,10 @@ export class ChartProcessor {
       if (n.f > 0) { if (n.f < state.fMin) state.fMin = n.f; if (n.f > state.fMax) state.fMax = n.f; }
     }
     if (state.fMax < 0) { state.fMin = 1; state.fMax = 4; }
-    state.anchors = (a.anchors || []).map<RAnchor>((x) => ({ t: +x.time, fret: clamp(x.fret | 0, 1, 24), width: clamp((x.width | 0) || 4, 1, 24), row: false })).sort((p, q) => p.t - q.t);
-    if (!state.anchors.length) state.anchors = [{ t: 0, fret: clamp(state.fMin, 1, 21), width: 4, row: false }];
-    let lastRow = -1e9;
-    state.anchors.forEach((an, idx) => {
-      an.row = false; if (idx === 0) return;
-      const pv = state.anchors[idx - 1];
-      if (an.fret === pv.fret && an.width === pv.width) return;
-      if (an.t - lastRow < 0.8) return;
-      lastRow = an.t; an.row = true;
-    });
+    state.anchors = (a.anchors || []).map<RAnchor>((x) => ({ t: +x.time, fret: clamp(x.fret | 0, 1, 24), f0: clamp(x.fret | 0, 1, 24), width: clamp((x.width | 0) || 4, 1, 24), width0: clamp((x.width | 0) || 4, 1, 24), row: false })).sort((p, q) => p.t - q.t);
+    if (!state.anchors.length) state.anchors = [{ t: 0, fret: clamp(state.fMin, 1, 21), f0: clamp(state.fMin, 1, 21), width: 4, width0: 4, row: false }];
     this.buildHolds(tpl);
+    this.applyTuningShift();
 
     // Установка громкости треков синтезатора
     this.deps.engine.synth.list()
@@ -191,13 +280,13 @@ export class ChartProcessor {
         if (!(fr[s] > 0) || !(fg[s] >= 0)) continue;
         const k = fg[s] + ':' + fr[s], m = by.get(k);
         if (m) { m.s0 = Math.min(m.s0, s); m.s1 = Math.max(m.s1, s); }
-        else by.set(k, { g: fg[s] === 0 ? 'T' : String(fg[s]), f: fr[s], s0: s, s1: s });
+        else by.set(k, { g: fg[s] === 0 ? 'T' : String(fg[s]), f: fr[s], f0: fr[s], s0: s, s1: s });
       }
       if (!by.size && !name) continue;
       const sig = name + '|' + fr.join(',') + '|' + fg.join(',');
       const p = out[out.length - 1];
       if (p && p.sig === sig && h.t - p.t1 <= HOLD_GAP && !played(p.t1, h.t)) { p.t1 = h.t1; continue; }
-      out.push({ t: h.t, t1: h.t1, sig, name, pills: [...by.values()], frets: fr.slice(0, state.nStr), link: false, in0: h.t - FING_IN });
+      out.push({ t: h.t, t1: h.t1, sig, name, pills: [...by.values()], frets: fr.slice(0, state.nStr), frets0: fr.slice(0, state.nStr), link: false, in0: h.t - FING_IN });
     }
     for (let i = 0; i < out.length; i++) {
       const h = out[i], q = out[i - 1], gap = q ? h.t - q.t1 : 1e9;
